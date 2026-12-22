@@ -73,15 +73,23 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
             where r.rolname ~ '^crm_' and has_function_privilege(r.rolname, p.oid, 'EXECUTE')) as may
     from pg_proc p
     where p.pronamespace = 'public'::regnamespace
-      and (p.prosecdef or p.proowner = 'crm_definer'::regrole)`);
-  expect(rows).toEqual([
-    {
-      name: 'claim_outbox_events',
+      and (p.prosecdef or p.proowner = 'crm_definer'::regrole)
+    order by 1`);
+  const names = [
+    'businesses_to_rewrap',
+    'claim_outbox_events',
+    'dead_outbox_events',
+    'delete_expired_idempotency_keys',
+    'delete_finished_outbox_events',
+  ];
+  expect(rows).toEqual(
+    names.map((name) => ({
+      name,
       owner: 'crm_definer',
       config: ['search_path=pg_catalog, pg_temp'],
       may: ['crm_app', 'crm_definer'],
-    },
-  ]);
+    })),
+  );
 });
 
 /** All rights on tables and columns, as "Table RIGHT" or "Table.column RIGHT". */
@@ -98,6 +106,12 @@ const rightsOf = (role: string) =>
 
 it('crm_definer has only the table rights its functions need', async () => {
   expect((await rightsOf('crm_definer')).toSorted()).toEqual([
+    'DataKey.businessId SELECT',
+    'DataKey.masterKeyId SELECT',
+    'IdempotencyKey DELETE',
+    'IdempotencyKey.expiresAt SELECT',
+    'IdempotencyKey.id SELECT',
+    'OutboxEvent DELETE',
     'OutboxEvent SELECT',
     'OutboxEvent.attempts UPDATE',
     'OutboxEvent.nextAttemptAt UPDATE',
@@ -112,10 +126,18 @@ it('crm_platform reaches only platform tables', async () => {
     'PlatformAuditLog SELECT',
   ]);
   await rolledBack(platform, async () => {
-    for (const table of ['Business', 'User', 'Membership', 'AuditLog', 'OutboxEvent']) {
+    for (const table of ['Business', 'User', 'Membership', 'AuditLog', 'OutboxEvent', 'DataKey']) {
       expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
     }
-    expect(await attempt(platform, 'select claim_outbox_events(1, 60)')).toEqual({ code: '42501' });
+    for (const call of [
+      'claim_outbox_events(1, 60, null, null)',
+      'dead_outbox_events(1)',
+      "businesses_to_rewrap('x', null, 1)",
+      'delete_finished_outbox_events(1)',
+      'delete_expired_idempotency_keys(1)',
+    ]) {
+      expect(await attempt(platform, `select ${call}`)).toEqual({ code: '42501' });
+    }
   });
 });
 

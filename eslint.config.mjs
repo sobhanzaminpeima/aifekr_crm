@@ -10,12 +10,20 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     '.next/**',
+    'dist/**',
     'coverage/**',
     'test-results/**',
     'playwright-report/**',
     'next-env.d.ts',
     'src/lib/db/generated/**',
   ]),
+  {
+    // src/lib/log hides personal data, console does not. Only the check before the log exists may
+    // use it.
+    files: ['src/**'],
+    ignores: ['src/lib/env/startup.ts'],
+    rules: { 'no-console': 'error' },
+  },
   {
     // Business data is reached only through withTenant() of "@/lib/db".
     files: ['**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}'],

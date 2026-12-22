@@ -14,6 +14,10 @@ export type TenantClient = Omit<
 >;
 export type TenantScope = Readonly<TenantContext & { tx: TenantClient }>;
 
+/** Which outbox topics to look at. Empty: all. */
+export type TopicFilter = { only?: string[]; except?: string[] };
+export type EventRef = { eventId: string; businessId: string };
+
 /** Before a business is chosen, a person can only read their own memberships. */
 export type UserClient = {
   membership: Pick<Prisma.TransactionClient['membership'], 'findMany' | 'findFirst' | 'count'>;
@@ -94,12 +98,50 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
 
     /**
      * Gives due outbox events of all businesses to this worker for a limited time. Returns ids
-     * only: read the event itself inside withTenant().
+     * only: read the event itself inside withTenant(). Businesses take turns.
      */
-    claimOutboxEvents(limit: number, leaseSeconds: number) {
-      return prisma.$queryRaw<{ eventId: string; businessId: string }[]>`
+    claimOutboxEvents(limit: number, leaseSeconds: number, topics: TopicFilter = {}) {
+      return prisma.$queryRaw<EventRef[]>`
         select "eventId"::text, "businessId"::text
-        from claim_outbox_events(${limit}::int, ${leaseSeconds}::int)`;
+        from claim_outbox_events(${limit}::int, ${leaseSeconds}::int,
+          ${topics.only ?? null}::text[], ${topics.except ?? null}::text[])`;
+    },
+
+    /** The oldest dead events of all businesses, as ids, and how many there are in all. */
+    async deadOutboxEvents(limit: number): Promise<{ total: number; events: EventRef[] }> {
+      const rows = await prisma.$queryRaw<(EventRef & { total: bigint })[]>`
+        select "eventId"::text, "businessId"::text, "total" from dead_outbox_events(${limit}::int)`;
+      return {
+        total: Number(rows[0]?.total ?? 0),
+        events: rows.map(({ eventId, businessId }) => ({ eventId, businessId })),
+      };
+    },
+
+    /** Removes one batch of events that were finished more than 7 days ago. Returns how many. */
+    async deleteFinishedOutboxEvents(limit: number): Promise<number> {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        select delete_finished_outbox_events(${limit}::int) as count`;
+      return row!.count;
+    },
+
+    /** Removes one batch of idempotency keys that are no longer valid. Returns how many. */
+    async deleteExpiredIdempotencyKeys(limit: number): Promise<number> {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        select delete_expired_idempotency_keys(${limit}::int) as count`;
+      return row!.count;
+    },
+
+    /** The next businesses, in order of id, with a data key that another master key wrapped. */
+    async businessesToRewrap(masterKeyId: string, after?: string): Promise<string[]> {
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        select "businessId"::text as id
+        from businesses_to_rewrap(${masterKeyId}, ${after ?? null}::uuid, 100)`;
+      return rows.map((row) => row.id);
+    },
+
+    /** Fails when the database does not answer. */
+    async ping(): Promise<void> {
+      await prisma.$queryRaw`select 1 as one`;
     },
 
     /** Ids come only from the database. Needed when the id of a new business is its own context. */

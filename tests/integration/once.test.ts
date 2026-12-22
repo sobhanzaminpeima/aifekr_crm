@@ -154,7 +154,7 @@ describe('outbox', () => {
     const app = await connect('app');
     try {
       await app.query('begin');
-      const first = await app.query('select "eventId" from claim_outbox_events(1, 60)');
+      const first = await app.query('select "eventId" from claim_outbox_events(1, 60, null, null)');
       expect(first.rows).toEqual([{ eventId: held }]);
       expect(await db.claimOutboxEvents(10, 60)).toEqual([{ eventId: free, businessId: a }]);
       await app.query('commit');

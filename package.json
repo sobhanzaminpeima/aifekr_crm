@@ -7,10 +7,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "prepare": "node tools/install-hooks.mjs && prisma generate",
-    "dev": "node tools/next.mjs dev -H 127.0.0.1 -p 3100",
-    "build": "node tools/next.mjs build",
-    "start": "node tools/next.mjs start -H 127.0.0.1 -p 3100",
+    "prepare": "node tools/prepare.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "node tools/next.mjs build && vite build --config vite.worker.config.ts",
+    "start": "node tools/local.mjs tools/next.mjs start -H 127.0.0.1 -p 3100",
+    "start:worker": "node tools/local.mjs dist/worker.js",
+    "worker:health": "tsx tools/worker-health.ts",
+    "dead-events": "tsx tools/dead-events.ts",
+    "keys:rotate": "tsx tools/rotate-master-key.ts",
     "typecheck": "prisma generate && node tools/next.mjs typegen && tsc --noEmit",
     "lint": "eslint --max-warnings 0 . && prettier --check .",
     "format": "prettier --write .",
@@ -29,7 +33,10 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0",
     "next": "16.5.3",
+    "pino": "10.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
@@ -44,7 +51,6 @@
     "aws4fetch": "1.0.20",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
-    "ioredis": "6.2.0",
     "pg": "8.23.1",
     "prettier": "3.10.3",
     "prisma": "7.10.1",

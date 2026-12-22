@@ -1,12 +1,16 @@
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv as parseDotenv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { parseEnv, parseSetupEnv } from '@/lib/env';
 import { envSchema } from '@/lib/env/schema';
+import { EXAMPLE_MASTER_KEY, masterKeysOf } from '@/lib/env/master-keys';
 import { setupEnvSchema } from '@/lib/env/setup';
 
 const example = readFileSync('.env.example', 'utf8');
 const SECRET = 'do-not-show-me';
+const KEY = randomBytes(32).toString('base64');
+const OLD_KEY = randomBytes(32).toString('base64');
 const valid = {
   CRM_DATABASE_URL: `postgresql://crm:${SECRET}@db.example.com:5432/crm`,
   CRM_REDIS_URL: `redis://:${SECRET}@redis.example.com:6379`,
@@ -14,6 +18,7 @@ const valid = {
   CRM_S3_REGION: 'us-east-1',
   CRM_S3_ACCESS_KEY: 'crm-files',
   CRM_S3_SECRET_KEY: `${SECRET}-storage`,
+  CRM_MASTER_KEY: `k2:${KEY}`,
 };
 
 function errorOf(source: Record<string, string | undefined>) {
@@ -115,7 +120,7 @@ describe('guard against AIFekr settings', () => {
     },
   );
 
-  it.each(['CRM_DATABASE_URL', 'CRM_REDIS_URL', 'CRM_S3_SECRET_KEY'] as const)(
+  it.each(['CRM_DATABASE_URL', 'CRM_REDIS_URL', 'CRM_S3_SECRET_KEY', 'CRM_MASTER_KEY'] as const)(
     'refuses %s when a variable of another project has the same value',
     (name) => {
       const message = errorOf({ ...valid, OTHER_SETTING: valid[name] });
@@ -131,6 +136,59 @@ describe('guard against AIFekr settings', () => {
       CRM_S3_ACCESS_KEY: 'aifekr-crm-files',
     };
     expect(parseEnv(ours)).toEqual(ours);
+  });
+});
+
+describe('master keys', () => {
+  it('accepts a current key and a list of others only for reading', () => {
+    const env = parseEnv({ ...valid, CRM_MASTER_KEYS_READONLY: `k1:${OLD_KEY}` });
+    expect(masterKeysOf(env)).toEqual([
+      { id: 'k2', key: KEY },
+      { id: 'k1', key: OLD_KEY },
+    ]);
+  });
+
+  it.each([
+    ['CRM_MASTER_KEY', KEY],
+    ['CRM_MASTER_KEY', `K 2:${KEY}`],
+    ['CRM_MASTER_KEY', `k2:${KEY.slice(4)}`],
+    ['CRM_MASTER_KEY', `k2:${KEY},k1:${OLD_KEY}`],
+    ['CRM_MASTER_KEY', `k2:*${KEY}`],
+    ['CRM_MASTER_KEYS_READONLY', `k1:${OLD_KEY},${KEY}`],
+  ])('refuses a wrong %s without showing it (%#)', (name, value) => {
+    const message = errorOf({ ...valid, [name]: value });
+    expect(message).toContain(`${name} must`);
+    for (const key of [KEY, KEY.slice(4), OLD_KEY]) expect(message).not.toContain(key);
+  });
+
+  it.each([`k2:${OLD_KEY}`, `k1:${KEY}`])('refuses a repeated name or key (%#)', (value) => {
+    const message = errorOf({ ...valid, CRM_MASTER_KEYS_READONLY: value });
+    expect(message).toContain('CRM_MASTER_KEYS_READONLY repeats the name or the key');
+  });
+
+  it.each([KEY, `k2:${KEY}`, ` ${KEY} `])('finds the key under another name (%#)', (value) => {
+    const message = errorOf({ ...valid, JWT_SECRET: value });
+    expect(message).toContain('CRM_MASTER_KEY has the same value as JWT_SECRET');
+    expect(message).not.toContain(KEY);
+  });
+
+  it('refuses the example key in production, also under another name or as an old key', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(() => parseEnv(production)).not.toThrow();
+    for (const wrong of [
+      { CRM_MASTER_KEY: `example:${EXAMPLE_MASTER_KEY}` },
+      { CRM_MASTER_KEY: `k7:${EXAMPLE_MASTER_KEY}` },
+      { CRM_MASTER_KEYS_READONLY: `k1:${EXAMPLE_MASTER_KEY}` },
+    ]) {
+      const message = errorOf({ ...production, ...wrong });
+      expect(message).toContain(`${Object.keys(wrong)[0]} is the public example key`);
+      expect(message).not.toContain(EXAMPLE_MASTER_KEY);
+      // npm start on a developer's computer says this. .env.example must not.
+      const local = { ...production, ...wrong, CRM_ALLOW_EXAMPLE_KEY: 'yes' };
+      expect(() => parseEnv(local)).not.toThrow();
+    }
+    expect(example).not.toContain('CRM_ALLOW_EXAMPLE_KEY');
+    expect(parseDotenv(example).CRM_MASTER_KEY).toBe(`example:${EXAMPLE_MASTER_KEY}`);
   });
 });
 

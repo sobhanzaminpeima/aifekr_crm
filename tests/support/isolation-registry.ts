@@ -26,6 +26,7 @@ export const EXTRA_POLICIES = [
 export const OTHER_INDEXES = [
   'Membership_userId_idx', // own memberships, before a business is chosen
   'OutboxEvent_status_nextAttemptAt_idx', // claim_outbox_events looks over all businesses
+  'IdempotencyKey_expiresAt_idx', // delete_expired_idempotency_keys looks over all businesses
 ];
 
 /** Adds one row of `businessId`. Called with several roles, so use only values, no lookups. */
@@ -60,6 +61,12 @@ export const FIXTURES: Record<string, Fixture> = {
     client.query(
       `insert into "IdempotencyKey" ("businessId", "scope", "key", "requestHash", "expiresAt")
        values ($1, 'test', gen_random_uuid(), 'hash', now() + interval '1 hour')`,
+      [businessId],
+    ),
+  DataKey: (client, businessId) =>
+    client.query(
+      `insert into "DataKey" ("businessId", "version", "wrappedKey", "masterKeyId")
+       values ($1, 1 + floor(random() * 1000000000)::int, 'not a key', 'test')`,
       [businessId],
     ),
 };

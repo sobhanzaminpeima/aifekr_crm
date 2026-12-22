@@ -1,7 +1,5 @@
 import type { Prisma, TenantScope } from '@/lib/db';
 
-export { claimOutboxEvents } from '@/lib/db';
-
 export const MAX_ATTEMPTS = 10;
 const FIRST_RETRY_SECONDS = 10;
 const LONGEST_RETRY_SECONDS = 60 * 60;

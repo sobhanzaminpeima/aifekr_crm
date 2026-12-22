@@ -36,6 +36,7 @@ model Business {
   auditLogs       AuditLog[]
   outboxEvents    OutboxEvent[]
   idempotencyKeys IdempotencyKey[]
+  dataKeys        DataKey[]
 }
 
 /// A person. Global: joins businesses through Membership.
@@ -146,4 +147,23 @@ model IdempotencyKey {
 
   @@unique([businessId, scope, key])
   @@index([businessId, expiresAt])
+  /// For delete_expired_idempotency_keys, which looks over all businesses.
+  @@index([expiresAt])
+}
+
+/// The keys that encrypt secrets of a business. Each is itself encrypted ("wrapped") with a master
+/// key, which only the environment knows. The highest version is for new values.
+model DataKey {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String   @db.Uuid
+  version     Int
+  wrappedKey  String
+  /// Which master key wrapped it. A name, not a secret.
+  masterKeyId String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, version])
 }

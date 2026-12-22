@@ -28,7 +28,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open http://127.0.0.1:3100. The values in `.env.example` are for local use only. Never commit `.env`.
+`npm run dev` runs the application and the worker together; Ctrl+C ends both. Open http://127.0.0.1:3100. The values in `.env.example` are for local use only. Never commit `.env`.
 
 ## Checks
 
@@ -51,7 +51,10 @@ npm run e2e
 | `npm run db:seed` | add invented data, safe to repeat |
 | `npm run db:new -- add_contacts` | write a new migration from `prisma/schema.prisma`, without applying it |
 | `npm run format` | repair the format of the code |
-| `npm run build`, then `npm run start` | run the production build |
+| `npm run build`, then `npm run start` and `npm run start:worker` | run the production build on this computer |
+| `npm run worker:health` | exit code 0 when the worker on this computer is alive |
+| `npm run dead-events` | show the events that failed at every attempt; `-- retry <id>` or `-- retry all` tries them again |
+| `npm run keys:rotate` | wrap all data keys with the current master key, see below |
 
 ## Database
 
@@ -66,6 +69,31 @@ npm run e2e
 - To add a table: change `prisma/schema.prisma`, run `db:new`, and add to the new file the row-level security and grants, as in `prisma/migrations/20261222230100_security`. Then add the table to `tests/support/isolation-registry.ts`; without that the isolation test fails.
 - `db:new` compares with the database `aifekr_crm_shadow`, which `db:setup` makes. So `crm_owner` needs no right to create databases.
 - On a server, run `npx tsx tools/db-setup.ts` once, without `--dev`, and `npx prisma migrate deploy` for each release. The administrator and owner addresses never belong in the environment of the application.
+
+## Worker
+
+- **Work of one business** is an outbox event: `enqueue()` saves it in the transaction of the change, and the worker claims it from PostgreSQL. A handler is one `defineEvent()` in `src/worker/events.ts`, with a queue of `src/worker/queues.ts`. Each queue has its own places, and businesses take turns.
+- **Work of the platform on a schedule** is a job in `src/worker/jobs.ts`. BullMQ runs it from Redis.
+- Only the outbox decides about another attempt of an event: 10 attempts, with a wait from 10 seconds to 1 hour, then the event is dead and stays until a person tries it again. An event can arrive twice, so a handler uses its `idempotencyKey`.
+- On SIGTERM the worker finishes its events for up to 20 seconds. Give a container at least 35 seconds to stop. When a worker dies, others take its events after the lease of the queue.
+- On a server run `node dist/worker.js`, and in a container `node dist/worker-health.js` as its health check.
+
+`/api/health/live` says that the web process runs. `/api/health/ready` answers 503 when the database, Redis or the storage is down.
+
+The log is JSON on the standard output. It hides phone, card and national numbers, email addresses, tokens and fields with a secret name. `src` must not use `console`.
+
+## Encryption keys
+
+`encrypt()` and `decrypt()` of `@/lib/crypto` protect secrets of a business with its own data key. The database keeps data keys only wrapped with the master key `CRM_MASTER_KEY`. Production refuses the example key; only `npm run start` and `npm run start:worker` allow it, so a server must start `node tools/next.mjs start` and `node dist/worker.js` directly.
+
+**Keep the master key in a second safe place, not beside the database backups. Without it all stored secrets are lost.**
+
+To change it:
+
+1. Make a new key with a new name, as `.env.example` shows. Add it to `CRM_MASTER_KEYS_READONLY` and restart every process, so that all can read it.
+2. Put the new key in `CRM_MASTER_KEY` and the old one in `CRM_MASTER_KEYS_READONLY`. Restart every process.
+3. Run `npm run keys:rotate`, or `node dist/rotate-master-key.js` on a server. It can stop at any point and run again.
+4. When it says that no data key needs an older master key, remove the old key from the environment. Keep it in the safe place as long as database backups from before step 3 exist.
 
 ## If something fails
 

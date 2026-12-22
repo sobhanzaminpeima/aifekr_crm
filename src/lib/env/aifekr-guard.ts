@@ -1,3 +1,5 @@
+import { exampleKeyIsAllowed, isExampleKey } from './master-keys';
+
 type Source = Record<string, string | undefined>;
 
 /** These are ours alone. The same value under another name means settings were mixed up. */
@@ -8,7 +10,15 @@ const PRIVATE = [
   'CRM_DATABASE_PLATFORM_URL',
   'CRM_REDIS_URL',
   'CRM_S3_SECRET_KEY',
+  'CRM_MASTER_KEY',
+  'CRM_MASTER_KEYS_READONLY',
 ];
+
+/** The value, and for "name:key,name:key" also each part, because another project has only the key. */
+const secretsIn = (name: string, value: string) =>
+  name.startsWith('CRM_MASTER_KEY')
+    ? [value, ...value.split(',').flatMap((entry) => [entry, entry.slice(entry.indexOf(':') + 1)])]
+    : [value];
 
 function decode(value: string) {
   try {
@@ -37,8 +47,14 @@ export function aifekrProblem(name: string, value: string, source: Source): stri
   if (isMarkedAsAifekr(value)) {
     return 'is marked as belonging to AIFekr. AIFekr CRM must have its own services and keys';
   }
+  if (name.startsWith('CRM_MASTER_KEY') && isExampleKey(value) && !exampleKeyIsAllowed(source)) {
+    return 'is the public example key. Production needs its own random key';
+  }
   if (PRIVATE.includes(name)) {
-    const other = Object.keys(source).find((key) => !/^CRM_/i.test(key) && source[key] === value);
+    const secrets = secretsIn(name, value);
+    const other = Object.keys(source).find(
+      (key) => !/^CRM_/i.test(key) && secrets.includes(source[key]?.trim() || ' '),
+    );
     if (other) return `has the same value as ${other}. AIFekr CRM must have its own value`;
   }
   return undefined;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasRepeatedKey, masterKey, masterKeyList } from './master-keys';
 
 // Messages here are shown at startup. They must never contain the value.
 const required = z.string({ error: 'is missing' });
@@ -14,17 +15,29 @@ export const postgresUrl = url(['postgresql:', 'postgres:']).refine(
 );
 
 /** Every variable is explained in .env.example. A test keeps the two lists equal. */
-export const envSchema = z.object({
-  CRM_DATABASE_URL: postgresUrl,
-  CRM_REDIS_URL: url(['redis:', 'rediss:']),
-  CRM_S3_ENDPOINT: url(['http:', 'https:']),
-  CRM_S3_REGION: required,
-  CRM_S3_ACCESS_KEY: required,
-  CRM_S3_SECRET_KEY: required.min(8, { error: 'must have at least 8 characters' }),
+export const envSchema = z
+  .object({
+    CRM_DATABASE_URL: postgresUrl,
+    CRM_REDIS_URL: url(['redis:', 'rediss:']),
+    CRM_S3_ENDPOINT: url(['http:', 'https:']),
+    CRM_S3_REGION: required,
+    CRM_S3_ACCESS_KEY: required,
+    CRM_S3_SECRET_KEY: required.min(8, { error: 'must have at least 8 characters' }),
 
-  // Only compose.yaml reads these. A server that does not use it leaves them out.
-  CRM_LOCAL_POSTGRES_PASSWORD: z.string().optional(),
-  CRM_LOCAL_REDIS_PASSWORD: z.string().optional(),
-});
+    CRM_MASTER_KEY: masterKey,
+    CRM_MASTER_KEYS_READONLY: masterKeyList.optional(),
+
+    CRM_LOG_LEVEL: z
+      .enum(['debug', 'info', 'warn', 'error'], { error: 'must be debug, info, warn or error' })
+      .optional(),
+
+    // Only compose.yaml reads these. A server that does not use it leaves them out.
+    CRM_LOCAL_POSTGRES_PASSWORD: z.string().optional(),
+    CRM_LOCAL_REDIS_PASSWORD: z.string().optional(),
+  })
+  .refine((env) => !hasRepeatedKey(env), {
+    path: ['CRM_MASTER_KEYS_READONLY'],
+    error: 'repeats the name or the key of another master key',
+  });
 
 export type Env = z.infer<typeof envSchema>;
