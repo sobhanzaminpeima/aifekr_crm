@@ -43,6 +43,7 @@ CREATE POLICY tenant_isolation ON "Contact"
   USING ("businessId" = nullif(current_setting('app.tenant_id', true), ''))
   WITH CHECK ("businessId" = nullif(current_setting('app.tenant_id', true), ''));
 ```
+- Ids are `uuid` columns, so the real policy casts the setting with `::uuid`. This cast, the role `crm_definer` and the listed exceptions are in `docs/DECISIONS.md` (22 December 2026).
 - `withTenant(ctx, fn)` opens a transaction and runs `select set_config('app.tenant_id', $1, true)`. The setting is transaction-local, so it is safe with a connection pool. No context means no rows.
 - Child tables use composite foreign keys `(businessId, parentId)`. With Prisma, every tenant query runs inside the `withTenant()` transaction client.
 - Jobs, cache keys, file paths and search queries all carry the tenant id.
