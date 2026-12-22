@@ -7,11 +7,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "prepare": "node tools/install-hooks.mjs",
+    "prepare": "node tools/install-hooks.mjs && prisma generate",
     "dev": "node tools/next.mjs dev -H 127.0.0.1 -p 3100",
     "build": "node tools/next.mjs build",
     "start": "node tools/next.mjs start -H 127.0.0.1 -p 3100",
-    "typecheck": "node tools/next.mjs typegen && tsc --noEmit",
+    "typecheck": "prisma generate && node tools/next.mjs typegen && tsc --noEmit",
     "lint": "eslint --max-warnings 0 . && prettier --check .",
     "format": "prettier --write .",
     "test:unit": "vitest run --project unit",
@@ -20,9 +20,15 @@
     "e2e": "npm run build && node tools/e2e.mjs",
     "services:up": "node tools/services.mjs up",
     "services:down": "node tools/services.mjs down",
-    "services:status": "node tools/services.mjs status"
+    "services:status": "node tools/services.mjs status",
+    "db:setup": "tsx tools/db-setup.ts --dev",
+    "db:migrate": "prisma migrate deploy && prisma generate",
+    "db:new": "node tools/db-new.mjs",
+    "db:seed": "tsx tools/db-seed.ts"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -41,9 +47,19 @@
     "ioredis": "6.2.0",
     "pg": "8.23.1",
     "prettier": "3.10.3",
+    "prisma": "7.10.1",
     "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vite": "8.4.5",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "prisma": {
+      "mysql2": "3.27.0"
+    }
   }
 }

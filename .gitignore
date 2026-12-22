@@ -20,3 +20,4 @@ backups/
 *.key
 next-env.d.ts
 *.tsbuildinfo
+src/lib/db/generated/

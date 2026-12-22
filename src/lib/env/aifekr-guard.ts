@@ -1,9 +1,14 @@
-import type { EnvName } from './schema';
-
 type Source = Record<string, string | undefined>;
 
 /** These are ours alone. The same value under another name means settings were mixed up. */
-const PRIVATE: EnvName[] = ['CRM_DATABASE_URL', 'CRM_REDIS_URL', 'CRM_S3_SECRET_KEY'];
+const PRIVATE = [
+  'CRM_DATABASE_URL',
+  'CRM_DATABASE_ADMIN_URL',
+  'CRM_DATABASE_OWNER_URL',
+  'CRM_DATABASE_PLATFORM_URL',
+  'CRM_REDIS_URL',
+  'CRM_S3_SECRET_KEY',
+];
 
 function decode(value: string) {
   try {
@@ -22,7 +27,7 @@ function isMarkedAsAifekr(value: string) {
 }
 
 /** Returns why this value must be refused, or undefined. The reason never contains the value. */
-export function aifekrProblem(name: EnvName, value: string, source: Source): string | undefined {
+export function aifekrProblem(name: string, value: string, source: Source): string | undefined {
   if (/^(file|sqlite):/i.test(value)) {
     return 'is a SQLite file address. AIFekr CRM uses its own PostgreSQL';
   }

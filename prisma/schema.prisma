@@ -1,0 +1,149 @@
+// Models, fields and tables share one naming style: "PascalCase" tables, "camelCase" columns, no @map.
+// Security (row-level security, grants, triggers, functions) is SQL in prisma/migrations.
+// Ids come from the database: uuidv7() is the only place that makes them.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/lib/db/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Region {
+  iran
+  international
+}
+
+enum BusinessStatus {
+  active
+  suspended
+  closed
+}
+
+/// The tenant. Its own id takes the place of businessId.
+model Business {
+  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String
+  /// Fixed at creation. A trigger refuses a change.
+  region    Region
+  status    BusinessStatus @default(active)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+
+  memberships     Membership[]
+  auditLogs       AuditLog[]
+  outboxEvents    OutboxEvent[]
+  idempotencyKeys IdempotencyKey[]
+}
+
+/// A person. Global: joins businesses through Membership.
+model User {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  memberships Membership[]
+}
+
+model Membership {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  userId     String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, userId])
+  @@index([userId])
+}
+
+enum ActorType {
+  user
+  agent
+  system
+  support
+}
+
+/// Append-only.
+model AuditLog {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  actorType  ActorType
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, createdAt])
+  @@index([businessId, targetType, targetId, createdAt])
+}
+
+/// Append-only. Events without a business: sign-in, super admin work.
+model PlatformAuditLog {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  actorType  ActorType
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+}
+
+enum OutboxStatus {
+  pending
+  processing
+  done
+  dead
+}
+
+/// Transactional outbox: written together with the change it tells about.
+model OutboxEvent {
+  id             String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId     String       @db.Uuid
+  topic          String
+  payload        Json
+  idempotencyKey String
+  status         OutboxStatus @default(pending)
+  attempts       Int          @default(0)
+  /// While an event is in work, this is the end of the worker's lease.
+  nextAttemptAt  DateTime     @default(now()) @db.Timestamptz(3)
+  lastError      String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, topic, idempotencyKey])
+  /// For claim_outbox_events, which looks over all businesses.
+  @@index([status, nextAttemptAt])
+}
+
+/// The stored result of an operation that must happen once.
+model IdempotencyKey {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String   @db.Uuid
+  scope       String
+  key         String
+  requestHash String
+  result      Json?
+  expiresAt   DateTime @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, scope, key])
+  @@index([businessId, expiresAt])
+}

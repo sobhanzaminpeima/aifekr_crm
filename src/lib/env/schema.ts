@@ -8,12 +8,14 @@ const url = (protocols: string[]) =>
     error: `must be a full address that starts with ${protocols.map((p) => `${p}//`).join(' or ')}`,
   });
 
+export const postgresUrl = url(['postgresql:', 'postgres:']).refine(
+  (value) => (URL.parse(value)?.pathname.length ?? 0) > 1,
+  { error: 'must contain the database name' },
+);
+
 /** Every variable is explained in .env.example. A test keeps the two lists equal. */
 export const envSchema = z.object({
-  CRM_DATABASE_URL: url(['postgresql:', 'postgres:']).refine(
-    (value) => (URL.parse(value)?.pathname.length ?? 0) > 1,
-    { error: 'must contain the database name' },
-  ),
+  CRM_DATABASE_URL: postgresUrl,
   CRM_REDIS_URL: url(['redis:', 'rediss:']),
   CRM_S3_ENDPOINT: url(['http:', 'https:']),
   CRM_S3_REGION: required,
@@ -26,4 +28,3 @@ export const envSchema = z.object({
 });
 
 export type Env = z.infer<typeof envSchema>;
-export type EnvName = keyof Env;

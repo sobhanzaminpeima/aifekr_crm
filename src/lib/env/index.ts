@@ -1,13 +1,22 @@
 import { aifekrProblem } from './aifekr-guard';
-import { envSchema, type Env, type EnvName } from './schema';
+import type { z } from 'zod';
+import { envSchema, type Env } from './schema';
+import { setupEnvSchema } from './setup';
+
+type Source = Record<string, string | undefined>;
 
 export class EnvError extends Error {
   override name = 'EnvError';
 }
 
-/** Checks the environment. The error names each wrong variable and never shows a value. */
-export function parseEnv(source: Record<string, string | undefined>): Env {
-  const names = Object.keys(envSchema.shape) as EnvName[];
+/** The settings of the application. The error names each wrong variable and never shows a value. */
+export const parseEnv = (source: Source): Env => parse(envSchema, source);
+
+/** The settings of the database tools. Never for the application. */
+export const parseSetupEnv = (source: Source) => parse(setupEnvSchema, source);
+
+function parse<Shape extends z.ZodRawShape>(schema: z.ZodObject<Shape>, source: Source) {
+  const names = Object.keys(schema.shape);
   // An empty line in .env counts as missing.
   const values = Object.fromEntries(names.map((name) => [name, source[name]?.trim() || undefined]));
   const problems = new Map<string, string>();
@@ -18,7 +27,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     if (problem) problems.set(name, problem);
   }
 
-  const result = envSchema.safeParse(values);
+  const result = schema.safeParse(values);
   for (const issue of result.error?.issues ?? []) {
     const name = String(issue.path[0]);
     if (!problems.has(name)) problems.set(name, issue.message);

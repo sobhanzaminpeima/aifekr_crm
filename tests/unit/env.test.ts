@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { parseEnv as parseDotenv } from 'node:util';
 import { describe, expect, it } from 'vitest';
-import { parseEnv } from '@/lib/env';
+import { parseEnv, parseSetupEnv } from '@/lib/env';
 import { envSchema } from '@/lib/env/schema';
+import { setupEnvSchema } from '@/lib/env/setup';
 
 const example = readFileSync('.env.example', 'utf8');
 const SECRET = 'do-not-show-me';
@@ -25,9 +26,10 @@ function errorOf(source: Record<string, string | undefined>) {
 }
 
 describe('.env.example', () => {
-  it('lists the same variables as the schema', () => {
+  it('lists the same variables as the schemas', () => {
     const names = [...example.matchAll(/^(\w+)=/gm)].map((match) => match[1]);
-    expect(names.toSorted()).toEqual(Object.keys(envSchema.shape).toSorted());
+    const known = { ...envSchema.shape, ...setupEnvSchema.shape };
+    expect(names.toSorted()).toEqual(Object.keys(known).toSorted());
   });
 
   it('explains every variable in a comment right above it', () => {
@@ -38,6 +40,13 @@ describe('.env.example', () => {
 
   it('is a valid environment', () => {
     expect(() => parseEnv(parseDotenv(example))).not.toThrow();
+    expect(() => parseSetupEnv(parseDotenv(example))).not.toThrow();
+  });
+
+  it('gives the application its own database role and none of the setup addresses', () => {
+    const env = parseEnv(parseDotenv(example));
+    expect(new URL(env.CRM_DATABASE_URL).username).toBe('crm_app');
+    for (const name of Object.keys(setupEnvSchema.shape)) expect(env).not.toHaveProperty(name);
   });
 });
 
@@ -123,4 +132,32 @@ describe('guard against AIFekr settings', () => {
     };
     expect(parseEnv(ours)).toEqual(ours);
   });
+});
+
+describe('parseSetupEnv', () => {
+  const setup = { CRM_DATABASE_OWNER_URL: `postgresql://crm_owner:${SECRET}@localhost/crm` };
+
+  function setupErrorOf(source: Record<string, string | undefined>) {
+    try {
+      parseSetupEnv(source);
+    } catch (error) {
+      return String(error);
+    }
+    throw new Error('parseSetupEnv accepted a wrong environment');
+  }
+
+  it('needs only the owner, so a server does not have to know the administrator', () => {
+    expect(parseSetupEnv(setup)).toEqual(setup);
+    expect(setupErrorOf({})).toContain('CRM_DATABASE_OWNER_URL is missing');
+  });
+
+  it.each(['CRM_DATABASE_ADMIN_URL', 'CRM_DATABASE_OWNER_URL', 'CRM_DATABASE_PLATFORM_URL'])(
+    'refuses an AIFekr database in %s without showing it',
+    (name) => {
+      const value = `postgresql://crm:${SECRET}@aifekr.com/crm`;
+      const message = setupErrorOf({ ...setup, [name]: value });
+      expect(message).toContain(`${name} is marked as belonging to AIFekr`);
+      expect(message).not.toContain(SECRET);
+    },
+  );
 });
