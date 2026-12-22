@@ -1,0 +1,12 @@
+# Documents are written by hand.
+*.md
+.claude/
+# These two tools guard releases and are changed only on purpose.
+tools/gate.mjs
+tools/push.mjs
+package-lock.json
+next-env.d.ts
+.next/
+coverage/
+test-results/
+playwright-report/

@@ -1,0 +1,49 @@
+{
+  "name": "aifekr-crm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "node tools/install-hooks.mjs",
+    "dev": "node tools/next.mjs dev -H 127.0.0.1 -p 3100",
+    "build": "node tools/next.mjs build",
+    "start": "node tools/next.mjs start -H 127.0.0.1 -p 3100",
+    "typecheck": "node tools/next.mjs typegen && tsc --noEmit",
+    "lint": "eslint --max-warnings 0 . && prettier --check .",
+    "format": "prettier --write .",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "verify": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build",
+    "e2e": "npm run build && node tools/e2e.mjs",
+    "services:up": "node tools/services.mjs up",
+    "services:down": "node tools/services.mjs down",
+    "services:status": "node tools/services.mjs status"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "aws4fetch": "1.0.20",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "ioredis": "6.2.0",
+    "pg": "8.23.1",
+    "prettier": "3.10.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

@@ -18,3 +18,5 @@ backups/
 *.dump
 *.pem
 *.key
+next-env.d.ts
+*.tsbuildinfo
