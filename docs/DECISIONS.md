@@ -34,3 +34,12 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · One current master key and a read-only list, each with a name. Data keys are never cached and cannot be deleted by `crm_app`. · Rotation without a pause. · Add a short cache if measurements ask for it.
 - 2026-12-23 · Production refuses the example master key; only `npm start` and `npm run start:worker` allow it, so a server starts `node tools/next.mjs start` and `node dist/worker.js`. · A copied `.env.example` must not protect real secrets. · Change `src/lib/env/master-keys.ts`.
 - 2026-12-23 · The log masks every finished line and hides too much when in doubt. · A phone number in a log cannot be taken back. · Change `src/lib/log/mask.ts`.
+- 2026-12-23 · Own small typed message code with TypeScript message files, not next-intl. · Typed keys, parameters and plurals in little code. · Replace `src/lib/i18n`.
+- 2026-12-23 · Theme, language and menu state are `__Host-` cookies read by the server; light without a choice, "like the device" is a third choice. · No flash and no inline script of ours. · Change `src/lib/preferences`.
+- 2026-12-23 · Base UI for popups, dialogs and tabs; native controls for the rest; lucide for icons. · Keyboard, focus and RTL in one library. · Replace files in `src/components/ui`.
+- 2026-12-23 · Jalali dates use jalaali-js, years 1200 to 1500 only; names come from Intl. · Node 24 has no Temporal; in this range both calendars agree on every day. · Change `src/lib/time/day.ts`.
+- 2026-12-23 · Toman has one decimal digit (half a toman is 5 rials) and typed amounts are never rounded. Percentages round half away from zero; splits give leftover units to the largest fractions, the earlier part first. · Exact and repeatable. · Change `src/lib/money`.
+- 2026-12-23 · Saving keeps vowel marks and digits; only the search form folds them and removes half-spaces. · The owner's text is not changed visibly. · Change `src/lib/text/normalize.ts`.
+- 2026-12-23 · Ported from AIFekr commit `1e55843`: token values and contrast test, Vazirmatn subsets with licence, ideas of the foundation components. Dates, money and phones were rewritten. · Porting rule. · None needed.
+- 2026-12-23 · `/showcase` exists in development, and in production only with `CRM_SHOWCASE=on`. · Browser tests need it, customers do not. · Change `showcase/rule.ts`.
+- 2026-12-23 · `services:up` leaves one hidden program in WSL until `services:down`. · Without it WSL sleeps after some seconds and stops the containers. · Remove it from `tools/services.mjs`.

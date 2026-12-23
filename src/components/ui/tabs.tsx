@@ -1,0 +1,30 @@
+'use client';
+
+import { Tabs as Base } from '@base-ui/react/tabs';
+import type { ReactNode } from 'react';
+
+type Tab = { value: string; label: string; content: ReactNode };
+
+/** Parts of one page. Arrow keys follow the direction of the page. */
+export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
+  return (
+    <Base.Root defaultValue={tabs[0]?.value}>
+      <Base.List aria-label={label} className="flex overflow-x-auto border-b border-border">
+        {tabs.map((tab) => (
+          <Base.Tab
+            key={tab.value}
+            value={tab.value}
+            className="min-h-control shrink-0 border-b-2 border-transparent px-4 text-sm text-secondary -outline-offset-2 hover:text-primary data-active:border-accent data-active:font-medium data-active:text-primary"
+          >
+            {tab.label}
+          </Base.Tab>
+        ))}
+      </Base.List>
+      {tabs.map((tab) => (
+        <Base.Panel key={tab.value} value={tab.value} className="pt-4">
+          {tab.content}
+        </Base.Panel>
+      ))}
+    </Base.Root>
+  );
+}

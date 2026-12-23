@@ -1,0 +1,34 @@
+import type * as fa from '../fa';
+import type { Shape } from '../shape';
+
+export { showcase } from './showcase';
+export { ui } from './ui';
+
+export const app = {
+  name: 'AI Fekr CRM',
+  description: 'Customers and sales for your business',
+} as const satisfies Shape<typeof fa.app>;
+
+export const home = {
+  heading: 'We are still building this',
+  text: 'You cannot add customers or orders yet. Each part appears in the menu when it is ready.',
+} as const satisfies Shape<typeof fa.home>;
+
+export const notFound = {
+  title: 'We could not find this page',
+  text: 'The address may be wrong, or the page may have moved.',
+} as const satisfies Shape<typeof fa.notFound>;
+
+export const validation = {
+  required: 'Please fill this in.',
+  phone: {
+    not_a_number: 'Write only the number, for example 09121234567.',
+    invalid: 'This number is not complete or not correct. Add the area code to a landline.',
+  },
+  money: {
+    format: 'Write the amount with digits only, for example 125000.',
+    negative: 'The amount cannot be negative.',
+    too_precise: 'This amount has more decimal digits than the currency allows.',
+    too_large: 'This amount is too large.',
+  },
+} as const satisfies Shape<typeof fa.validation>;

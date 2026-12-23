@@ -31,6 +31,9 @@ export const envSchema = z
       .enum(['debug', 'info', 'warn', 'error'], { error: 'must be debug, info, warn or error' })
       .optional(),
 
+    // The page with all components for developers, see src/app/(app)/showcase/rule.ts.
+    CRM_SHOWCASE: z.enum(['on'], { error: 'must be on or empty' }).optional(),
+
     // Only compose.yaml reads these. A server that does not use it leaves them out.
     CRM_LOCAL_POSTGRES_PASSWORD: z.string().optional(),
     CRM_LOCAL_REDIS_PASSWORD: z.string().optional(),

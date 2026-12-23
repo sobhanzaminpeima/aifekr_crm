@@ -1,0 +1,87 @@
+/*
+ * The look of the product. This file is the only place with raw colours; a new look changes only
+ * values here. Started from the tokens of AIFekr (charcoal and orange), see docs/DECISIONS.md.
+ *
+ * light-dark(light, dark) follows `color-scheme`, which the server sets through data-theme on
+ * <html>. The build turns it into variables that older browsers understand.
+ * A test checks the contrast of the pairs that are used together.
+ */
+:root,
+[data-theme] {
+  color-scheme: light;
+
+  /* Surfaces: page, card, quiet area, disabled or pressed. */
+  --surface-0: light-dark(#f8f9fb, #111214);
+  --surface-1: light-dark(#ffffff, #191b1f);
+  --surface-2: light-dark(#eef0f4, #23262c);
+  --surface-3: light-dark(#e1e5eb, #30343c);
+  --border: light-dark(#cbd0d9, #383e48);
+  --field-border: light-dark(#788291, #788291);
+
+  --text-primary: light-dark(#19202a, #f5f6f8);
+  --text-secondary: light-dark(#465161, #c0c5cf);
+  --text-muted: light-dark(#535c6a, #aeb6c3);
+
+  /* Orange: actions and the current place. */
+  --accent: light-dark(#ae3d09, #ff985c);
+  --accent-soft: light-dark(#ffeadc, #342319);
+  --action-bg: light-dark(#ae3d09, #ff985c);
+  --action-hover: light-dark(#923208, #ffad7d);
+  --action-text: light-dark(#ffffff, #291306);
+  --focus-ring: light-dark(#ae3d09, #ff985c);
+
+  /* Lapis: only "waiting for your decision". */
+  --waiting: light-dark(#1d4f91, #8db4ea);
+  --on-waiting: light-dark(#ffffff, #0f151c);
+  --waiting-soft: light-dark(#e4ecf7, #1e2e44);
+
+  --success: light-dark(#216641, #86d6ad);
+  --success-soft: light-dark(#e6f4eb, #193327);
+  --warning: light-dark(#80580e, #f1cc82);
+  --warning-soft: light-dark(#fcf1d9, #342c1c);
+  --danger: light-dark(#a62e35, #ffa3a3);
+  --danger-soft: light-dark(#fce8e9, #3b2226);
+  --on-danger: light-dark(#ffffff, #2b0d10);
+  --info: light-dark(#2459a8, #9ac4ff);
+  --info-soft: light-dark(#e8f0fc, #1c2d43);
+
+  --overlay: light-dark(#17213099, #080a0dcc);
+  /* Only for things that float. */
+  --shadow-float: 0 8px 24px light-dark(#19202a29, #00000066);
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+[data-theme='system'] {
+  color-scheme: light dark;
+}
+
+:root {
+  --font-body: var(--font-arabic), var(--font-latin), Tahoma, sans-serif;
+
+  --size-xs: 0.75rem;
+  --size-sm: 0.875rem;
+  --size-md: 1rem;
+  --size-lg: 1.125rem;
+  --size-xl: 1.375rem;
+  --size-2xl: 1.75rem;
+  --leading-body: 1.8;
+  --leading-table: 1.5;
+  --leading-title: 1.4;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+
+  /* 44 px, the smallest target for a finger. */
+  --control-height: 2.75rem;
+
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}

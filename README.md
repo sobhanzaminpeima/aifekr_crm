@@ -40,6 +40,8 @@ npm run e2e
 
 `verify` runs types, lint, unit tests, integration tests and the build. The integration tests need the services and `db:setup`, and fail without them. They use only the database `aifekr_crm_test`, which they empty at every run. The browser has to be installed only once; on Linux add `--with-deps` if it does not start.
 
+The page `/showcase` shows all components with their states. `npm run dev` always has it. A production build has it only with `CRM_SHOWCASE=on`; `npm run e2e` sets this itself and saves pictures of the page in `test-results/look`.
+
 ## Other commands
 
 | Command | Use |

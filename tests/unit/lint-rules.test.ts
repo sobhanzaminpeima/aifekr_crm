@@ -1,7 +1,9 @@
 import { ESLint } from 'eslint';
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
 
 const eslint = new ESLint();
+// The first call loads the configuration and all plugins, which is slow on a busy computer.
+beforeAll(() => eslint.lintText('', { filePath: 'src/lib/warm-up.ts' }), 60_000);
 
 /** Messages of our own rules for a line of code in a file. */
 async function problems(code: string, filePath = 'src/lib/contacts/index.ts') {
@@ -45,4 +47,35 @@ it('only the startup check may use console in src, because the log hides persona
   expect(await problems(code)).toEqual([expect.stringContaining('Unexpected console')]);
   expect(await problems(code, 'src/worker/x.ts')).toHaveLength(1);
   expect(await problems(code, 'src/lib/env/startup.ts')).toEqual([]);
+});
+
+it.each([
+  `const x = parseFloat(value);`,
+  `const x = Number.parseFloat(value);`,
+  `const x = price.toFixed(2);`,
+  `const x = Number(price.amount);`,
+  `const x = +price.amount;`,
+])('money cannot become a float: %s', async (code) => {
+  expect(await problems(code)).toEqual([expect.stringMatching(/@\/lib\/money/)]);
+});
+
+it.each([
+  `const x = <p>Hello</p>;`,
+  `const x = <p>سلام</p>;`,
+  `const x = <p>{'Hello'}</p>;`,
+  `const x = <p>{ok && 'Hello'}</p>;`,
+  'const x = <p>{`Hello ${name}`}</p>;',
+  `const x = <img alt="Photo" />;`,
+  `const x = <button aria-label={ok ? 'Close' : other} />;`,
+  `const x = <Field label="Name" />;`,
+  `const message = 'سفارش ثبت شد';`,
+])('texts cannot be written in the code: %s', async (code) => {
+  const found = await problems(code, 'src/components/ui/x.tsx');
+  expect(found.length).toBeGreaterThan(0);
+  expect(new Set(found)).toEqual(new Set(['Put the text in src/messages and use t().']));
+});
+
+it('allows texts from message files, class names, symbols and names of things', async () => {
+  const code = `const x = <Field label={t('ui.close')} name="phone" className="p-2">{t('ui.close')}: 1</Field>;`;
+  expect(await problems(code, 'src/components/ui/x.tsx')).toEqual([]);
 });

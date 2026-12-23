@@ -1,7 +1,7 @@
 // Starts, stops and shows the local services of compose.yaml.
 // Usage: node tools/services.mjs up | down | status
 // Uses `docker` of this computer, or on Windows the Docker Engine of the default WSL distribution.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -34,6 +34,18 @@ if (quiet('docker', ['compose', 'version']).status !== 0) {
 }
 const [command, ...prefix] = docker;
 
+// WSL goes to sleep, with all containers, when no program started from Windows is left in it. One
+// hidden program keeps it awake until `down`. The lock file makes sure there is only one.
+const AWAKE = '/tmp/aifekr-crm-awake';
+if (command === 'wsl.exe' && action === 'up') {
+  const script = `echo $$ > ${AWAKE}.pid; exec sleep infinity`;
+  spawn(command, ['--exec', 'flock', '-n', '-F', AWAKE, 'sh', '-c', script], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+  }).unref();
+}
+
 // After a cold start the Docker service needs some seconds.
 for (let left = 30; quiet(command, [...prefix, 'info']).status !== 0; left--) {
   if (left === 0) stop('Docker is installed but does not answer. Is its service running?');
@@ -43,3 +55,6 @@ for (let left = 30; quiet(command, [...prefix, 'info']).status !== 0; left--) {
 const compose = [...prefix, 'compose', '--file', file];
 const result = spawnSync(command, [...compose, ...ACTIONS[action]], { stdio: 'inherit' });
 if (result.status !== 0) stop(`services ${action} failed. Read the message above.`);
+if (command === 'wsl.exe' && action === 'down') {
+  quiet(command, ['--exec', 'sh', '-c', `kill $(cat ${AWAKE}.pid) && rm ${AWAKE}.pid`]);
+}

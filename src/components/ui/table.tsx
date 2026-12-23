@@ -1,0 +1,82 @@
+import type { ReactNode } from 'react';
+import { cx } from './cx';
+
+export type Column<Row> = {
+  key: string;
+  header: string;
+  cell: (row: Row) => ReactNode;
+  /** Numbers stand at the end side, so that they can be compared. */
+  numeric?: boolean;
+};
+
+type TableProps<Row> = {
+  /** What the table shows, for screen readers. */
+  caption: string;
+  columns: readonly Column<Row>[];
+  rows: readonly Row[];
+  rowKey: (row: Row) => string;
+};
+
+/**
+ * A table that becomes a list of cards when its own place is narrow, not only the window. The roles
+ * are written out, because browsers drop them when `display` changes. The first column is the name
+ * of the row.
+ */
+export function Table<Row>({ caption, columns, rows, rowKey }: TableProps<Row>) {
+  return (
+    <div className="@container min-w-0">
+      <table role="table" className="block w-full text-sm leading-table @xl:table">
+        <caption className="sr-only">{caption}</caption>
+        <thead role="rowgroup" className="sr-only @xl:not-sr-only @xl:table-header-group">
+          <tr role="row" className="@xl:table-row">
+            {columns.map((column) => (
+              <th
+                key={column.key}
+                role="columnheader"
+                scope="col"
+                className={cx(
+                  'border-b border-field-border px-3 py-2 font-medium text-secondary @xl:table-cell',
+                  column.numeric ? 'text-end' : 'text-start',
+                )}
+              >
+                {column.header}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody role="rowgroup" className="grid gap-3 @xl:table-row-group">
+          {rows.map((row) => (
+            <tr
+              key={rowKey(row)}
+              role="row"
+              className="grid gap-2 rounded-md border border-border bg-surface-1 p-4 @xl:table-row @xl:rounded-none @xl:border-0 @xl:bg-transparent"
+            >
+              {columns.map((column, index) => {
+                const Cell = index === 0 ? 'th' : 'td';
+                return (
+                  <Cell
+                    key={column.key}
+                    role={index === 0 ? 'rowheader' : 'cell'}
+                    scope={index === 0 ? 'row' : undefined}
+                    className={cx(
+                      'flex min-w-0 justify-between gap-4 font-normal @xl:table-cell @xl:border-b @xl:border-border @xl:px-3 @xl:py-3',
+                      index === 0 && 'text-start font-medium',
+                      column.numeric && '@xl:text-end',
+                    )}
+                  >
+                    {index > 0 && (
+                      <span aria-hidden className="shrink-0 text-secondary @xl:hidden">
+                        {column.header}
+                      </span>
+                    )}
+                    <span className="min-w-0">{column.cell(row)}</span>
+                  </Cell>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
