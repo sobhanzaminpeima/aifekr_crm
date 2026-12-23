@@ -24,6 +24,7 @@ export const SCREENS = [
   'agents',
   'staff',
   'report',
+  'channels',
 ] as const;
 export type Screen = (typeof SCREENS)[number];
 

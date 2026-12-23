@@ -45,7 +45,11 @@ export function Messages() {
             state === 'empty' && {
               title: fa('ui.talk.noneTitle'),
               text: text.emptyText,
-              action: <ButtonLink href={to('home')}>{business.toHome}</ButtonLink>,
+              action: (
+                <ButtonLink variant="primary" href={to('channels')}>
+                  {text.connect}
+                </ButtonLink>
+              ),
             }
           }
         >
@@ -134,7 +138,7 @@ function Thread({ talk, level }: { talk: Talk; level: 1 | 2 }) {
               trigger={
                 <Button variant="quiet" className="px-2">
                   <UserRound aria-hidden />
-                  {words.one}
+                  <span className="@max-xs:sr-only">{words.one}</span>
                 </Button>
               }
             >

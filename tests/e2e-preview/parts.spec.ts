@@ -4,6 +4,7 @@ import { groups, shop, words } from '../../src/messages/preview';
 import { FRAMES, GROUPS, GROUP_STATES, groupHref } from '../../src/preview/groups/names';
 import { UNDO_MS } from '../../src/preview/undo';
 import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { expectAccessibleEverywhere, followBrowser, outsideOf } from './support';
 
 /** The first words of a text, up to where a page fills something in. */
 const start = (text: string) => text.split('{')[0]!.trim();
@@ -17,69 +18,50 @@ const pages = [
   ...FRAMES.map((frame) => `/preview/frames/${frame}`),
 ];
 
-/** Everything that a box cuts off or that stands beside the window. */
-const outsideOf = (page: Page) =>
-  page.evaluate(() => {
-    const scrolls = (element: Element) => {
-      for (let one = element.parentElement; one; one = one.parentElement) {
-        if (/auto|scroll/.test(getComputedStyle(one).overflowX)) return true;
-      }
-      return false;
-    };
-    return [...document.querySelectorAll('body *')]
-      .filter((one) => !one.closest('.sr-only, svg, [aria-hidden="true"]') && !scrolls(one))
-      .filter((one) => {
-        const { width, left, right } = one.getBoundingClientRect();
-        return width > 1 && (left < -1 || right > innerWidth + 1);
-      })
-      .map((one) => one.outerHTML.slice(0, 160));
-  });
-
-for (const theme of ['light', 'dark']) {
-  test(`every part and frame is accessible and quiet: ${theme}`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    test.setTimeout(120_000);
+for (const path of pages) {
+  test(`page ${path} is accessible and quiet`, async ({ page }) => {
     const complaints: string[] = [];
     page.on('console', (one) => one.type() === 'error' && complaints.push(one.text()));
     page.on('pageerror', (error) => complaints.push(String(error)));
-    await choose(context, baseURL, { theme });
-    for (const viewport of [PHONE, DESKTOP]) {
-      await page.setViewportSize(viewport);
-      for (const path of pages) {
-        await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 }), path).toHaveCount(1);
-        await test.step(`${path} ${viewport.width}`, () => expectAccessible(page));
-      }
-    }
+    await followBrowser(page);
+    await page.setViewportSize(PHONE);
+    await page.goto(path);
+    await expectAccessibleEverywhere(page);
     expect(complaints).toEqual([]);
   });
 }
 
-test('no side scroll at 360 px, in every state of every part', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize(PHONE);
-  for (const path of [
-    ...GROUPS.flatMap((group) => GROUP_STATES.map((state) => groupHref(group, state))),
-    ...FRAMES.map((frame) => `/preview/frames/${frame}`),
-  ]) {
-    await page.goto(path);
-    await expect(page.locator('#content'), path).toBeVisible();
+for (const frame of FRAMES) {
+  test(`no side scroll at 360 px: frame ${frame}`, async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    await page.goto(`/preview/frames/${frame}`);
+    await expect(page.locator('#content')).toBeVisible();
     await expectNoSideScroll(page);
-    expect(await outsideOf(page), path).toEqual([]);
-  }
-});
+    expect(await outsideOf(page)).toEqual([]);
+  });
+}
 
-test('the states of the parts are accessible, and an error offers a way on', async ({ page }) => {
-  test.setTimeout(90_000);
-  for (const group of GROUPS) {
-    for (const state of ['long', 'empty', 'error', 'forbidden'] as const) {
-      await page.goto(groupHref(group, state));
-      await test.step(`${group} ${state}`, () => expectAccessible(page));
+const looksDifferent = ['long', 'empty', 'error', 'forbidden'];
+
+for (const group of GROUPS) {
+  test(`every state of ${group} fits 360 px and is accessible`, async ({ page }) => {
+    for (const state of GROUP_STATES) {
+      const path = groupHref(group, state);
+      await test.step(path, async () => {
+        await page.setViewportSize(PHONE);
+        await page.goto(path);
+        await expect(page.locator('#content')).toBeVisible();
+        await expectNoSideScroll(page);
+        expect(await outsideOf(page)).toEqual([]);
+        if (!looksDifferent.includes(state)) return;
+        await page.setViewportSize(DESKTOP);
+        await expectAccessible(page);
+      });
     }
-  }
+  });
+}
+
+test('an error offers a way on', async ({ page }) => {
   await page.goto(groupHref('customer', 'error'));
   await button(page, ui.retry).first().click();
   await expect(page.getByRole('heading', { name: shop.talks.maryam.name })).toBeVisible();

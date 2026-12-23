@@ -7,9 +7,12 @@ import { cx } from './cx';
 export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-action text-on-action not-disabled:hover:bg-action-hover',
-  secondary: 'border border-field-border bg-surface-1 not-disabled:hover:bg-surface-2',
-  quiet: 'text-secondary not-disabled:hover:bg-surface-2 not-disabled:hover:text-primary',
+  primary:
+    'bg-action text-on-action not-disabled:hover:bg-action-hover not-disabled:active:bg-action-hover',
+  secondary:
+    'border border-field-border bg-surface-1 not-disabled:hover:bg-surface-2 not-disabled:active:bg-surface-3',
+  quiet:
+    'text-secondary not-disabled:hover:bg-surface-2 not-disabled:hover:text-primary not-disabled:active:bg-surface-3',
   danger: 'bg-danger text-on-danger not-disabled:hover:underline',
 };
 

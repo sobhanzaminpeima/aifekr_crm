@@ -126,7 +126,9 @@ export function CommandBox({ start, onSearch, onAsk, className, labelled }: Comm
             className={cx('justify-start font-normal', className)}
           >
             <Search aria-hidden />
-            <span className={cx('grow text-start', !labelled && 'max-lg:sr-only')}>
+            <span
+              className={cx('grow text-start', labelled ? '@max-xs:sr-only' : 'max-lg:sr-only')}
+            >
               {t('ui.command.label')}
             </span>
             <kbd

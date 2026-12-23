@@ -27,6 +27,8 @@ type WorkFrameProps = {
   fill?: boolean;
   /** The page takes the whole width of the frame, as a board with many columns does. */
   wide?: boolean;
+  /** The visitor may change the language. Off where the content has only one. */
+  languages?: boolean;
   children: ReactNode;
 };
 
@@ -43,6 +45,7 @@ const bars: Record<Exclude<Area, 'business'>, string> = {
 export function WorkFrame(props: WorkFrameProps) {
   const { t, area, place, groups, preferences, command, tools, banner, fill, wide, children } =
     props;
+  const { languages = true } = props;
   const width = !fill && !wide && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl');
   const side = wide ? 'lg:px-6' : 'lg:px-12';
   return (
@@ -63,22 +66,24 @@ export function WorkFrame(props: WorkFrameProps) {
               bars[area],
             )}
           >
-            <strong className="font-bold">{t(`ui.frame.${area}`)}</strong>
-            <span aria-hidden className="max-lg:hidden">
+            <strong className="shrink-0 font-bold">{t(`ui.frame.${area}`)}</strong>
+            {/* On a wide window the name stands in the menu, right below this bar. */}
+            <span aria-hidden className="lg:hidden">
               ·
             </span>
-            <span className="truncate max-lg:hidden">{place.name}</span>
+            <span className="truncate lg:hidden">{place.name}</span>
           </section>
         )}
         <div className="lg:flex">
-          <SideMenu place={place} groups={groups} preferences={preferences} />
+          <SideMenu place={place} groups={groups} preferences={preferences} languages={languages} />
           <div
             className={cx(
               'flex min-w-0 grow flex-col',
-              fill && 'h-[calc(100dvh-var(--frame-top)-var(--frame-bottom))]',
+              fill &&
+                'pb-(--frame-bottom) tall:h-[calc(100dvh-var(--frame-top)-var(--frame-bottom))] tall:pb-0',
             )}
           >
-            <header className="shrink-0">
+            <header className="@container shrink-0">
               <OfflineLine />
               {banner}
               <div
@@ -86,10 +91,15 @@ export function WorkFrame(props: WorkFrameProps) {
                   'mx-auto flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-1 lg:border-b-0 lg:pt-4',
                   side,
                   width,
-                  !command && !tools && 'lg:hidden',
+                  !command && !tools && (area === 'business' ? 'lg:hidden' : 'hidden'),
                 )}
               >
-                <p className="min-w-0 grow leading-title lg:hidden">
+                <p
+                  className={cx(
+                    'min-w-0 grow leading-title lg:hidden',
+                    area !== 'business' && 'hidden',
+                  )}
+                >
                   <strong className="block truncate font-bold">{place.name}</strong>
                   {place.detail && (
                     <span className="block truncate text-xs text-secondary">{place.detail}</span>
@@ -114,7 +124,12 @@ export function WorkFrame(props: WorkFrameProps) {
             </main>
           </div>
         </div>
-        <BottomBar groups={groups} home={place.href} theme={preferences.theme} />
+        <BottomBar
+          groups={groups}
+          home={place.href}
+          theme={preferences.theme}
+          languages={languages}
+        />
       </div>
     </ToastProvider>
   );

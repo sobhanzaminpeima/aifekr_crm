@@ -34,7 +34,7 @@ export function BulkBar({ count, total, onAll, onClear, actions }: BulkBarProps)
     onSelect: () => act(onSelect),
   }));
   return (
-    <div className="@container sticky bottom-(--frame-bottom) z-10">
+    <div className="@container tall:sticky bottom-(--frame-bottom) z-10">
       {/* It is always in the page, or a screen reader would miss the first choice. */}
       <p role="status" className="sr-only">
         {count > 0 && t('ui.bulk.chosen', { count })}

@@ -34,7 +34,10 @@ export async function expectAccessible(page: Page, popup?: string) {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
-  const axe = new AxeBuilder({ page });
+  // Otherwise axe opens an empty page for every check, only for frames of other hosts, and takes
+  // twice as long. We have no frames; if that changes, this has to change too.
+  expect(page.frames()).toHaveLength(1);
+  const axe = new AxeBuilder({ page }).setLegacyMode();
   // A popup stands outside the landmarks of the page by its nature.
   if (popup) axe.include(popup).disableRules('region');
   const { violations } = await axe.analyze();

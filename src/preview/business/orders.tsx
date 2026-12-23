@@ -10,7 +10,7 @@ import { useT } from '@/lib/i18n/client';
 import { business } from '@/messages/preview';
 import { ZONE } from '../data';
 import { fill } from '../parts/text';
-import { fa, products, startStock, type Order, type OrderStep } from './data';
+import { fa, type Order, type OrderStep } from './data';
 import { Missing, Page } from './gate';
 import { useBusiness } from './store';
 
@@ -59,7 +59,7 @@ export function Orders() {
             cell: ({ code }) => (
               <TextLink
                 href={to('orders', code)}
-                className="inline-flex min-h-control items-center @xl:min-h-8"
+                className="-my-2 inline-flex min-h-control items-center py-2 @xl:my-0 @xl:min-h-8 @xl:py-0"
               >
                 <Ltr>{code}</Ltr>
               </TextLink>
@@ -95,7 +95,7 @@ export function OrderPage({ code }: { code: string }) {
 function OneOrder({ order }: { order: Order }) {
   const t = useT();
   const toast = useToast();
-  const { nameOf, to, setStep, talks } = useBusiness();
+  const { nameOf, to, setStep, talks, products, stock } = useBusiness();
   const { code, person, step, lines, total, at } = order;
   const next = after[step];
   const { line: columns } = text;
@@ -180,7 +180,7 @@ function OneOrder({ order }: { order: Order }) {
               header: columns.price,
               numeric: true,
               cell: ({ product, row, column, count }) => {
-                const { price } = startStock[product][row]![column]!;
+                const { price } = stock[product]![row]![column]!;
                 return (
                   <MoneyText value={{ ...price, amount: price.amount * BigInt(count) }} t={t} />
                 );

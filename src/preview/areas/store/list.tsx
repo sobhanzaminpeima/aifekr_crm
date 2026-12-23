@@ -13,7 +13,7 @@ import { longName, priceOf } from './goods';
 import { Picture } from './picture';
 
 const text = store.list;
-const gridClass = 'grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6';
+const gridClass = 'grid gap-x-4 @2xs:grid-cols-2 gap-y-8 lg:grid-cols-4 lg:gap-x-6';
 
 export function StoreList() {
   const t = useT();
@@ -29,36 +29,40 @@ export function StoreList() {
       text={text.text}
       empty={state === 'empty' && { title: text.emptyTitle, text: text.emptyText }}
       loading={
-        <div className={gridClass}>
-          {products.map(({ id }) => (
-            <div key={id} className="grid gap-2">
-              <Skeleton className="aspect-3/4 w-full" />
-              <Skeleton className="h-5 w-3/4" />
-            </div>
-          ))}
+        <div className="@container">
+          <div className={gridClass}>
+            {products.map(({ id }) => (
+              <div key={id} className="grid gap-2">
+                <Skeleton className="aspect-3/4 w-full" />
+                <Skeleton className="h-5 w-3/4" />
+              </div>
+            ))}
+          </div>
         </div>
       }
     >
-      <ul className={gridClass}>
-        {shown.map(({ id, name, rows, colour }) => (
-          <li key={`${id}-${colour}`}>
-            <NextLink href={`/preview/shop/${id}`} className="group grid gap-2 rounded-md">
-              <span className="grid aspect-3/4 place-items-center rounded-md bg-surface-2">
-                <Picture product={id} colour={colour} className="h-5/6 w-full" />
-              </span>
-              <span className="font-medium group-hover:text-accent">
-                {busy ? longName(id) : name}
-              </span>
-              <span className="flex flex-wrap justify-between gap-x-3 text-sm">
-                <MoneyText value={priceOf(id)} t={t} />
-                <span className="text-secondary">
-                  {fill(text.colours, fa, { count: rows.length })}
+      <div className="@container">
+        <ul className={gridClass}>
+          {shown.map(({ id, name, rows, colour }) => (
+            <li key={`${id}-${colour}`}>
+              <NextLink href={`/preview/shop/${id}`} className="group grid gap-2 rounded-md">
+                <span className="grid aspect-3/4 place-items-center rounded-md bg-surface-2">
+                  <Picture product={id} colour={colour} className="h-5/6 w-full" />
                 </span>
-              </span>
-            </NextLink>
-          </li>
-        ))}
-      </ul>
+                <span className="font-medium group-hover:text-accent">
+                  {busy ? longName(id) : name}
+                </span>
+                <span className="flex flex-wrap justify-between gap-x-3 text-sm">
+                  <MoneyText value={priceOf(id)} t={t} />
+                  <span className="text-secondary">
+                    {fill(text.colours, fa, { count: rows.length })}
+                  </span>
+                </span>
+              </NextLink>
+            </li>
+          ))}
+        </ul>
+      </div>
     </PageBody>
   );
 }

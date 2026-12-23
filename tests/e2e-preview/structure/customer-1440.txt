@@ -1,0 +1,129 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- navigation "منوی اصلی":
+  - link "پوشاک ترمه فروش آنلاین":
+    - /url: /preview/business/home
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - paragraph: کار روزانه
+  - list "کار روزانه":
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "پیام‌ها ۳ مورد منتظر شما":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "تأییدها ۴ مورد منتظر شما":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+  - paragraph: فروش
+  - list "فروش":
+    - listitem:
+      - link "قیف فروش":
+        - /url: /preview/business/pipeline
+    - listitem:
+      - link "سفارش‌ها":
+        - /url: /preview/business/orders
+    - listitem:
+      - link "محصول‌ها":
+        - /url: /preview/business/products
+  - paragraph: مالی
+  - list "مالی":
+    - listitem:
+      - link "گزارش فروش":
+        - /url: /preview/business/report
+  - paragraph: تیم و تنظیمات
+  - list "تیم و تنظیمات":
+    - listitem:
+      - link "ایجنت‌ها":
+        - /url: /preview/business/agents
+    - listitem:
+      - link "همکاران و دسترسی":
+        - /url: /preview/business/staff
+    - listitem:
+      - link "اتصال‌ها":
+        - /url: /preview/business/channels
+  - group "رنگ صفحه":
+    - text: رنگ صفحه
+    - radio "روشن" [checked]
+    - text: روشن
+    - radio "تیره"
+    - text: تیره
+    - radio "مثل دستگاه"
+    - text: مثل دستگاه
+  - button "جمع کردن منو" [expanded]
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "مریم رضایی" [level=1]
+  - text: مشتری ثابت ناراضی
+  - term: "شماره:"
+  - definition: ۰۹۱۲ ۱۲۳ ۴۵۶۷
+  - term: "شهر:"
+  - definition: تهران
+  - term: "از کجا آمده:"
+  - definition: تلگرام
+  - button "کارهای دیگر برای مریم رضایی"
+  - paragraph: قدم بعدی
+  - paragraph:
+    - strong: تعویض با پیک تا قبل از جمعه
+    - text: تا جمعه ۴ دی
+  - link "جواب دادن":
+    - /url: /preview/business/messages/maryam
+  - link "سفارش تازه":
+    - /url: /preview/business/orders/new?person=maryam
+  - heading "سابقه" [level=2]
+  - region "سابقه":
+    - heading "امروز" [level=3]
+    - list:
+      - listitem:
+        - text: تغییر اطلاعات
+        - paragraph: سایز روی ۴۰ گذاشته شد.
+        - text: در پیام امروز نوشته بود.
+        - time: ۰۹:۳۴
+        - text: ثبت‌کننده
+        - button "برگرداندن"
+      - listitem:
+        - text: پیام
+        - paragraph: سایز اشتباه رسید و ناراضی است.
+        - time: ۰۹:۳۳
+        - text: مریم رضایی
+    - heading "شنبه ۲۸ آذر ۱۴۰۵" [level=3]:
+      - time: شنبه ۲۸ آذر ۱۴۰۵
+    - list:
+      - listitem:
+        - text: پرداخت
+        - paragraph: ۱٬۸۹۰٬۰۰۰ تومان پرداخت شد.
+        - time: ۱۳:۲۲
+    - button "دیدن موارد قدیمی‌تر"
+  - heading "اطلاعات مشتری" [level=2]
+  - term: سایز
+  - definition: ۴۰
+  - term: سفارش آخر
+  - definition: مانتوی لینن آوا، کرم، ۴۰
+  - term: خرید تا امروز
+  - definition: ۱۲٬۴۰۰٬۰۰۰ تومان
+  - term: روش پرداخت
+  - definition: کارت، در سایت
+  - term: سلیقه
+  - definition: پارچه‌ی لینن، رنگ روشن
+- region "پیام‌های برنامه"
+- alert

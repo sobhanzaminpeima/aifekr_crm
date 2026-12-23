@@ -63,9 +63,10 @@ export function Staff() {
           {
             key: 'more',
             header: text.actions,
+            corner: true,
             cell: ({ id, name, role, closed }) =>
               role === 'owner' || closed ? (
-                <span className="text-secondary">{text.fixed}</span>
+                <span className="text-secondary max-sm:sr-only">{text.fixed}</span>
               ) : (
                 <Menu
                   trigger={

@@ -17,7 +17,6 @@ import { add } from '@/lib/money';
 import { formatDay } from '@/lib/time';
 import { business } from '@/messages/preview';
 import { fill, Rich } from '../parts/text';
-import { Command } from './command';
 import { fa, GOAL, moneyText, sales, TODAY, toman } from './data';
 import { AddMeeting, AddPerson } from './forms';
 import { hrefOf } from './names';
@@ -33,19 +32,14 @@ export function Home() {
   const { state, load, here, hello } = shop;
   if (state === 'empty') return <FirstDay />;
   return (
-    <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
-      <header className="grid gap-5 lg:col-span-2">
+    <div className="grid gap-x-16 gap-y-7 max-lg:-mt-2 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-y-10">
+      <header className="grid gap-3 lg:col-span-2 lg:gap-5">
         <div>
           <p className="text-sm text-secondary">{formatDay(TODAY, 'fa', 'long')}</p>
           <h1 className="text-xl lg:text-2xl">{hello}</h1>
         </div>
         {state === 'normal' || state === 'busy' ? <Report /> : null}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="w-full sm:w-80">
-            <Command inPage />
-          </div>
-          <Quick />
-        </div>
+        <Quick />
       </header>
       <WithState
         t={t}
@@ -147,6 +141,8 @@ function Report() {
 }
 
 const SHOWN = 4;
+/** Of the team, who needs the owner first. The others are one tap away. */
+const TEAM_SHOWN = 3;
 
 function Decisions() {
   const { waitingSlips, decidedSlips, to, agentOf } = useBusiness();
@@ -191,6 +187,9 @@ function Decisions() {
 
 function Beside() {
   const { tasks, isDone, finish, agents, needsOf, to } = useBusiness();
+  const team = [...agents]
+    .sort((one, other) => Number(needsOf(other.id) > 0) - Number(needsOf(one.id) > 0))
+    .slice(0, TEAM_SHOWN);
   return (
     <div className="grid content-start gap-10">
       <section className="grid gap-2">
@@ -221,7 +220,7 @@ function Beside() {
       <section className="grid gap-2">
         <h2 className="text-md">{text.team}</h2>
         <ul className="grid gap-1">
-          {agents.map((agent) => (
+          {team.map((agent) => (
             <li key={agent.id}>
               <NextLink
                 href={to('agents', agent.id)}
@@ -237,6 +236,11 @@ function Beside() {
             </li>
           ))}
         </ul>
+        <p>
+          <TextLink href={to('agents')} className="inline-flex min-h-control items-center text-sm">
+            {text.allTeam}
+          </TextLink>
+        </p>
       </section>
     </div>
   );
@@ -268,7 +272,7 @@ function Pulse() {
 
 /** The first morning: nothing to report, one thing to start with. */
 function FirstDay() {
-  const { name, words, here } = useBusiness();
+  const { name, words, here, to } = useBusiness();
   return (
     <div className="grid max-w-xl gap-5 lg:pt-8">
       <p className="text-sm text-secondary">{formatDay(TODAY, 'fa', 'long')}</p>
@@ -283,7 +287,10 @@ function FirstDay() {
             </Button>
           }
         />
-        <ButtonLink href={hrefOf({ ...here, state: 'normal' })}>{text.firstLook}</ButtonLink>
+        <ButtonLink href={to('channels')}>{text.firstConnect}</ButtonLink>
+        <ButtonLink variant="quiet" href={hrefOf({ ...here, state: 'normal' })}>
+          {text.firstLook}
+        </ButtonLink>
       </div>
       <p className="text-sm text-secondary">{text.firstNote}</p>
     </div>

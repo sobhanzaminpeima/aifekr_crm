@@ -7,6 +7,7 @@ import type { VariantCells, VariantChange } from '@/components/products/variants
 import type { LoadState } from '@/components/ui/with-state';
 import type { TimelineEntry } from '@/components/customer/timeline';
 import { add, money, type Money } from '@/lib/money';
+import type { ColourId, Product } from './data';
 import { business } from '@/messages/preview';
 import { NOW } from '../data';
 import { fill } from '../parts/text';
@@ -47,6 +48,7 @@ import {
 export type Decision = { yes: boolean; edited?: string; settled: boolean };
 type Reply = { id: string; text: string; at: Date; state: 'sending' | 'sent' };
 export type Level = 'watch' | 'ask' | 'alone';
+export type ChannelId = keyof typeof business.channels.items;
 export type RoleId = keyof typeof business.staff.roles;
 export type Colleague = {
   id: string;
@@ -65,6 +67,11 @@ const startStaff: readonly Colleague[] = [
   { id: 'money', role: 'accountant', ...people.money },
 ];
 
+export type NewProduct = Pick<Product, 'name' | 'columns'> & {
+  price: Money;
+  rows: readonly ColourId[];
+};
+
 type Store = {
   /** By trade and slip, the newest last. */
   decisions: Record<string, Decision | undefined>;
@@ -81,6 +88,9 @@ type Store = {
   orders: readonly Order[];
   steps: Record<string, OrderStep | undefined>;
   stock: Record<ProductId, VariantCells>;
+  products: readonly Product[];
+  /** Only what the visitor has changed. */
+  channels: Partial<Record<ChannelId, boolean>>;
   stage: Record<string, StageId | undefined>;
   levels: Partial<Record<AgentId, Level>>;
   paused: Partial<Record<AgentId, boolean>>;
@@ -98,6 +108,8 @@ const start: Store = {
   orders: [],
   steps: {},
   stock: startStock,
+  products,
+  channels: {},
   stage: {},
   levels: {},
   paused: {},
@@ -173,9 +185,9 @@ export const BusinessProvider = ({ children }: { children: ReactNode }) => (
 );
 
 const { person: personText, products: productText } = business;
-export const pieceText = ({ product, row, column, count }: OrderLine): string =>
+const pieceTextIn = (all: readonly Product[], { product, row, column, count }: OrderLine): string =>
   fill(productText.piece, fa, {
-    product: products.find(({ id }) => id === product)!.name,
+    product: all.find(({ id }) => id === product)!.name,
     colour: productText.colours[row],
     size: Number.isNaN(Number(column)) ? column : Number(column),
   }) + (count > 1 ? `، ${fill(business.approvals.pieces, fa, { count })}` : '');
@@ -198,6 +210,7 @@ export function useBusiness() {
   const pack = packOf(trade, state);
   const { words } = pack;
   const key = (one: string) => `${trade} ${one}`;
+  const pieceText = (line: OrderLine) => pieceTextIn(store.products, line);
 
   // ---- Slips
   const slips = pack.slips.map((slip) => ({ ...slip, decision: store.decisions[key(slip.id)] }));
@@ -365,6 +378,10 @@ export function useBusiness() {
     newSum,
     deals,
     stock: store.stock,
+    products: store.products,
+    pieceText,
+    /** On the first day nothing is connected yet. */
+    isConnected: (channel: ChannelId) => store.channels[channel] ?? state !== 'empty',
     staff: store.staff,
     isDone: (task: string) => store.tasks[key(task)] ?? false,
     /** For how many people of the team something waits. */
@@ -418,7 +435,7 @@ export function useBusiness() {
       change(({ orders: before, stock }) => ({
         orders: [{ code, person, lines, total, step: 'new', at: now }, ...before],
         stock: lines.reduce((all, { product, row, column, count }) => {
-          const cells = all[product];
+          const cells = all[product]!;
           const cell = cells[row]![column]!;
           const left = { ...cell, stock: cell.stock - count };
           return { ...all, [product]: { ...cells, [row]: { ...cells[row], [column]: left } } };
@@ -436,9 +453,25 @@ export function useBusiness() {
             const cell = cells[row]?.[column];
             if (!cell) return cells;
             return { ...cells, [row]: { ...cells[row], [column]: { ...cell, [field]: value } } };
-          }, stock[product]),
+          }, stock[product]!),
         },
       })),
+    addProduct({ name, price, rows, columns }: NewProduct): ProductId {
+      const newId: ProductId = `new-${store.products.length}`;
+      const cells = Object.fromEntries(
+        rows.map((row) => [
+          row,
+          Object.fromEntries(columns.map((column) => [column, { stock: 0, price }])),
+        ]),
+      );
+      change(({ products: before, stock }) => ({
+        products: [{ id: newId, name, rows, columns }, ...before],
+        stock: { ...stock, [newId]: cells },
+      }));
+      return newId;
+    },
+    connect: (channel: ChannelId, on: boolean) =>
+      change((now) => ({ channels: { ...now.channels, [channel]: on } })),
     moveDeal: (deal: string, stage: StageId) =>
       change((now) => ({ stage: { ...now.stage, [deal]: stage } })),
     allow: (agent: AgentId, level: Level) =>

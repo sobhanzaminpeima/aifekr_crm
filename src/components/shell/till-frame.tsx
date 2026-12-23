@@ -62,12 +62,28 @@ export function TillFrame(props: TillFrameProps) {
     count > 0 ? basket : <p className="py-6 text-secondary">{t('ui.frame.emptyBasket')}</p>;
   const pay = (
     <div className="grid gap-3">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <span className="text-md">{t('ui.frame.total')}</span>
-        <strong className="text-xl leading-title font-bold lg:text-2xl">
-          <MoneyText value={total} t={t} />
-        </strong>
-      </p>
+      {/* On a phone the basket stands beside the total, so the products keep the room. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Drawer
+          title={t('ui.frame.basket')}
+          trigger={
+            <Button className="lg:hidden">
+              <ShoppingBasket aria-hidden />
+              {t('ui.frame.basket')} ({formatNumber(count, t.locale)})
+            </Button>
+          }
+        >
+          {lines}
+        </Drawer>
+        <p className="flex grow flex-wrap items-baseline justify-end gap-x-3 lg:justify-between">
+          <span className="text-sm text-secondary max-sm:sr-only lg:text-md lg:text-primary">
+            {t('ui.frame.total')}
+          </span>
+          <strong className="text-lg leading-title font-bold lg:text-2xl">
+            <MoneyText value={total} t={t} />
+          </strong>
+        </p>
+      </div>
       <p role="alert" className="text-sm text-danger empty:hidden">
         {problem}
       </p>
@@ -89,7 +105,7 @@ export function TillFrame(props: TillFrameProps) {
     </div>
   );
   return (
-    <div className="flex h-dvh flex-col bg-surface-0">
+    <div className="flex min-h-dvh flex-col bg-surface-0 tall:h-dvh">
       <SkipLink />
       {banner}
       <OfflineLine
@@ -119,7 +135,7 @@ export function TillFrame(props: TillFrameProps) {
         </main>
         <aside
           aria-label={t('ui.frame.basket')}
-          className="flex shrink-0 flex-col gap-3 border-t border-border bg-surface-1 p-4 lg:w-96 lg:border-s lg:border-t-0"
+          className="flex shrink-0 flex-col gap-3 border-t border-border bg-surface-1 px-4 py-3 lg:w-96 lg:py-4 lg:border-s lg:border-t-0"
         >
           <h2 className="text-lg max-lg:sr-only">{t('ui.frame.basket')}</h2>
           <div
@@ -131,17 +147,6 @@ export function TillFrame(props: TillFrameProps) {
           >
             {lines}
           </div>
-          <Drawer
-            title={t('ui.frame.basket')}
-            trigger={
-              <Button className="lg:hidden">
-                <ShoppingBasket aria-hidden />
-                {t('ui.frame.basket')} ({formatNumber(count, t.locale)})
-              </Button>
-            }
-          >
-            {lines}
-          </Drawer>
           {pay}
         </aside>
       </div>

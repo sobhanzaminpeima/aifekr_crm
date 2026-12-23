@@ -80,7 +80,7 @@ export function Customers() {
                 <span className="flex flex-wrap items-center gap-x-2">
                   <TextLink
                     href={to('customers', id)}
-                    className="inline-flex min-h-control items-center @xl:min-h-8"
+                    className="-my-2 inline-flex min-h-control items-center py-2 @xl:my-0 @xl:min-h-8 @xl:py-0"
                   >
                     {name}
                   </TextLink>
@@ -102,7 +102,12 @@ export function Customers() {
                 ),
             },
             { key: 'city', header: columns.city, cell: ({ city }) => city },
-            { key: 'channel', header: columns.channel, cell: ({ channel }) => channel },
+            {
+              key: 'channel',
+              header: columns.channel,
+              cell: ({ channel }) => channel,
+              wideOnly: true,
+            },
           ]}
         />
       )}

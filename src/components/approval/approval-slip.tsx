@@ -153,8 +153,8 @@ export function ApprovalSlip(props: ApprovalSlipProps) {
       className: 'lg:text-md',
     };
     inside = (
-      <article className={cx('grid gap-5 ps-5 @4xl:ps-8', waitingEdge)}>
-        <div className="grid gap-3">
+      <article className={cx('grid gap-4 ps-4 @4xl:gap-5 @4xl:ps-8', waitingEdge)}>
+        <div className="grid gap-2 @4xl:gap-3">
           <SlipWho agent={props.agent} when={props.when} />
           <SlipAsk
             data-part="ask"

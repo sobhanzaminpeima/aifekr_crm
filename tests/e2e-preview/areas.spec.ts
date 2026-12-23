@@ -12,8 +12,8 @@ import {
 } from '../../src/messages/preview';
 import { hrefOf, PLACE_NAMES, PLACES, type State } from '../../src/preview/areas/names';
 import { samples } from '../../src/preview/samples';
-import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
-import { outsideOf } from './support';
+import { expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { expectWholePage, linksOf, outsideOf } from './support';
 
 const button = (place: Page | Locator, name: string | RegExp) =>
   place.getByRole('button', { name, exact: true });
@@ -23,23 +23,10 @@ const said = (page: Page, text: string | RegExp) => page.getByText(text).first()
 
 // ---- Every page and state ------------------------------------------------------------------------
 
-for (const theme of ['light', 'dark']) {
-  test(`every page is accessible and quiet: ${theme}`, async ({ page, context, baseURL }) => {
-    test.setTimeout(180_000);
-    const complaints: string[] = [];
-    page.on('console', (one) => one.type() === 'error' && complaints.push(one.text()));
-    page.on('pageerror', (error) => complaints.push(String(error)));
-    await choose(context, baseURL, { theme });
-    for (const viewport of [PHONE, DESKTOP]) {
-      await page.setViewportSize(viewport);
-      for (const place of PLACE_NAMES) {
-        const path = hrefOf(place);
-        await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 }), path).toHaveCount(1);
-        await test.step(`${path} ${viewport.width}`, () => expectAccessible(page));
-      }
-    }
-    expect(complaints).toEqual([]);
+// One test for each page: it is loaded once and then looked at in every size, theme and text size.
+for (const place of PLACE_NAMES) {
+  test(`page ${hrefOf(place)}`, async ({ page, request }) => {
+    await expectWholePage(page, request, hrefOf(place));
   });
 }
 
@@ -49,10 +36,9 @@ const sign: Partial<Record<State, string>> = {
   forbidden: ui.noPermission.title,
 };
 
-test('every state of every page opens, says what it is and fits 360 px', async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize(PHONE);
-  for (const place of PLACE_NAMES) {
+for (const place of PLACE_NAMES) {
+  test(`every state of ${place} opens, says what it is and fits 360 px`, async ({ page }) => {
+    await page.setViewportSize(PHONE);
     for (const state of PLACES[place].states) {
       const path = hrefOf(place, state);
       await test.step(path, async () => {
@@ -65,32 +51,18 @@ test('every state of every page opens, says what it is and fits 360 px', async (
         if (state !== 'normal') await expectAccessible(page);
       });
     }
-  }
-});
+  });
+}
 
-test('the first page leads to every area, and no link leads to nothing', async ({
+test('the first page leads to every area, and an unknown product is not found', async ({
   page,
   request,
 }) => {
-  test.setTimeout(90_000);
   await page.goto('/preview');
   for (const place of PLACE_NAMES) {
     const link = page.getByRole('link', { name: areas.places[place], exact: true });
     await expect(link).toHaveAttribute('href', PLACES[place].path);
   }
-  const links = new Set<string>();
-  for (const place of PLACE_NAMES) {
-    await page.goto(hrefOf(place));
-    const found = await page
-      .locator('a[href]')
-      .evaluateAll((all) => all.map((one) => one.getAttribute('href')!));
-    for (const one of found) {
-      if (one.startsWith('/')) links.add(one);
-      else await expect(page.locator(one), `${place} ${one}`).toBeAttached();
-    }
-  }
-  expect(links.size).toBeGreaterThan(15);
-  for (const link of links) expect((await request.get(link)).status(), link).toBe(200);
   expect((await request.get('/preview/shop/nothing')).status()).toBe(404);
 });
 
@@ -467,4 +439,9 @@ test('setup: four questions with a way back, then the first suggestion', async (
   await page.getByRole('button', { name: setup.ready.connectAct }).click();
   await expect(dialog(page).getByText(setup.ready.connectSteps[0])).toBeVisible();
   await expectAccessible(page, '[role="dialog"]');
+});
+
+test('the pages together lead to many places', async ({ request }) => {
+  const paths = PLACE_NAMES.map((place) => hrefOf(place));
+  expect((await linksOf(request, paths)).size).toBeGreaterThan(15);
 });

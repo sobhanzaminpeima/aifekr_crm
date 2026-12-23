@@ -17,13 +17,14 @@ type SideMenuProps = {
   place: Place;
   groups: readonly NavGroup[];
   preferences: Pick<Preferences, 'menu' | 'theme'>;
+  languages: boolean;
 };
 
 /**
  * The menu at the start side of a wide window: the business, then the places as words. Collapsed, the
  * names stay readable below the icons.
  */
-export function SideMenu({ place, groups, preferences }: SideMenuProps) {
+export function SideMenu({ place, groups, preferences, languages }: SideMenuProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(preferences.menu === 'open');
@@ -36,7 +37,7 @@ export function SideMenu({ place, groups, preferences }: SideMenuProps) {
         open ? 'w-64 px-5 py-8' : 'w-24 px-2 py-6',
       )}
     >
-      <div className="grid gap-8">
+      <div className="grid gap-6">
         <NextLink
           href={place.href}
           className={cx(
@@ -68,7 +69,7 @@ export function SideMenu({ place, groups, preferences }: SideMenuProps) {
       <div className="grid justify-items-start gap-3">
         {open && (
           <>
-            <LanguageSwitch />
+            {languages && <LanguageSwitch />}
             <ThemeSwitch theme={preferences.theme} />
           </>
         )}

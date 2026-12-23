@@ -1,0 +1,103 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "سفارش تازه" [level=1]
+  - text: برای سارا احمدی
+  - link "عوض کردن مشتری":
+    - /url: /preview/business/orders/new
+  - text: کدام کالا؟
+  - combobox "کدام کالا؟" [required]:
+    - option "مانتوی لینن آوا"
+    - option "شومیز ساتن" [selected]
+    - option "هودی HD-207"
+    - option "شلوار جین راسته"
+  - paragraph: "ثبت‌کننده از پیام‌ها فهمید: شومیز ساتن، سبز، ۳۸. اگر درست است، همین را ثبت کنید."
+  - table "جدول رنگ و سایز، تعداد":
+    - caption: جدول رنگ و سایز، تعداد
+    - rowgroup:
+      - row "۳۶ ۳۸ ۴۰ ۴۲":
+        - cell
+        - columnheader "۳۶"
+        - columnheader "۳۸"
+        - columnheader "۴۰"
+        - columnheader "۴۲"
+    - rowgroup:
+      - 'row "سبز ناموجود ۱ موجود: ۲ ۰ موجود: ۱ ناموجود"':
+        - rowheader "سبز"
+        - cell "ناموجود"
+        - 'cell "۱ موجود: ۲"':
+          - textbox "سبز، ۳۸": ۱
+          - text: "موجود: ۲"
+        - 'cell "۰ موجود: ۱"':
+          - textbox "سبز، ۴۰": ۰
+          - text: "موجود: ۱"
+        - cell "ناموجود"
+      - 'row "سفید ۰ موجود: ۸ ۰ موجود: ۱۱ ۰ موجود: ۹ ۰ موجود: ۴"':
+        - rowheader "سفید"
+        - 'cell "۰ موجود: ۸"':
+          - textbox "سفید، ۳۶": ۰
+          - text: "موجود: ۸"
+        - 'cell "۰ موجود: ۱۱"':
+          - textbox "سفید، ۳۸": ۰
+          - text: "موجود: ۱۱"
+        - 'cell "۰ موجود: ۹"':
+          - textbox "سفید، ۴۰": ۰
+          - text: "موجود: ۹"
+        - 'cell "۰ موجود: ۴"':
+          - textbox "سفید، ۴۲": ۰
+          - text: "موجود: ۴"
+      - 'row "مشکی ۰ موجود: ۵ ۰ موجود: ۷ ۰ موجود: ۳ ۰ موجود: ۶"':
+        - rowheader "مشکی"
+        - 'cell "۰ موجود: ۵"':
+          - textbox "مشکی، ۳۶": ۰
+          - text: "موجود: ۵"
+        - 'cell "۰ موجود: ۷"':
+          - textbox "مشکی، ۳۸": ۰
+          - text: "موجود: ۷"
+        - 'cell "۰ موجود: ۳"':
+          - textbox "مشکی، ۴۰": ۰
+          - text: "موجود: ۳"
+        - 'cell "۰ موجود: ۶"':
+          - textbox "مشکی، ۴۲": ۰
+          - text: "موجود: ۶"
+  - button "ثبت سفارش"
+  - button "برگشت به قبل"
+  - status: ۱ عدد، ۱٬۲۸۰٬۰۰۰ تومان
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "۳ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "۴ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

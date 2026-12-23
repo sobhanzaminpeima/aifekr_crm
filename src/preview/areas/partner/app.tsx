@@ -37,6 +37,7 @@ function Frame({ preferences, children }: AppProps) {
         },
       ]}
       preferences={preferences}
+      languages={t.locale !== 'fa'}
       banner={<AreaTools />}
     >
       {children}

@@ -116,7 +116,7 @@ export function SlipButtons(props: SlipButtonsProps) {
       className={cx(
         'grid gap-2',
         docked &&
-          'sticky bottom-(--frame-bottom) -mb-px border-t border-border bg-surface-1 py-3 @4xl:static @4xl:border-t-0 @4xl:py-0',
+          'tall:sticky bottom-(--frame-bottom) -mb-px border-t border-border bg-surface-1 py-3 @4xl:static @4xl:border-t-0 @4xl:py-0',
       )}
     >
       <p role="alert" className="text-sm text-danger empty:hidden">

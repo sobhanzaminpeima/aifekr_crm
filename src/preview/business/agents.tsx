@@ -15,7 +15,7 @@ import { formatNumber } from '@/lib/text/digits';
 import { addDays, weekdayName } from '@/lib/time';
 import { business } from '@/messages/preview';
 import { fill } from '../parts/text';
-import { fa, TODAY, type AgentId } from './data';
+import { fa, TODAY, type Agent, type AgentId } from './data';
 import { Missing, Page } from './gate';
 import { useBusiness, type Level } from './store';
 
@@ -51,6 +51,14 @@ export function Agents() {
     </Page>
   );
 }
+
+/** What the owner has changed of its work. A zero is not worth a word. */
+const yoursOf = ({ edited, refused }: Agent): string =>
+  fill(
+    text.yours[edited && refused ? 'both' : edited ? 'edited' : refused ? 'refused' : 'none'],
+    fa,
+    { edited, refused },
+  );
 
 const LEVELS = ['watch', 'ask', 'alone'] as const satisfies readonly Level[];
 
@@ -161,8 +169,7 @@ export function AgentPage({ id }: { id: AgentId }) {
             <Chart
               conclusion={fill(text.record, fa, {
                 done: week.reduce((sum, count) => sum + count, 0),
-                edited: agent.edited,
-                refused: agent.refused,
+                yours: yoursOf(agent),
               })}
               measure={text.measure}
               how={text.how}

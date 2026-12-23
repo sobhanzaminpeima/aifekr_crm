@@ -97,3 +97,42 @@ export function RadioGroup(props: RadioGroupProps) {
     </fieldset>
   );
 }
+
+type ChoiceChipsProps = Omit<FieldInfo, 'hint'> & {
+  /** `colour` is data of a product, for example "#f3e9d2". */
+  options: readonly { value: string; label: string; colour?: string }[];
+};
+
+/** Several short choices from a known list, such as the sizes of a product. At least one is needed. */
+export function ChoiceChips({ name, label, error, options }: ChoiceChipsProps) {
+  const { control, notes } = useField({ name, error }, true);
+  return (
+    <fieldset className="grid min-w-0 gap-1.5">
+      <legend className="pb-1.5 text-sm font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="relative flex min-h-control min-w-control items-center justify-center gap-2 rounded-md border border-field-border px-3 text-sm hover:bg-surface-2 has-checked:border-accent has-checked:bg-accent-soft has-checked:font-bold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+          >
+            <input
+              type="checkbox"
+              name={name}
+              value={option.value}
+              aria-describedby={control['aria-describedby']}
+              aria-invalid={control['aria-invalid']}
+              className="sr-only"
+            />
+            {option.colour && (
+              <svg aria-hidden viewBox="0 0 20 20" className="size-5 shrink-0 stroke-field-border">
+                <circle cx="10" cy="10" r="9" fill={option.colour} />
+              </svg>
+            )}
+            <bdi>{option.label}</bdi>
+          </label>
+        ))}
+      </div>
+      {notes}
+    </fieldset>
+  );
+}

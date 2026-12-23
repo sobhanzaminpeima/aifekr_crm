@@ -7,6 +7,10 @@ export type Column<Row> = {
   cell: (row: Row) => ReactNode;
   /** Numbers stand at the end side, so that they can be compared. */
   numeric?: boolean;
+  /** Only where the table has room for it. The page of the row must say it too. */
+  wideOnly?: boolean;
+  /** The menu of a row: in the corner of its card, without a label of its own. */
+  corner?: boolean;
 };
 
 export type RowChoice<Row> = {
@@ -34,6 +38,7 @@ type TableProps<Row> = {
  * of the row.
  */
 export function Table<Row>({ caption, columns, rows, rowKey, choice }: TableProps<Row>) {
+  const hasCorner = columns.some(({ corner }) => corner);
   return (
     <div className="@container min-w-0">
       <table role="table" className="block w-full text-sm leading-table @xl:table">
@@ -53,6 +58,8 @@ export function Table<Row>({ caption, columns, rows, rowKey, choice }: TableProp
                 className={cx(
                   'border-b border-field-border px-3 py-2 font-medium text-secondary @xl:table-cell',
                   column.numeric ? 'text-end' : 'text-start',
+                  column.wideOnly && 'hidden',
+                  '@xl:wrap-break-word',
                 )}
               >
                 {column.header}
@@ -65,7 +72,7 @@ export function Table<Row>({ caption, columns, rows, rowKey, choice }: TableProp
             <tr
               key={rowKey(row)}
               role="row"
-              className="relative grid gap-2 rounded-md border border-border bg-surface-1 p-4 @xl:table-row @xl:rounded-none @xl:border-0 @xl:bg-transparent"
+              className="relative grid gap-1.5 rounded-md border border-border bg-surface-1 px-4 py-3 @xl:table-row @xl:rounded-none @xl:border-0 @xl:bg-transparent"
             >
               {choice && (
                 <td
@@ -91,14 +98,18 @@ export function Table<Row>({ caption, columns, rows, rowKey, choice }: TableProp
                     role={index === 0 ? 'rowheader' : 'cell'}
                     scope={index === 0 ? 'row' : undefined}
                     className={cx(
-                      'flex min-w-0 justify-between gap-4 font-normal @xl:table-cell @xl:border-b @xl:border-border @xl:px-3 @xl:py-3',
+                      'min-w-0 justify-between gap-x-4 font-normal @max-xs:flex-wrap @xl:table-cell @xl:border-b @xl:border-border @xl:px-3 @xl:py-3',
+                      column.wideOnly ? 'hidden' : 'flex',
+                      column.corner && 'absolute end-1 top-1 @xl:static',
                       index === 0 && 'text-start font-medium',
-                      index === 0 && choice && 'pe-10 @xl:pe-3',
+                      index === 0 && (choice || hasCorner) && 'pe-10 @xl:pe-3',
                       column.numeric && '@xl:text-end',
+                      // Only the name may be cut inside a word; the other columns keep room for whole words.
+                      index > 0 && '@xl:wrap-break-word',
                     )}
                   >
-                    {index > 0 && (
-                      <span aria-hidden className="shrink-0 text-secondary @xl:hidden">
+                    {index > 0 && !column.corner && (
+                      <span aria-hidden className="text-secondary @xs:shrink-0 @xl:hidden">
                         {column.header}
                       </span>
                     )}

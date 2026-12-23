@@ -4,7 +4,7 @@ import { Ruler } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { OptionPicker } from '@/components/products/option-picker';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { Button, ButtonLink, TextLink } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/overlay';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table } from '@/components/ui/table';
@@ -13,7 +13,7 @@ import { MoneyText } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 import { formatNumber } from '@/lib/text/digits';
 import { store } from '@/messages/preview';
-import { fa, type ColourId, type ProductId } from '../../business/data';
+import { fa, type ColourId, type KnownId } from '../../business/data';
 import { PageBody } from '../../page-body';
 import { fill } from '../../parts/text';
 import { swatches } from '../../samples';
@@ -27,7 +27,7 @@ const text = store.product;
 /** From here on the number is worth saying. */
 const FEW = 3;
 
-export function StoreProduct({ id }: { id: ProductId }) {
+export function StoreProduct({ id }: { id: KnownId }) {
   const { state, load } = usePlace();
   const product = productOf(id);
   return (
@@ -51,7 +51,7 @@ export function StoreProduct({ id }: { id: ProductId }) {
   );
 }
 
-function Choose({ id, name }: { id: ProductId; name: string }) {
+function Choose({ id, name }: { id: KnownId; name: string }) {
   const t = useT();
   const router = useRouter();
   const toast = useToast();
@@ -85,17 +85,17 @@ function Choose({ id, name }: { id: ProductId; name: string }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:gap-12">
-      <div className="grid h-56 place-items-center rounded-lg bg-surface-2 lg:h-auto lg:min-h-136">
+    <div className="grid gap-4 max-lg:-mt-2 lg:grid-cols-2 lg:gap-12">
+      <div className="grid h-40 place-items-center rounded-lg bg-surface-2 lg:h-auto lg:min-h-136">
         <Picture
           product={id}
           colour={colour}
           label={fill(text.picture, fa, { name: productOf(id).name, colour: colourName(colour) })}
-          className="h-48 w-full lg:h-120"
+          className="h-36 w-full lg:h-120"
         />
       </div>
-      <div className="grid min-w-0 content-start gap-6">
-        <header className="grid gap-1">
+      <div className="grid min-w-0 content-start gap-4 lg:gap-6">
+        <header className="grid gap-1 max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-baseline max-lg:gap-x-4">
           <h1 className="text-xl lg:text-2xl">{name}</h1>
           <p className="text-lg font-bold">
             <MoneyText value={priceOf(id)} t={t} />
@@ -139,14 +139,16 @@ function Choose({ id, name }: { id: ProductId; name: string }) {
               setProblem(undefined);
             }}
           />
-          <p role="status" className="min-h-6 text-sm text-secondary">
-            {stock !== undefined &&
-              (stock <= FEW ? fill(text.left, fa, { count: stock }) : text.ready)}
-          </p>
-          <SizeGuide columns={columns} />
+          <div className="flex min-h-control w-full flex-wrap items-center justify-between gap-x-4">
+            <p role="status" className="text-sm text-secondary">
+              {stock !== undefined &&
+                (stock <= FEW ? fill(text.left, fa, { count: stock }) : text.ready)}
+            </p>
+            <SizeGuide columns={columns} />
+          </div>
         </div>
         {/* Always in reach of the thumb on a phone. */}
-        <div className="sticky bottom-0 -mx-4 border-t border-border bg-surface-1 px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:p-0">
+        <div className="tall:sticky bottom-0 -mx-4 border-t border-border bg-surface-1 px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:p-0">
           {sold ? (
             <ButtonLink href={hrefOf('shop')} className="w-full">
               {text.others}
@@ -160,8 +162,11 @@ function Choose({ id, name }: { id: ProductId; name: string }) {
         <section className="grid gap-2 border-t border-border pt-6 text-sm">
           <h2 className="text-md">{text.about}</h2>
           <p>{text.details[id]}</p>
-          <p className="text-secondary">{text.sending}</p>
-          <p className="text-secondary">{text.returning}</p>
+          <p>
+            <TextLink href="#rules" className="inline-flex min-h-control items-center">
+              {store.rules}
+            </TextLink>
+          </p>
         </section>
       </div>
     </div>
@@ -176,7 +181,7 @@ function SizeGuide({ columns }: { columns: readonly string[] }) {
       title={text.guide}
       description={text.guideText}
       trigger={
-        <Button variant="quiet" className="-ms-4">
+        <Button variant="quiet" className="-me-4 lg:-ms-4">
           <Ruler aria-hidden />
           {text.guide}
         </Button>

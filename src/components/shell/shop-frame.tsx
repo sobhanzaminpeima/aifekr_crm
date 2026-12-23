@@ -31,7 +31,7 @@ export function ShopFrame({ t, shop, links, cart, footer, banner, children }: Sh
         <SkipLink />
         {banner}
         <OfflineLine />
-        <header className="sticky top-0 z-30 border-b border-border bg-surface-1">
+        <header className="tall:sticky top-0 z-30 border-b border-border bg-surface-1">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 lg:px-8">
             <NextLink
               href={shop.href}

@@ -14,7 +14,8 @@ export const placeClass = (look: NavLook, current = false): string =>
   cx(
     'flex min-h-control items-center rounded-md [&_svg]:size-5 [&_svg]:shrink-0',
     look === 'stack'
-      ? 'min-w-16 flex-col justify-center gap-0.5 px-1.5 py-1 text-center text-xs'
+      ? // With very large text there is no room for five names, so the bar of a phone keeps the icons.
+        'min-w-16 flex-col justify-center gap-0.5 px-1.5 py-1 text-center text-xs @max-3xs:min-w-0'
       : 'gap-3 px-3 text-sm',
     current ? 'font-bold text-accent' : 'text-secondary hover:bg-surface-2 hover:text-primary',
     current && look !== 'words' && 'bg-accent-soft',
@@ -49,11 +50,11 @@ export function NavLinks({ items, look, home, onGo }: NavLinksProps) {
             <span className="relative">
               {icon}
               {look === 'stack' && (
-                <WaitingCount count={waiting} className="absolute start-4.5 -top-2" />
+                <WaitingCount count={waiting} className="absolute start-3.5 -top-1" />
               )}
             </span>
           )}
-          <span className={look === 'stack' ? undefined : 'grow'}>{label}</span>
+          <span className={look === 'stack' ? '@max-3xs:sr-only' : 'grow'}>{label}</span>
           {look !== 'stack' && <WaitingCount count={waiting} />}
         </NextLink>
       </li>

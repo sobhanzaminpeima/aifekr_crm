@@ -34,7 +34,7 @@ export function PageBody({ state, ...props }: PageBodyProps & { state: LoadState
   const t = useT();
   const ready = state === 'ready';
   return (
-    <div className="grid min-w-0 gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6">
       {!(ownTitle && ready && !empty) && (
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="grid min-w-0 gap-1">

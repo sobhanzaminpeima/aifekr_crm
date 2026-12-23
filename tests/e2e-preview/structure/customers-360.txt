@@ -1,0 +1,191 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی"
+      - option "شلوغ" [selected]
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "مشتری‌ها" [level=1]
+  - button "مشتری تازه"
+  - search:
+    - text: "جست‌وجو: نام یا شهر"
+    - 'textbox "جست‌وجو: نام یا شهر"':
+      - /placeholder: نام یا شهر
+    - group "فیلترها":
+      - button "فیلتر"
+    - status: ۲۲ مشتری
+  - table "مشتری‌ها":
+    - caption: مشتری‌ها
+    - rowgroup:
+      - row "نام قدم بعدی شهر":
+        - columnheader "نام"
+        - columnheader "قدم بعدی"
+        - columnheader "شهر"
+    - rowgroup:
+      - row "سیده فاطمه‌زهرا موسوی‌نژاد حسینی بهشتی‌پور، مدیر خرید فروشگاه‌های زنجیره‌ای Persian Fashion Group International ناراضی تعویض با پیک تا قبل از جمعه تهران":
+        - rowheader "سیده فاطمه‌زهرا موسوی‌نژاد حسینی بهشتی‌پور، مدیر خرید فروشگاه‌های زنجیره‌ای Persian Fashion Group International ناراضی":
+          - link "سیده فاطمه‌زهرا موسوی‌نژاد حسینی بهشتی‌پور، مدیر خرید فروشگاه‌های زنجیره‌ای Persian Fashion Group International":
+            - /url: /preview/business/customers/maryam?state=busy
+          - text: ناراضی
+        - cell "تعویض با پیک تا قبل از جمعه"
+        - cell "تهران"
+      - row "بوتیک Nova Style، شعبه‌ی تجریش اعلام قیمت همکاری تهران":
+        - rowheader "بوتیک Nova Style، شعبه‌ی تجریش":
+          - link "بوتیک Nova Style، شعبه‌ی تجریش":
+            - /url: /preview/business/customers/nova?state=busy
+        - cell "اعلام قیمت همکاری"
+        - cell "تهران"
+      - row "الهام قاسمی خبر گرفتن بعد از رسیدن بسته شیراز":
+        - rowheader "الهام قاسمی":
+          - link "الهام قاسمی":
+            - /url: /preview/business/customers/elham?state=busy
+        - cell "خبر گرفتن بعد از رسیدن بسته"
+        - cell "شیراز"
+      - row "سارا احمدی یادآوری ساعت ۲۰، اگر سفارش نداد اصفهان":
+        - rowheader "سارا احمدی":
+          - link "سارا احمدی":
+            - /url: /preview/business/customers/sara?state=busy
+        - cell "یادآوری ساعت ۲۰، اگر سفارش نداد"
+        - cell "اصفهان"
+      - row "سید محمدحسین طباطبایی‌نژاد اصفهانی یادآوری پرداخت عقب‌افتاده دیر شده اصفهان":
+        - rowheader "سید محمدحسین طباطبایی‌نژاد اصفهانی":
+          - link "سید محمدحسین طباطبایی‌نژاد اصفهانی":
+            - /url: /preview/business/customers/tabatabaei?state=busy
+        - cell "یادآوری پرداخت عقب‌افتاده دیر شده"
+        - cell "اصفهان"
+      - row "فاطمه‌سادات موسوی پیام برای سبد نیمه‌کاره مشهد":
+        - rowheader "فاطمه‌سادات موسوی":
+          - link "فاطمه‌سادات موسوی":
+            - /url: /preview/business/customers/fatemeh?state=busy
+        - cell "پیام برای سبد نیمه‌کاره"
+        - cell "مشهد"
+      - row "آموزشگاه مهر ایرانیان قدم بعدی مشخص نیست. تهران":
+        - rowheader "آموزشگاه مهر ایرانیان":
+          - link "آموزشگاه مهر ایرانیان":
+            - /url: /preview/business/customers/mehr?state=busy
+        - cell "قدم بعدی مشخص نیست."
+        - cell "تهران"
+      - row "فروشگاه نیلوفر قدم بعدی مشخص نیست. رشت":
+        - rowheader "فروشگاه نیلوفر":
+          - link "فروشگاه نیلوفر":
+            - /url: /preview/business/customers/niloofar?state=busy
+        - cell "قدم بعدی مشخص نیست."
+        - cell "رشت"
+      - row "گالری ارغوان قدم بعدی مشخص نیست. شیراز":
+        - rowheader "گالری ارغوان":
+          - link "گالری ارغوان":
+            - /url: /preview/business/customers/arghavan?state=busy
+        - cell "قدم بعدی مشخص نیست."
+        - cell "شیراز"
+      - row "شرکت پرتو قدم بعدی مشخص نیست. تهران":
+        - rowheader "شرکت پرتو":
+          - link "شرکت پرتو":
+            - /url: /preview/business/customers/parto?state=busy
+        - cell "قدم بعدی مشخص نیست."
+        - cell "تهران"
+      - row "نگار صادقی خبر دادن درباره‌ی رنگ طوسی کرج":
+        - rowheader "نگار صادقی":
+          - link "نگار صادقی":
+            - /url: /preview/business/customers/more-0?state=busy
+        - cell "خبر دادن درباره‌ی رنگ طوسی"
+        - cell "کرج"
+      - row "امیرحسین یوسفی بسته‌بندی هدیه بدون فاکتور تبریز":
+        - rowheader "امیرحسین یوسفی":
+          - link "امیرحسین یوسفی":
+            - /url: /preview/business/customers/more-1?state=busy
+        - cell "بسته‌بندی هدیه بدون فاکتور"
+        - cell "تبریز"
+      - row "زهرا نیک‌پور فرستادن کد مرجوعی رشت":
+        - rowheader "زهرا نیک‌پور":
+          - link "زهرا نیک‌پور":
+            - /url: /preview/business/customers/more-2?state=busy
+        - cell "فرستادن کد مرجوعی"
+        - cell "رشت"
+      - row "پریسا رستمی بررسی پرداخت دوم اهواز":
+        - rowheader "پریسا رستمی":
+          - link "پریسا رستمی":
+            - /url: /preview/business/customers/more-3?state=busy
+        - cell "بررسی پرداخت دوم"
+        - cell "اهواز"
+      - row "علی‌اکبر خداوردی فرستادن پیش‌فاکتور کرمان":
+        - rowheader "علی‌اکبر خداوردی":
+          - link "علی‌اکبر خداوردی":
+            - /url: /preview/business/customers/more-4?state=busy
+        - cell "فرستادن پیش‌فاکتور"
+        - cell "کرمان"
+      - row "مهسا فرهادی عوض کردن نشانی قبل از ارسال قزوین":
+        - rowheader "مهسا فرهادی":
+          - link "مهسا فرهادی":
+            - /url: /preview/business/customers/more-5?state=busy
+        - cell "عوض کردن نشانی قبل از ارسال"
+        - cell "قزوین"
+      - row "لیلا مرادی یادآوری بعد از رسیدن بارانی تازه یزد":
+        - rowheader "لیلا مرادی":
+          - link "لیلا مرادی":
+            - /url: /preview/business/customers/more-6?state=busy
+        - cell "یادآوری بعد از رسیدن بارانی تازه"
+        - cell "یزد"
+      - row "کیان شمس کنار گذاشتن ۲ کت برای پرو ساری":
+        - rowheader "کیان شمس":
+          - link "کیان شمس":
+            - /url: /preview/business/customers/more-7?state=busy
+        - cell "کنار گذاشتن ۲ کت برای پرو"
+        - cell "ساری"
+      - row "شیما باقری پیام تولد در ۱۲ دی همدان":
+        - rowheader "شیما باقری":
+          - link "شیما باقری":
+            - /url: /preview/business/customers/more-8?state=busy
+        - cell "پیام تولد در ۱۲ دی"
+        - cell "همدان"
+      - row "حمیدرضا توکلی خبر گرفتن از رضایت خرید بندرعباس":
+        - rowheader "حمیدرضا توکلی":
+          - link "حمیدرضا توکلی":
+            - /url: /preview/business/customers/more-9?state=busy
+        - cell "خبر گرفتن از رضایت خرید"
+        - cell "بندرعباس"
+      - row "ریحانه اکبری فرستادن دکمه‌ی یدکی ارومیه":
+        - rowheader "ریحانه اکبری":
+          - link "ریحانه اکبری":
+            - /url: /preview/business/customers/more-10?state=busy
+        - cell "فرستادن دکمه‌ی یدکی"
+        - cell "ارومیه"
+      - row "سمیه جعفری فقط پیام سفارش بفرستید گرگان":
+        - rowheader "سمیه جعفری":
+          - link "سمیه جعفری":
+            - /url: /preview/business/customers/more-11?state=busy
+        - cell "فقط پیام سفارش بفرستید"
+        - cell "گرگان"
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home?state=busy
+    - listitem:
+      - link "۷ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages?state=busy
+    - listitem:
+      - link "۱۰ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals?state=busy
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers?state=busy
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

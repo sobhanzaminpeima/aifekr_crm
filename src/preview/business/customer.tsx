@@ -18,11 +18,13 @@ import { Missing, Page } from './gate';
 import { useBusiness } from './store';
 
 const text = business.person;
+const NEWEST = 3;
 
 export function Customer({ id }: { id: string }) {
   const shop = useBusiness();
   const { words, to, trade, talks, turnOf, state } = shop;
   const [noting, setNoting] = useState(false);
+  const [older, setOlder] = useState(false);
   const person = shop.personOf(id);
   if (!person) {
     if (state === 'normal' || state === 'busy' || state === 'empty') {
@@ -35,6 +37,9 @@ export function Customer({ id }: { id: string }) {
   const slip = shop.waitingSlips.find((one) => one.person === id);
   const deal = shop.deals.find((one) => one.person === id);
   const { next } = person;
+  const entries = shop.timelineOf(person);
+  // The newest things answer most questions. A button for one more entry would not be worth it.
+  const short = !older && entries.length > NEWEST + 1;
 
   // One filled button, for what this moment asks for: an answer, or the next sale.
   const second = waits ? 'secondary' : 'primary';
@@ -96,7 +101,7 @@ export function Customer({ id }: { id: string }) {
         ]}
       />
       <AddNote person={person} open={noting} onOpenChange={setNoting} />
-      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="grid gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div className="grid content-start gap-8">
           {slip && (
             <NextLink
@@ -115,7 +120,12 @@ export function Customer({ id }: { id: string }) {
           )}
           <section>
             <h2 className="sr-only">{fa('ui.timeline.label')}</h2>
-            <Timeline entries={shop.timelineOf(person)} zone={ZONE} now={NOW} />
+            <Timeline
+              entries={short ? entries.slice(0, NEWEST) : entries}
+              zone={ZONE}
+              now={NOW}
+              onMore={short ? async () => setOlder(true) : undefined}
+            />
           </section>
         </div>
         {(person.details.length > 0 || deal) && (

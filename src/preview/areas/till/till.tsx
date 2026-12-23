@@ -1,7 +1,16 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  startTransition,
+  useCallback,
+  memo,
+  useMemo,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import { TillFrame } from '@/components/shell/till-frame';
 import { useOnline } from '@/components/shell/offline-line';
 import { Button } from '@/components/ui/button';
@@ -15,10 +24,11 @@ import { useT } from '@/lib/i18n/client';
 import { formatNumber, toLatinDigits } from '@/lib/text/digits';
 import { searchText } from '@/lib/text/normalize';
 import { till } from '@/messages/preview';
-import { fa, products, type ColourId, type ProductId } from '../../business/data';
+import { fa, type ColourId } from '../../business/data';
 import { fill } from '../../parts/text';
 import { swatches } from '../../samples';
 import {
+  catalogue,
   colourName,
   pieceKey,
   pieceName,
@@ -31,6 +41,7 @@ import {
   stockOf,
   times,
   totalOf,
+  type GroupId,
   type Line,
   type Piece,
 } from '../store/goods';
@@ -49,10 +60,12 @@ const KEYS = [
 /** Sales that wait already when the page opens without a connection. */
 const WAITING = 2;
 const FIRST_RECEIPT = 4821;
-const gridClass = 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4';
+const GROUPS = Object.keys(till.groups) as ('all' | GroupId)[];
+const gridClass = 'grid gap-2 @2xs:grid-cols-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4';
 
 const manyLines: readonly Line[] = pieces
   .filter((piece) => stockOf(piece) > 2)
+  .filter((_, index) => index % 9 === 0)
   .slice(0, 14)
   .map(({ product, row, column }, index) => ({ product, row, column, count: 1 + (index % 2) }));
 
@@ -72,9 +85,12 @@ function Counter() {
   const [waiting, setWaiting] = useState(state === 'offline' ? WAITING : 0);
   const [sales, setSales] = useState(0);
   const [search, setSearch] = useState('');
+  const [group, setGroup] = useState<(typeof GROUPS)[number]>('all');
   const [notice, setNotice] = useState<string>();
-  const [open, setOpen] = useState<ProductId>();
+  const [open, setOpen] = useState<string>();
   const [paying, setPaying] = useState(false);
+  // The touched card changes at once; the drawer is drawn after that, which takes a slow phone longer.
+  const openSizes = useCallback((id: string) => startTransition(() => setOpen(id)), []);
   const field = useRef<HTMLDivElement>(null);
   const focusField = () => field.current?.querySelector('input')?.focus();
 
@@ -126,7 +142,14 @@ function Counter() {
   }
 
   const typed = searchText(search);
-  const found = products.filter(({ name }) => searchText(name).includes(typed));
+  // Words look in everything, also when a group was open before.
+  const found = useMemo(
+    () =>
+      catalogue.filter((one) =>
+        typed ? searchText(one.name).includes(typed) : group === 'all' || one.group === group,
+      ),
+    [typed, group],
+  );
   const code = pieces.find((one) => one.code === toLatinDigits(search.trim()));
 
   function onFieldKey(event: KeyboardEvent) {
@@ -188,7 +211,7 @@ function Counter() {
             </>
           }
         >
-          <div className="grid gap-4">
+          <div className="@container grid gap-2 lg:gap-4">
             <div ref={field} onKeyDown={onFieldKey}>
               <TextField
                 name="search"
@@ -206,29 +229,25 @@ function Counter() {
             <p role="status" className="min-h-6 text-sm font-medium">
               {notice}
             </p>
-            <ul className={gridClass}>
-              {shown.map(({ id, name, rows }) => (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(id)}
-                    className="flex min-h-32 w-full items-center gap-3 rounded-md border border-border bg-surface-1 p-3 text-start hover:border-field-border"
+            {!typed && (
+              <div
+                role="group"
+                aria-label={till.group}
+                className="-mx-4 flex gap-2 overflow-x-auto px-4 pt-1 pb-2"
+              >
+                {GROUPS.map((one) => (
+                  <Button
+                    key={one}
+                    aria-pressed={group === one}
+                    onClick={() => setGroup(one)}
+                    className="shrink-0 px-3 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent"
                   >
-                    <Picture
-                      product={id}
-                      colour={rows[0]!}
-                      className="h-24 w-16 shrink-0 max-sm:hidden"
-                    />
-                    <span className="grid gap-1">
-                      <span className="text-md font-medium">{name}</span>
-                      <span className="text-secondary">
-                        <MoneyText value={priceOf(id)} t={t} />
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    {till.groups[one]}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <Goods shown={shown} onOpen={openSizes} />
             {offline && (
               <p className="max-w-prose text-sm">
                 <strong className="font-bold">{till.offline.title}.</strong> {till.offline.text}
@@ -280,6 +299,35 @@ function Counter() {
   );
 }
 
+/** Drawn again only when other goods are shown, or a slow phone answers every touch late. */
+const Goods = memo(function Goods(props: {
+  shown: readonly (typeof catalogue)[number][];
+  onOpen: (id: string) => void;
+}) {
+  const t = useT();
+  return (
+    <ul className={gridClass}>
+      {props.shown.map(({ id, name, rows }) => (
+        <li key={id}>
+          <button
+            type="button"
+            onClick={() => props.onOpen(id)}
+            className="flex min-h-24 w-full items-center gap-3 rounded-md border border-border bg-surface-1 p-3 text-start hover:border-field-border active:bg-surface-2 sm:min-h-28"
+          >
+            <Picture product={id} colour={rows[0]!} className="h-20 w-14 shrink-0 max-sm:hidden" />
+            <span className="grid gap-1">
+              <span className="text-md font-medium">{name}</span>
+              <span className="text-secondary">
+                <MoneyText value={priceOf(id)} t={t} />
+              </span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
 function BasketLine({
   line,
   change,
@@ -315,7 +363,7 @@ function BasketLine({
 }
 
 type SizesProps = {
-  product?: ProductId;
+  product?: string;
   leftOf: (piece: Piece) => number;
   onChoose: (piece: Piece) => void;
   onClose: () => void;
@@ -323,7 +371,7 @@ type SizesProps = {
 
 /** One tap for colour and size together. What is gone stays in its place, so the hand learns it. */
 function Sizes({ product, leftOf, onChoose, onClose }: SizesProps) {
-  const shown = product && productOf(product);
+  const shown = product === undefined ? undefined : productOf(product);
   const first = useRef<HTMLButtonElement>(null);
   const pieceOf = (row: ColourId, column: string) => ({ product: shown!.id, row, column });
   const firstPiece = shown?.rows

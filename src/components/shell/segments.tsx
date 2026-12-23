@@ -13,7 +13,7 @@ type SegmentsProps<Value extends string> = {
 export function Segments<Value extends string>(props: SegmentsProps<Value>) {
   const name = useId();
   return (
-    <fieldset className="flex w-fit rounded-md border border-border">
+    <fieldset className="flex w-fit max-w-full min-w-0 flex-wrap rounded-md border border-border">
       <legend className="sr-only">{props.label}</legend>
       {props.options.map(({ value, label, icon }) => (
         <label

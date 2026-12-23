@@ -1,0 +1,68 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - link "برگشت به گفت‌وگوها":
+    - /url: /preview/business/messages
+  - heading "مریم رضایی" [level=1]
+  - paragraph: تلگرام · سایز اشتباه
+  - button "مشتری"
+  - paragraph: پاسخگو نوشته؛ تا اجازه ندهید فرستاده نمی‌شود.
+  - button "خودم جواب می‌دهم"
+  - log "پیام‌ها":
+    - list:
+      - listitem:
+        - paragraph: امروز
+        - paragraph: سلام. سفارش SH-1204 امروز رسید. من مانتوی آوا را سایز ۴۰ سفارش داده بودم، ولی ۳۶ فرستاده‌اید.
+        - paragraph:
+          - time: ۰۹:۳۱
+      - listitem:
+        - paragraph: جمعه مهمانی دارم و این اصلاً اندازه‌ام نیست. بار دوم است که این‌طور می‌شود. واقعاً ناراحتم.
+        - paragraph:
+          - time: ۰۹:۳۳
+  - text: پیش‌نویس پاسخگو
+  - textbox "پیش‌نویس پاسخگو":
+    - /placeholder: جواب را بنویسید
+    - text: سلام خانم رضایی، حق با شماست و بابت این اشتباه عذر می‌خواهیم. مانتوی آوای کرم، سایز ۴۰ موجود است. همین امروز با پیک می‌فرستیم تا قبل از جمعه به دستتان برسد. پیک سایز ۳۶ را هم پس می‌گیرد و هزینه‌ای برای شما ندارد.
+  - paragraph:
+    - strong: چرا؟
+    - text: سایز ۴۰ در انبار هست و سفارش SH-1204 اشتباه بسته شده است.
+  - button "بفرست"
+  - button "کنار گذاشتن"
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "۳ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "۴ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

@@ -13,7 +13,12 @@ export function StartApp({ theme, children }: { theme: Theme; children: ReactNod
   const t = useT();
   const { place, state, load } = usePlace();
   return (
-    <StartFrame brand={start.brand} theme={theme} banner={<AreaTools />}>
+    <StartFrame
+      brand={start.brand}
+      theme={theme}
+      banner={<AreaTools />}
+      languages={t.locale !== 'fa'}
+    >
       {load === 'ready' ? (
         // Another state starts again, with its own first step.
         <div key={`${place}-${state}`} className="grid gap-8">

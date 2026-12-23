@@ -53,7 +53,7 @@ export function Approvals() {
                   href={to('agents', chosen.agent)}
                   className="inline-flex min-h-control items-center"
                 >
-                  {fill(text.who, fa, { name: agentOf(chosen.agent).name })}
+                  {fill(text.agent, fa, { name: agentOf(chosen.agent).name })}
                 </TextLink>
                 {person && (
                   <TextLink

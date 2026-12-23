@@ -87,12 +87,12 @@ function OffNotice() {
 function Routes() {
   const [region, setRegion] = useState<Region>('iran');
   return (
-    <div className="grid gap-8">
+    <div className="grid grid-cols-1 gap-8">
       <p className="flex max-w-3xl gap-3 text-sm">
         <ShieldCheck aria-hidden className="size-5 shrink-0 text-success" />
         {text.rule}
       </p>
-      <section className="grid gap-4">
+      <section className="grid grid-cols-1 gap-4">
         <Segments
           label={text.region}
           value={region}
@@ -116,9 +116,9 @@ function Check() {
   const options = WHERE.map((value) => ({ value, label: text.check.places[value] }));
   const values = { region: text.regions[region] };
   return (
-    <section className="grid max-w-3xl gap-4 border-t border-border pt-6">
+    <section className="grid max-w-3xl grid-cols-1 gap-4 border-t border-border pt-6">
       <h2 className="text-lg">{text.check.title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <SelectField
           name="business"
           label={text.check.business}

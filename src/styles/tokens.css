@@ -77,7 +77,9 @@
 }
 
 :root {
-  --font-body: var(--font-arabic), var(--font-latin), Tahoma, sans-serif;
+  --font-body:
+    var(--font-arabic), 'Tahoma like Vazirmatn', 'DejaVu like Vazirmatn', var(--font-latin), Tahoma,
+    sans-serif;
 
   --size-xs: 0.75rem;
   --size-sm: 0.875rem;

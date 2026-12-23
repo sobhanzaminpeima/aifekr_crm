@@ -44,6 +44,8 @@ type VariantGridProps = {
   /** The button and the line beside it, when they are not about saving: «ثبت سفارش», «۳ عدد». */
   saveLabel?: string;
   summary?: (changes: readonly VariantChange[]) => ReactNode;
+  /** In a narrow place the button stays in sight, because the grid is much longer than a phone. */
+  docked?: boolean;
   state?: LoadState;
   emptyAction?: ReactNode;
 };
@@ -61,7 +63,7 @@ const KEYS: Record<string, [row: number, column: number]> = {
  */
 export function VariantGrid(props: VariantGridProps) {
   const { rows, columns, cells, fields = ['stock', 'price'], onSave, state, emptyAction } = props;
-  const { initial = {}, saveLabel, summary } = props;
+  const { initial = {}, saveLabel, summary, docked } = props;
   const t = useT();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -185,7 +187,7 @@ export function VariantGrid(props: VariantGridProps) {
         }
       }
     >
-      <div ref={root} className="@container grid min-w-0 gap-4">
+      <div ref={root} className="@container grid min-w-0 grid-cols-1 gap-4">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           {fields.length > 1 && (
             <Segments
@@ -215,7 +217,7 @@ export function VariantGrid(props: VariantGridProps) {
                 autoComplete="off"
                 value={fill}
                 onChange={(event) => setFill(event.target.value)}
-                className="min-h-control w-44 min-w-0 rounded-md border border-field-border bg-surface-1 px-3 text-md placeholder:text-muted lg:text-sm"
+                className="min-h-control w-44 max-w-full min-w-0 rounded-md border border-field-border bg-surface-1 px-3 text-md placeholder:text-muted lg:text-sm"
               />
               <Button type="submit" disabled={!fill.trim()}>
                 {t('ui.variants.fillAll')}
@@ -257,7 +259,7 @@ export function VariantGrid(props: VariantGridProps) {
                   <th
                     role="rowheader"
                     scope="row"
-                    className="col-span-full text-start text-md font-medium @2xl:table-cell @2xl:max-w-48 @2xl:border-t @2xl:border-border @2xl:py-1 @2xl:pe-3 @2xl:text-sm"
+                    className="col-span-full text-start text-md font-medium @2xl:table-cell @2xl:max-w-48 @2xl:min-w-28 @2xl:border-t @2xl:border-border @2xl:py-1 @2xl:pe-3 @2xl:text-sm"
                   >
                     <span className="flex items-center gap-2">
                       {row.colour && (
@@ -347,7 +349,13 @@ export function VariantGrid(props: VariantGridProps) {
           </table>
         </div>
         {onSave && (
-          <div className="grid gap-2">
+          <div
+            className={cx(
+              'grid gap-2',
+              docked &&
+                'tall:sticky bottom-(--frame-bottom) z-10 border-t border-border bg-surface-1 py-3 @2xl:static @2xl:border-t-0 @2xl:py-0',
+            )}
+          >
             {!wanted && (
               <p className="hidden text-sm text-secondary pointer-fine:block">
                 {t('ui.variants.paste')}

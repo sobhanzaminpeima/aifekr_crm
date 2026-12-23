@@ -1,17 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ui } from '../../src/messages/fa/ui';
 import { business, clinic, compare, law, shop } from '../../src/messages/preview';
-import {
-  hrefOf,
-  PAGES,
-  SCREENS,
-  statesOf,
-  type Address,
-  type State,
-} from '../../src/preview/business/names';
+import { hrefOf, PAGES, SCREENS, statesOf, type State } from '../../src/preview/business/names';
 import { UNDO_MS } from '../../src/preview/undo';
-import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
-import { outsideOf } from './support';
+import { DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { expectWholePage, linksOf, outsideOf } from './support';
 
 const words = business.shop.words;
 const { maryam, sara, tabatabaei } = shop.talks;
@@ -42,23 +35,11 @@ const seenOrder = (place: Locator, parts: readonly string[]) =>
 
 // ---- Every page and state ------------------------------------------------------------------------
 
-for (const theme of ['light', 'dark']) {
-  test(`every page is accessible and quiet: ${theme}`, async ({ page, context, baseURL }) => {
-    test.setTimeout(240_000);
-    const complaints: string[] = [];
-    page.on('console', (one) => one.type() === 'error' && complaints.push(one.text()));
-    page.on('pageerror', (error) => complaints.push(String(error)));
-    await choose(context, baseURL, { theme });
-    for (const viewport of [PHONE, DESKTOP]) {
-      await page.setViewportSize(viewport);
-      for (const address of PAGES) {
-        const path = hrefOf(address);
-        await page.goto(path);
-        await expect(page.getByRole('heading', { level: 1 }), path).toHaveCount(1);
-        await test.step(`${path} ${viewport.width}`, () => expectAccessible(page));
-      }
-    }
-    expect(complaints).toEqual([]);
+// One test for each page: it is loaded once and then looked at in every size, theme and text size.
+for (const address of PAGES) {
+  const path = hrefOf(address);
+  test(`page ${path}`, async ({ page, request }) => {
+    await expectWholePage(page, request, path);
   });
 }
 
@@ -67,58 +48,33 @@ const sign: Record<Exclude<State, 'normal' | 'busy' | 'empty'>, string> = {
   error: ui.retry,
   forbidden: ui.noPermission.title,
 };
-const allStates = SCREENS.flatMap((screen) =>
-  statesOf(screen).map((state): Address & { state: State } => ({ screen, state })),
-);
 
-test('every state of every page opens, says what it is and fits 360 px', async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize(PHONE);
-  for (const address of allStates) {
-    const path = hrefOf(address);
-    await test.step(path, async () => {
-      await page.goto(path);
-      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
-      const { state } = address;
-      if (state in sign) {
-        const text = sign[state as keyof typeof sign];
-        await expect(main(page).getByText(text).first()).toBeAttached();
-      }
-      await expectNoSideScroll(page);
-      expect(await outsideOf(page)).toEqual([]);
-      if (state !== 'normal') await expectAccessible(page);
-    });
-  }
-});
+for (const screen of SCREENS) {
+  test(`every state of ${screen} opens, says what it is and fits 360 px`, async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    for (const state of statesOf(screen)) {
+      const path = hrefOf({ screen, state });
+      await test.step(path, async () => {
+        await page.goto(path);
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+        if (state in sign) {
+          const text = sign[state as keyof typeof sign];
+          await expect(main(page).getByText(text).first()).toBeAttached();
+        }
+        await expectNoSideScroll(page);
+        expect(await outsideOf(page)).toEqual([]);
+        if (state !== 'normal') await expectAccessible(page);
+      });
+    }
+  });
+}
 
-test('no page scrolls sideways at 360 px', async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize(PHONE);
-  for (const address of PAGES) {
-    await page.goto(hrefOf(address));
-    await expect(main(page)).toBeVisible();
-    await expectNoSideScroll(page);
-    expect(await outsideOf(page), hrefOf(address)).toEqual([]);
-  }
-});
-
-test('no link of any page leads to nothing', async ({ page, request }) => {
-  test.setTimeout(120_000);
-  const links = new Set<string>();
-  for (const address of PAGES) {
-    await page.goto(hrefOf(address));
-    const found = await page
-      .locator('a[href^="/"]')
-      .evaluateAll((all) => all.map((one) => one.getAttribute('href')!));
-    found.forEach((one) => links.add(one));
-  }
-  expect(links.size).toBeGreaterThan(50);
-  for (const link of links) {
-    expect((await request.get(link)).status(), link).toBe(200);
-    if (!link.startsWith('/preview/business/')) continue;
-    await page.goto(link);
-    await expect(main(page).getByText(business.missing.title), link).toHaveCount(0);
-  }
+test('a page that does not exist says so, also before the browser has run anything', async ({
+  request,
+}) => {
+  // The search for links that lead to nothing depends on this text in the answer of the server.
+  const answer = await request.get(hrefOf({ screen: 'orders', id: 'SH-1' }));
+  expect(await answer.text()).toContain(business.missing.title);
 });
 
 test('the first preview page leads here, and the switches change state and industry', async ({
@@ -134,6 +90,8 @@ test('the first preview page leads here, and the switches change state and indus
   await page.getByLabel(business.tools.state).selectOption('empty');
   await button(page, words.add).first().waitFor();
   await page.getByRole('link', { name: business.home.firstLook }).click();
+  // The switch keeps the state of the page, so the new page has to be there first.
+  await expect(page.getByRole('heading', { name: business.shop.hello })).toBeVisible();
   for (const [trade, text] of [
     ['clinic', clinic],
     ['law', law],
@@ -212,6 +170,8 @@ for (const viewport of [PHONE, DESKTOP]) {
       const taps = await start(page);
       const { coupon } = shop.slips;
       await main(page).getByRole('link', { name: coupon.topic }).tap();
+      // The first page has a button with the same word.
+      await expect(page).toHaveURL(hrefOf({ screen: 'approvals', id: 'coupon' }));
       await button(page, coupon.yes).tap();
       await button(page, coupon.confirmYes).tap();
       await expect(button(page, coupon.yes)).toHaveCount(0);
@@ -507,4 +467,8 @@ test('all links stay in the preview', async ({ page }) => {
     .locator('a[href]')
     .evaluateAll((all) => all.map((one) => one.getAttribute('href')!));
   expect(hrefs.filter((one) => !/^(\/preview|#)/.test(one)).map(pathOf)).toEqual([]);
+});
+
+test('the pages together lead to many places', async ({ request }) => {
+  expect((await linksOf(request, PAGES.map(hrefOf))).size).toBeGreaterThan(50);
 });

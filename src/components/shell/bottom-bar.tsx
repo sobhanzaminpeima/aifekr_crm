@@ -9,10 +9,15 @@ import { NavLinks, placeClass } from './nav-links';
 import { IN_BAR, type NavGroup } from './navigation';
 import { LanguageSwitch, ThemeSwitch } from './switches';
 
-type BottomBarProps = { groups: readonly NavGroup[]; home: string; theme: Theme };
+type BottomBarProps = {
+  groups: readonly NavGroup[];
+  home: string;
+  theme: Theme;
+  languages: boolean;
+};
 
 /** The menu of a phone, where the thumb is. What does not fit is behind «بیشتر». */
-export function BottomBar({ groups, home, theme }: BottomBarProps) {
+export function BottomBar({ groups, home, theme, languages }: BottomBarProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [first, ...others] = groups;
@@ -23,7 +28,7 @@ export function BottomBar({ groups, home, theme }: BottomBarProps) {
   return (
     <nav
       aria-label={t('ui.nav.main')}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface-1 @container pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul className="flex justify-around p-1">
         <NavLinks items={inBar} look="stack" home={home} />
@@ -35,7 +40,7 @@ export function BottomBar({ groups, home, theme }: BottomBarProps) {
             trigger={
               <button type="button" className={placeClass('stack')}>
                 <Menu aria-hidden />
-                {t('ui.nav.more')}
+                <span className="@max-3xs:sr-only">{t('ui.nav.more')}</span>
               </button>
             }
           >
@@ -47,10 +52,12 @@ export function BottomBar({ groups, home, theme }: BottomBarProps) {
                 </ul>
               </section>
             ))}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span aria-hidden>{t('ui.language.label')}</span>
-              <LanguageSwitch />
-            </div>
+            {languages && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span aria-hidden>{t('ui.language.label')}</span>
+                <LanguageSwitch />
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span aria-hidden>{t('ui.theme.label')}</span>
               <ThemeSwitch theme={theme} />

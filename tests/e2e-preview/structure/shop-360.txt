@@ -1,0 +1,70 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- region "ابزار پیش‌نمایش":
+  - link "فهرست پیش‌نمایش‌ها":
+    - /url: /preview
+  - combobox "صفحه":
+    - option "صندوق فروش"
+    - option "ورود با پیامک"
+    - option "راه‌اندازی اول"
+    - option "مرجع طراحی"
+  - combobox "حالت صفحه":
+    - option "معمولی" [selected]
+    - option "شلوغ"
+    - option "تمام‌شده"
+    - option "در حال آمدن"
+    - option "خطا"
+  - button "صفحه‌ی تیره"
+- status
+- banner:
+  - link "پوشاک ترمه":
+    - /url: /preview/shop/list
+  - navigation "بخش‌های فروشگاه":
+    - list:
+      - listitem:
+        - link "همه‌ی کالاها":
+          - /url: /preview/shop/list
+      - listitem:
+        - link "ارسال و مرجوعی":
+          - /url: "#rules"
+  - link "سبد خرید ۱ کالا":
+    - /url: /preview/shop/cart
+- main:
+  - img "مانتوی لینن آوا، رنگ کرم"
+  - heading "مانتوی لینن آوا" [level=1]
+  - paragraph: ۱٬۸۹۰٬۰۰۰ تومان
+  - radiogroup "رنگ":
+    - text: رنگ
+    - radio "کرم" [checked]
+    - text: کرم
+    - radio "زیتونی"
+    - text: زیتونی
+    - radio "سرمه‌ای"
+    - text: سرمه‌ای
+  - radiogroup "سایز":
+    - text: سایز
+    - radio "۳۶"
+    - text: ۳۶
+    - radio "۳۸"
+    - text: ۳۸
+    - radio "۴۰"
+    - text: ۴۰
+    - radio "۴۲"
+    - text: ۴۲
+    - radio "۴۴ (ناموجود)" [disabled]
+    - text: ۴۴ (ناموجود)
+  - status
+  - button "راهنمای سایز"
+  - button "گذاشتن در سبد"
+  - heading "درباره‌ی این لباس" [level=2]
+  - paragraph: لینن شسته‌شده که آب نمی‌رود. جلو باز، با جیب‌های پهلو و کمربند جدا.
+  - paragraph:
+    - link "ارسال و مرجوعی":
+      - /url: "#rules"
+- contentinfo:
+  - heading "ارسال و مرجوعی" [level=2]
+  - paragraph: "ارسال: تهران ۱ تا ۲ روز، شهرهای دیگر ۳ تا ۵ روز. هزینه‌اش ۹۰٬۰۰۰ تومان است و برای خرید بالای ۳ میلیون تومان رایگان می‌شود."
+  - paragraph: "مرجوعی: تا ۷ روز می‌توانید لباس را پس بدهید یا عوض کنید، اگر پوشیده نشده و برچسبش سالم باشد."
+  - paragraph: این فروشگاه و کالاهایش ساختگی است.
+- region "پیام‌های برنامه"
+- alert

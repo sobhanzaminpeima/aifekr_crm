@@ -19,7 +19,6 @@ import {
   BEST_SELLER,
   fa,
   moneyText,
-  products,
   wants,
   type OrderLine,
   type Person,
@@ -28,7 +27,7 @@ import {
 import { AddPerson } from './forms';
 import { Page } from './gate';
 import { gridOf } from './products';
-import { pieceText, useBusiness } from './store';
+import { useBusiness } from './store';
 
 const text = business.orders;
 const SHOWN = 6;
@@ -60,7 +59,7 @@ function ForWhom({ person }: { person: Person }) {
 }
 
 function Who() {
-  const { persons, words, to } = useBusiness();
+  const { persons, words, to, pieceText } = useBusiness();
   const [search, setSearch] = useState('');
   const found = persons
     .filter(({ name }) => searchText(name).includes(searchText(search)))
@@ -123,11 +122,11 @@ function Who() {
 function Pieces({ person }: { person: Person }) {
   const router = useRouter();
   const toast = useToast();
-  const { stock, addOrder, to } = useBusiness();
+  const { stock, products, pieceText, addOrder, to } = useBusiness();
   const want = wants[person.id];
   const [chosen, setChosen] = useState<ProductId>(want?.product ?? BEST_SELLER);
   const product = products.find(({ id }) => id === chosen)!;
-  const cells = stock[chosen];
+  const cells = stock[chosen]!;
   const linesOf = (changes: readonly VariantChange[]): OrderLine[] =>
     changes.map(({ row, column, value }) => ({
       product: chosen,
@@ -143,7 +142,7 @@ function Pieces({ person }: { person: Person }) {
       },
       money(0n, 'IRR'),
     );
-  const left = want && stock[want.product][want.row]![want.column]!.stock;
+  const left = want && stock[want.product]![want.row]![want.column]!.stock;
   const known = want?.product === chosen && left! >= want.count ? want : undefined;
   return (
     <div className="grid gap-5">
@@ -172,6 +171,7 @@ function Pieces({ person }: { person: Person }) {
             [addressOf('count', known.row, known.column)]: formatNumber(known.count, 'fa'),
           }
         }
+        docked
         saveLabel={text.save}
         summary={(changes) => {
           const lines = linesOf(changes);

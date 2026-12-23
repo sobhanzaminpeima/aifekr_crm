@@ -44,7 +44,7 @@ export function StoreCart() {
         }
       }
     >
-      <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <ul className="divide-y divide-border border-y border-border">
           {lines.map((line) => (
             <CartLine key={pieceKey(line)} line={line} />
@@ -52,17 +52,17 @@ export function StoreCart() {
         </ul>
         <section className="grid content-start gap-4">
           <dl className="grid gap-2">
-            <div className="flex justify-between gap-4">
+            <div className="flex flex-wrap justify-between gap-x-4">
               <dt className="text-secondary">{text.goods}</dt>
               <dd>
                 <MoneyText value={goods} t={t} />
               </dd>
             </div>
-            <div className="flex justify-between gap-4">
+            <div className="flex flex-wrap justify-between gap-x-4">
               <dt className="text-secondary">{text.sending}</dt>
               <dd>{sending.amount === 0n ? text.free : <MoneyText value={sending} t={t} />}</dd>
             </div>
-            <div className="flex justify-between gap-4 border-t border-border pt-3 text-md font-bold">
+            <div className="flex flex-wrap justify-between gap-x-4 border-t border-border pt-3 text-md font-bold">
               <dt>{text.total}</dt>
               <dd>
                 <MoneyText value={add(goods, sending)} t={t} />
@@ -89,7 +89,7 @@ function CartLine({ line }: { line: Line }) {
   const name = pieceName(line);
   const last = count === 1;
   return (
-    <li className="flex gap-4 py-4">
+    <li className="flex flex-wrap gap-4 py-4">
       <NextLink
         href={`/preview/shop/${product}`}
         aria-hidden
@@ -98,7 +98,7 @@ function CartLine({ line }: { line: Line }) {
       >
         <Picture product={product} colour={row} className="h-20" />
       </NextLink>
-      <div className="grid min-w-0 grow content-between gap-2">
+      <div className="grid min-w-0 grow basis-40 content-between gap-2">
         <div className="flex flex-wrap justify-between gap-x-4">
           <NextLink href={`/preview/shop/${product}`} className="font-medium hover:text-accent">
             {name}

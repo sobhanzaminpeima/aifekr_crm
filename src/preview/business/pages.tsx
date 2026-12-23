@@ -2,6 +2,7 @@
 
 import { AgentPage, Agents } from './agents';
 import { Approvals } from './approvals';
+import { Channels } from './channels';
 import { Customer } from './customer';
 import { Customers } from './customers';
 import type { AgentId } from './data';
@@ -41,5 +42,7 @@ export function BusinessPage() {
       return <Staff key={key} />;
     case 'report':
       return <Report key={key} />;
+    case 'channels':
+      return <Channels key={key} />;
   }
 }

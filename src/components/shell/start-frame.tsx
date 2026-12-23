@@ -10,11 +10,13 @@ type StartFrameProps = {
   theme: Theme;
   /** A line above everything. */
   banner?: ReactNode;
+  /** The visitor may change the language. Off where the content has only one. */
+  languages?: boolean;
   children: ReactNode;
 };
 
 /** The frame before somebody has a business: sign-in and the first questions. One narrow column. */
-export function StartFrame({ brand, theme, banner, children }: StartFrameProps) {
+export function StartFrame({ brand, theme, banner, languages = true, children }: StartFrameProps) {
   return (
     <div className="flex min-h-dvh flex-col bg-surface-1">
       <SkipLink />
@@ -31,7 +33,7 @@ export function StartFrame({ brand, theme, banner, children }: StartFrameProps) 
         {children}
       </main>
       <footer className="mx-auto flex w-full max-w-xl flex-wrap gap-3 px-4 pb-6">
-        <LanguageSwitch />
+        {languages && <LanguageSwitch />}
         <ThemeSwitch theme={theme} />
       </footer>
     </div>

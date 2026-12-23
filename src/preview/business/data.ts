@@ -63,6 +63,15 @@ export type Talk = {
   why?: string;
 };
 export type AgentId = 'responder' | 'finance' | 'retention' | 'followup' | 'recorder' | 'stock';
+/** Who has written each of `shop.crowdSlips`. */
+const CROWD_AGENTS: readonly AgentId[] = [
+  'followup',
+  'finance',
+  'retention',
+  'followup',
+  'responder',
+  'followup',
+];
 export type Agent = {
   id: AgentId;
   name: string;
@@ -453,13 +462,47 @@ const shopPack: Pack = {
 
 const packs: Record<Trade, Pack> = { shop: shopPack, clinic: clinicPack, law: lawPack };
 
+/** One more customer of the busy shop, with a question of their own. */
+function inCrowd(id: string, name: string, index: number): { person: Person; talk: Talk } {
+  const one = more.crowd[index]!;
+  const reply = 'reply' in one ? one.reply : undefined;
+  // Later in the list means longer ago, so the times go back from half past eight.
+  const [days, time] = index < 6 ? [0, `08:${35 - index * 5}`] : [1, `${23 - index}:20`];
+  return {
+    person: {
+      id,
+      name,
+      city: one.city,
+      channel: one.channel,
+      phone: PHONE,
+      next: { text: one.next },
+      details: [{ label: more.fields.size, value: one.size }],
+      log: [
+        { id: `${id}-0`, kind: 'message', at: at(days, time), title: one.topic, text: one.message },
+      ],
+    },
+    talk: {
+      id,
+      topic: one.topic,
+      turn: reply ? 'done' : 'you',
+      lines: [
+        said('customer', one.message, days, time),
+        ...(reply ? [said('agent', reply, days, time)] : []),
+      ],
+    },
+  };
+}
+
 /** A busy day: long names, and the same kinds of work for many more people. */
 function busyOf(pack: Pack): Pack {
   const [first, ...others] = pack.persons;
-  const extra = shop.moreNames.map((name, index) => ({
-    person: { ...pack.persons[2 + (index % 2)]!, id: `more-${index}`, name },
-    talk: { ...pack.talks[2 + (index % 2)]!, id: `more-${index}` },
-  }));
+  const isShop = pack === shopPack;
+  const extra = shop.moreNames.map((name, index) => {
+    const id = `more-${index}`;
+    const base = { ...pack.persons[2 + (index % 2)]!, id, name };
+    const talk = { ...pack.talks[2 + (index % 2)]!, id };
+    return isShop ? inCrowd(id, name, index) : { person: base, talk };
+  });
   return {
     ...pack,
     persons: [
@@ -480,11 +523,18 @@ function busyOf(pack: Pack): Pack {
     ],
     slips: [
       ...pack.slips,
-      ...[1, 2, 3, 4, 5, 6].map((n) => {
-        const same = pack.slips.filter(({ risky, person }) => !risky && !person);
-        const base = same[n % same.length]!;
-        return { ...base, id: `${base.id}-${n}` };
-      }),
+      ...(isShop
+        ? more.crowdSlips.map((slip, n): Slip => ({
+            ...slip,
+            agent: CROWD_AGENTS[n]!,
+            id: `more-${n}`,
+            time: '08:05',
+          }))
+        : [1, 2, 3, 4, 5, 6].map((n) => {
+            const same = pack.slips.filter(({ risky, person }) => !risky && !person);
+            const base = same[n % same.length]!;
+            return { ...base, id: `${base.id}-${n}` };
+          })),
     ],
   };
 }
@@ -499,7 +549,10 @@ export function packOf(trade: Trade, state: State): Pack {
 // ---- Products, orders and the pipeline of the shop -----------------------------------------------
 
 const productNames = withCodes(business.products.names);
-export type ProductId = keyof typeof productNames;
+/** The products that are there from the start. */
+export type KnownId = keyof typeof productNames;
+/** `new-1`: a product that the visitor has added. */
+export type ProductId = KnownId | `new-${number}`;
 export type ColourId = keyof typeof business.products.colours;
 export type Product = {
   id: ProductId;
@@ -507,7 +560,7 @@ export type Product = {
   rows: readonly ColourId[];
   columns: readonly string[];
 };
-export const products: readonly Product[] = [
+export const products: readonly (Product & { id: KnownId })[] = [
   {
     id: 'ava',
     name: productNames.ava,
@@ -533,7 +586,7 @@ export const products: readonly Product[] = [
     columns: ['36', '38', '40', '42'],
   },
 ];
-const cells = (product: ProductId, price: number, stocks: readonly (readonly number[])[]) => {
+const cells = (product: KnownId, price: number, stocks: readonly (readonly number[])[]) => {
   const { rows, columns } = products.find(({ id }) => id === product)!;
   return Object.fromEntries(
     rows.map((row, r) => [
@@ -548,7 +601,7 @@ const cells = (product: ProductId, price: number, stocks: readonly (readonly num
   );
 };
 /** −1: this colour is not made in this size. */
-export const startStock: Record<ProductId, VariantCells> = {
+export const startStock: Record<KnownId, VariantCells> = {
   ava: cells('ava', 1_890_000, [
     [4, 6, 3, 2, 0],
     [7, 9, 8, 5, 3],

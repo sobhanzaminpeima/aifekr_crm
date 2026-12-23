@@ -16,6 +16,9 @@ const SCREENS = {
 } as const;
 const SIZES = { 360: 740, 1440: 900 } as const;
 
+// The overview is made of the pictures before it, so this file runs in its order.
+test.describe.configure({ mode: 'default' });
+
 for (const direction of DIRECTIONS) {
   test(`pictures of direction ${direction}`, async ({ page, context, baseURL }) => {
     const letter = direction.toUpperCase();

@@ -1,0 +1,107 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- region "ابزار پیش‌نمایش":
+  - link "فهرست پیش‌نمایش‌ها":
+    - /url: /preview
+  - combobox "صفحه":
+    - option "صندوق فروش" [selected]
+    - option "ورود با پیامک"
+    - option "راه‌اندازی اول"
+    - option "مرجع طراحی"
+  - combobox "حالت صفحه":
+    - option "معمولی" [selected]
+    - option "شلوغ"
+    - option "بدون اینترنت"
+    - option "خالی"
+    - option "در حال آمدن"
+    - option "خطا"
+    - option "بدون اجازه"
+  - button "صفحه‌ی تیره"
+- status
+- banner:
+  - 'heading "پوشاک ترمه شعبه‌ی ولیعصر، صندوق ۱ · صندوق‌دار: لیلا امینی" [level=1]'
+  - link "خروج از صندوق":
+    - /url: /preview
+- main "کالاها":
+  - text: نام کالا یا کد برچسب
+  - textbox "نام کالا یا کد برچسب" [required]
+  - paragraph: کد را بخوانید یا بنویسید و Enter را بزنید. مثلاً ۲۲۳۰.
+  - status
+  - group "گروه کالا":
+    - button "همه" [pressed]
+    - button "مانتو و کت"
+    - button "شومیز و تاپ"
+    - button "شلوار و دامن"
+    - button "بافت"
+    - button "شال و کیف"
+  - list:
+    - listitem:
+      - button "مانتوی لینن آوا ۱٬۸۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شومیز ساتن ۱٬۲۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "هودی HD-207 ۱٬۵۶۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شلوار جین راسته ۱٬۲۳۰٬۰۰۰ تومان"
+    - listitem:
+      - button "مانتوی کتان نیلا ۱٬۶۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "مانتوی کرپ جلوبسته ۱٬۹۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "پالتوی پشمی کوتاه ۳٬۴۵۰٬۰۰۰ تومان"
+    - listitem:
+      - button "بارانی دکمه‌دار ۲٬۷۶۰٬۰۰۰ تومان"
+    - listitem:
+      - button "کت تک زنانه ۲٬۳۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شومیز نخی راه‌راه ۸۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شومیز حریر آستین‌بلند ۱٬۵۴۰٬۰۰۰ تومان"
+    - listitem:
+      - button "تاپ کتان یقه‌گرد ۶۲۰٬۰۰۰ تومان"
+    - listitem:
+      - button "تی‌شرت پنبه‌ای ساده ۴۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "پیراهن چهارخانه ۹۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شلوار پارچه‌ای دم‌پا ۱٬۱۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شلوار کتان کش‌دار ۹۴۰٬۰۰۰ تومان"
+    - listitem:
+      - button "دامن پلیسه‌ی بلند ۱٬۱۲۰٬۰۰۰ تومان"
+    - listitem:
+      - button "دامن جین کوتاه ۸۶۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شلوار خانگی نخی ۵۴۰٬۰۰۰ تومان"
+    - listitem:
+      - button "پلیور یقه‌اسکی ۱٬۲۶۰٬۰۰۰ تومان"
+    - listitem:
+      - button "ژاکت بافت جلوباز ۱٬۴۸۰٬۰۰۰ تومان"
+    - listitem:
+      - button "سویشرت ساده ۱٬۰۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "جلیقه‌ی بافت ۷۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "شال نخی ساده ۳۲۰٬۰۰۰ تومان"
+    - listitem:
+      - button "روسری ابریشمی ۸۹۰٬۰۰۰ تومان"
+    - listitem:
+      - button "کلاه بافت ۲۶۰٬۰۰۰ تومان"
+    - listitem:
+      - button "کیف پارچه‌ای ۴۵۰٬۰۰۰ تومان"
+    - listitem:
+      - button "کمربند چرمی ۳۸۰٬۰۰۰ تومان"
+  - list:
+    - listitem: F2 جست‌وجو
+    - listitem: F9 پرداخت
+    - listitem: Esc پاک کردن
+    - listitem: + − تعداد آخرین کالا
+- complementary "سبد این مشتری":
+  - heading "سبد این مشتری" [level=2]
+  - group "سبد این مشتری":
+    - paragraph: کالایی را بزنید یا بارکد آن را بخوانید.
+  - paragraph:
+    - text: جمع
+    - strong: ۰ تومان
+  - button "پرداخت" [disabled]
+- alert

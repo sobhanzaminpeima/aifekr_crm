@@ -154,7 +154,7 @@ export function Composer(props: ComposerProps) {
         className={cx(
           'flex flex-wrap gap-2',
           look !== 'bar' &&
-            'sticky bottom-(--frame-bottom) border-t border-border bg-surface-1 py-3 @4xl:static @4xl:border-t-0 @4xl:py-0',
+            'tall:sticky bottom-(--frame-bottom) border-t border-border bg-surface-1 py-3 @4xl:static @4xl:border-t-0 @4xl:py-0',
         )}
       >
         <Button type="submit" variant="primary" busy={busy} className="min-w-28">

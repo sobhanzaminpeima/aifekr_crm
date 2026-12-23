@@ -71,7 +71,7 @@ function findIn(shop: Business, words: string): CommandGroup[] {
 }
 
 /** «چه کاری انجام بدهم؟»: people, decisions, orders and pages, or an order for the Team lead. */
-export function Command({ inPage }: { inPage?: boolean }) {
+export function Command({ labelled }: { labelled?: boolean }) {
   const shop = useBusiness();
   const toast = useToast();
   const places = findIn(shop, '').slice(-1);
@@ -80,8 +80,8 @@ export function Command({ inPage }: { inPage?: boolean }) {
       start={places}
       onSearch={async (words) => findIn(shop, words)}
       onAsk={async () => toast({ text: business.home.asked })}
-      labelled={inPage}
-      className={inPage ? 'w-full' : 'lg:w-full'}
+      labelled={labelled}
+      className="lg:w-full"
     />
   );
 }

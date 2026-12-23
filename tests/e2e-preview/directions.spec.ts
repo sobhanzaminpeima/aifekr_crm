@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { compare, shop, words } from '../../src/messages/preview';
 import { DIRECTIONS, SCREENS, statesOf } from '../../src/preview/view';
 import { UNDO_MS } from '../../src/preview/undo';
-import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { expectAccessibleEverywhere, followBrowser } from './support';
 
 const { slip, talks, home, problems } = words;
 const { debt, coupon, stock } = shop.slips;
@@ -34,27 +35,16 @@ async function tabTo(page: Page, target: Locator, key: string) {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const result = (page: Page, id: string) => page.locator(`[data-result="${id}"]`);
 
-for (const theme of ['light', 'dark']) {
-  test(`every screen of every direction is accessible and quiet: ${theme}`, async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    test.setTimeout(90_000);
+for (const path of [
+  '/preview',
+  ...DIRECTIONS.flatMap((direction) => SCREENS.map((screen) => `/preview/${direction}/${screen}`)),
+]) {
+  test(`page ${path} is accessible and quiet`, async ({ page, baseURL }) => {
     const complaints = complaintsOf(page, baseURL);
-    await choose(context, baseURL, { theme });
-    for (const viewport of [PHONE, DESKTOP]) {
-      await page.setViewportSize(viewport);
-      for (const direction of DIRECTIONS) {
-        for (const screen of SCREENS) {
-          await page.goto(`/preview/${direction}/${screen}`);
-          await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-          await expectAccessible(page);
-        }
-      }
-      await page.goto('/preview');
-      await expectAccessible(page);
-    }
+    await followBrowser(page);
+    await page.setViewportSize(PHONE);
+    await page.goto(path);
+    await expectAccessibleEverywhere(page);
     expect(complaints).toEqual([]);
   });
 }

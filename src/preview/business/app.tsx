@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Cable,
   Shapes,
   ChartColumn,
   House,
@@ -35,13 +36,14 @@ const icons: Record<Screen, LucideIcon> = {
   agents: Shapes,
   staff: UserRoundCog,
   report: ChartColumn,
+  channels: Cable,
 };
 const { groups } = business;
 const menu: readonly { label: string; screens: readonly Screen[] }[] = [
   { label: groups.work, screens: ['home', 'messages', 'approvals', 'customers'] },
   { label: groups.sales, screens: ['pipeline', 'orders', 'products'] },
   { label: groups.money, screens: ['report'] },
-  { label: groups.team, screens: ['agents', 'staff'] },
+  { label: groups.team, screens: ['agents', 'staff', 'channels'] },
 ];
 
 type AppProps = { preferences: Pick<Preferences, 'menu' | 'theme'>; children: ReactNode };
@@ -83,8 +85,9 @@ function Frame({ preferences, children }: AppProps) {
       place={{ name, detail: branch, href: to('home') }}
       groups={navigation}
       preferences={preferences}
-      // On the first page the line stands in the page itself.
-      command={screen === 'home' ? undefined : <Command />}
+      languages={t.locale !== 'fa'}
+      // On a phone it says its name only on the first page; elsewhere the icon is known by then.
+      command={<Command labelled={screen === 'home'} />}
       banner={<Tools />}
       fill={screen === 'messages'}
       wide={screen === 'pipeline'}
