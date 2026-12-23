@@ -9,8 +9,8 @@ export const DEVICE_SECONDS = 180 * 24 * 60 * 60;
  * strangers cannot use up the codes of the real owner.
  */
 export const createKnownDevice = (hash: KeyedHash) => ({
-  issue(phone: string, now = Date.now()): string {
-    const id = newToken();
+  /** `id`: the same browser again. Its mark then starts a new half year. */
+  issue(phone: string, now = Date.now(), id = newToken()): string {
     const end = String(Math.floor(now / 1000) + DEVICE_SECONDS);
     return `${id}.${end}.${hash.make('known-device', id, end, phone)}`;
   },

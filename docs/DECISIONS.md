@@ -108,3 +108,16 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · Secrets of persons share one platform data key and are bound to their row. · They belong to no business. · Encrypt again with another key.
 - 2026-12-23 · A proof of identity counts for 10 minutes, also the sign-in itself. · Long enough for one task. · Change PROOF_SECONDS.
 - 2026-12-23 · A new phone number waits at least 24 hours, enforced by the database. · The real person needs time to stop it. · Change the check PhoneChange_waits.
+- 2026-12-23 · One person makes a business only while owning fewer than 5, and one per minute. · Against misuse and double clicks. · `MAX_OWN`, `SECONDS_BETWEEN` in `src/lib/business/own.ts`.
+- 2026-12-23 · A branch that is somebody's only one cannot be closed; a closed one is not reopened. · Nobody loses access as a side effect. · `closeBranch` in `src/lib/business/branches.ts`.
+- 2026-12-23 · At most 100 open branches, with different names. · No plan limits them. · `MAX_BRANCHES`.
+- 2026-12-23 · Modules without pages can be switched but are marked "not ready". · The choice counts later. · Each stage adds its module to `BUILT_MODULES`.
+- 2026-12-23 · Changes of staff, invitations and roles of one business run one after the other, by a lock on its row. · Two requests at once could pass a limit or use a right that is being taken away. · Remove `lockStaff`.
+- 2026-12-23 · A business sends at most 30 invitations in 24 hours; each is open for 7 days. · Against misuse of strangers' numbers. · Constants in `src/lib/staff/invitations.ts`.
+- 2026-12-23 · A proof is also needed to invite or reopen a branch manager, or a custom role that can change staff or the whole business. · They have power like a manager. · Change `isPowerful`.
+- 2026-12-23 · After a transfer of ownership the old owner is a manager; several owners are possible through a change of role. · Simplest form of SPEC section 1. · Change `transferOwnership`.
+- 2026-12-23 · Closing an access always asks for a receiver, also without records. · SPEC section 1. · Make it optional in `closeAccess`.
+- 2026-12-23 · With an authenticator or passkey, SMS and password are only a first step; a passkey with PIN or biometrics is enough alone. · SIM theft must not open the account. · `afterFirstProof` in `src/lib/accounts/finish.ts`.
+- 2026-12-23 · A passkey whose counter does not grow is refused, with an alert. · It may be a copy. · `use` in `src/lib/security/passkeys.ts`.
+- 2026-12-23 · Recovery needs a recovery or authenticator code and waits 72 hours; without either there is no automatic way. · Otherwise anybody who knows a number could start a takeover. · `src/lib/security/recovery.ts`.
+- 2026-12-23 · The first authenticator or passkey also makes 10 recovery codes; at most 10 passkeys. · A lost phone must not lock people out. · `saveIfNone`, `MOST_PASSKEYS` in `src/lib/security/account.ts`.

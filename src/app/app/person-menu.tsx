@@ -11,13 +11,15 @@ import { useTransition, type ReactNode } from 'react';
 
 type PersonMenuProps = {
   label: string;
+  /** A dot at the button. The label says it in words. */
+  hasNews: boolean;
   /** The places of the own account. */
   account: { href: string; label: string; icon: ReactNode }[];
   change: string;
   leave: string;
 };
 
-export function PersonMenu({ label, account, change, leave }: PersonMenuProps) {
+export function PersonMenu({ label, hasNews, account, change, leave }: PersonMenuProps) {
   const t = useT();
   const toast = useToast();
   const [busy, start] = useTransition();
@@ -32,7 +34,23 @@ export function PersonMenu({ label, account, change, leave }: PersonMenuProps) {
     });
   return (
     <Menu
-      trigger={<IconButton label={label} icon={<CircleUserRound aria-hidden />} busy={busy} />}
+      trigger={
+        <IconButton
+          label={label}
+          busy={busy}
+          icon={
+            <span className="relative inline-flex">
+              <CircleUserRound aria-hidden />
+              {hasNews && (
+                <span
+                  aria-hidden
+                  className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-danger ring-2 ring-surface-1"
+                />
+              )}
+            </span>
+          }
+        />
+      }
       items={[
         ...account,
         { label: change, icon: <ArrowLeftRight aria-hidden />, href: '/signin/business' },

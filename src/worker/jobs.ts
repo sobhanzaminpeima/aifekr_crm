@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { Database } from '@/lib/db';
 import type { Logger } from '@/lib/log';
 import { cleanUp } from './clean-up';
+import { phoneChanges } from './phone-changes';
 import type { QueueName } from './queues';
 
 /**
@@ -19,4 +20,4 @@ export type JobDefinition = {
   run: (tools: JobTools) => Promise<void>;
 };
 
-export const JOBS: JobDefinition[] = [cleanUp];
+export const JOBS: JobDefinition[] = [cleanUp, phoneChanges];

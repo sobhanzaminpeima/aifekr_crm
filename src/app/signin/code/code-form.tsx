@@ -10,12 +10,14 @@ import { Ltr } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 import type { Messages } from '@/messages';
 import type { Shape } from '@/messages/shape';
-import { askAgain, enterCode } from '../actions';
+import type { CodeAnswer } from './ask';
 
 const WAIT = 60;
 
 type CodeFormProps = {
-  next: string;
+  /** Server actions: checks the code, and sends another one. */
+  enter: (data: FormData) => Promise<CodeAnswer>;
+  again: () => Promise<string | void>;
   back: string;
   /** Finished text, because the number plans are too large for the browser. */
   phone: string;
@@ -27,13 +29,13 @@ type CodeFormProps = {
 };
 
 export function CodeForm(props: CodeFormProps) {
-  const { next, back, phone, length, againIn, texts } = props;
+  const { enter, back, phone, length, againIn, texts } = props;
   const [blocked, setBlocked] = useState(props.blocked);
   const [round, setRound] = useState(0);
   const [left, startClock] = useClock(againIn);
   const again = (
     <Again
-      next={next}
+      ask={props.again}
       back={back}
       texts={texts}
       left={left}
@@ -76,7 +78,7 @@ export function CodeForm(props: CodeFormProps) {
       <Form
         key={`form-${round}`}
         action={async (data) => {
-          const { blocked: isBlocked, ...result } = await enterCode(next, data);
+          const { blocked: isBlocked, ...result } = await enter(data);
           if (isBlocked) setBlocked(true);
           return result;
         }}
@@ -120,7 +122,7 @@ function useClock(seconds: number) {
 }
 
 type AgainProps = {
-  next: string;
+  ask: CodeFormProps['again'];
   back: string;
   texts: CodeFormProps['texts'];
   /** Seconds to wait. */
@@ -130,7 +132,7 @@ type AgainProps = {
 };
 
 /** Another code after a minute, or another number. */
-function Again({ next, back, texts, left, blocked, onSent }: AgainProps) {
+function Again({ ask, back, texts, left, blocked, onSent }: AgainProps) {
   const t = useT();
   const { act, busy, problem } = useAct();
   return (
@@ -149,7 +151,7 @@ function Again({ next, back, texts, left, blocked, onSent }: AgainProps) {
           <Button
             variant={blocked ? 'primary' : 'secondary'}
             busy={busy}
-            onClick={() => act(() => askAgain(next), onSent)}
+            onClick={() => act(ask, onSent)}
           >
             {texts.again}
           </Button>

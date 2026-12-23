@@ -19,6 +19,7 @@ describe('where the sign-in leads', () => {
     ['/app', '/app'],
     ['/app/customers?tab=late&q=a%20b', '/app/customers?tab=late&q=a%20b'],
     ['/app/%D8%A7', '/app/%D8%A7'],
+    ['/invite', '/invite'],
   ])('%s stays', (wanted, path) => expect(insidePath(wanted)).toBe(path));
 
   it.each([
@@ -41,6 +42,12 @@ describe('where the sign-in leads', () => {
     '/app/../..//evil.example',
     '/app/%2e%2e//evil.example',
     '/app//evil.example',
+    '/invite/',
+    '/invite?next=//evil.example',
+    '/invite/../signin',
+    '/app/../invite',
+    '/invited',
+    '//invite',
     '/\t/evil.example',
     '/app/\n/evil.example',
     '/app/%0d%0aLocation:%20https://evil.example',

@@ -1,3 +1,4 @@
+import { lockBusiness } from '@/lib/business/lock';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { currentPlan } from './current';
@@ -23,11 +24,9 @@ export async function limitOf(scope: TenantScope, name: LimitName): Promise<numb
  * first, so two requests at the same time cannot both take the last place.
  */
 export async function requireRoomForMembers(scope: TenantScope): Promise<void> {
-  const { tx, businessId } = scope;
-  await tx.$queryRaw`
-    select 1 as one from "Business" where "id" = ${businessId}::uuid for no key update`;
+  await lockBusiness(scope);
   const limit = await limitOf(scope, 'users');
   if (limit === null) return;
-  const count = await tx.membership.count({ where: { status: 'active' } });
+  const count = await scope.tx.membership.count({ where: { status: 'active' } });
   if (count > limit) throw new AppError('plan.users_full');
 }

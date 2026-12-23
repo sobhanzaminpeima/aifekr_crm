@@ -1,8 +1,8 @@
 import { writeAudit } from '@/lib/audit';
 import type { Database, Region } from '@/lib/db';
 import { AppError } from '@/lib/errors';
-import { cleanLine } from '@/lib/text/normalize';
 import { isIndustry } from './industries';
+import { cleanName } from './name';
 
 export type NewBusiness = {
   /** Becomes the first owner. */
@@ -15,7 +15,12 @@ export type NewBusiness = {
   branch: string;
 };
 
-const MAX_NAME = 100;
+/** The names as they are saved. Throws "business.name" or "business.industry". */
+export function checkBusiness({ name, branch, industry }: Omit<NewBusiness, 'userId' | 'region'>) {
+  const names = { name: cleanName(name), branch: cleanName(branch) };
+  if (!isIndustry(industry)) throw new AppError('business.industry');
+  return names;
+}
 
 /**
  * The only way to make a business: with its first owner, first branch and the default plan, or not at
@@ -23,13 +28,10 @@ const MAX_NAME = 100;
  */
 export async function createBusiness(
   db: Pick<Database, 'withTenant' | 'newId'>,
-  { userId, region, industry, ...names }: NewBusiness,
+  input: NewBusiness,
 ): Promise<{ businessId: string; branchId: string }> {
-  const [name, branch] = [cleanLine(names.name), cleanLine(names.branch)];
-  for (const text of [name, branch]) {
-    if (!text || text.length > MAX_NAME) throw new AppError('business.name');
-  }
-  if (!isIndustry(industry)) throw new AppError('business.industry');
+  const { userId, region, industry } = input;
+  const { name, branch } = checkBusiness(input);
   const businessId = await db.newId();
   const actor = { type: 'user', id: userId } as const;
   return db.withTenant({ businessId, actor }, async (scope) => {

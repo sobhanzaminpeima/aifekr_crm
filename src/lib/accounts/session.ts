@@ -32,7 +32,15 @@ export type SignedIn = Readonly<{
 
 type Tx = AccountsScope['tx'];
 type EndReason =
-  'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse' | 'account_closed' | 'left_business';
+  | 'sign_out'
+  | 'sign_out_everywhere'
+  | 'new_sign_in'
+  | 'reuse'
+  | 'account_closed'
+  | 'left_business'
+  | 'new_password'
+  | 'new_phone'
+  | 'factor_removed';
 
 const ago = (seconds: number) =>
   Prisma.sql`clock_timestamp() - make_interval(secs => ${seconds}::int)`;
@@ -92,6 +100,36 @@ async function end(tx: Tx, actor: Actor, which: Prisma.Sql, reason: EndReason): 
 const SYSTEM: Actor = { type: 'system', id: 'session' };
 const byId = (id: string) => Prisma.sql`s."id" = ${id}::uuid`;
 
+/**
+ * Ends sessions of one person inside the transaction of a change: one, all, or all but the one that
+ * made the change. Returns how many.
+ */
+export const endSessionsOf = (
+  tx: Tx,
+  actor: Actor,
+  userId: string,
+  reason: EndReason,
+  { only, except }: { only?: string; except?: string } = {},
+): Promise<number> => {
+  const one = only ? Prisma.sql`and s."id" = ${only}::uuid` : Prisma.empty;
+  const others = except ? Prisma.sql`and s."id" <> ${except}::uuid` : Prisma.empty;
+  return end(tx, actor, Prisma.sql`s."userId" = ${userId}::uuid ${one} ${others}`, reason);
+};
+
+export type LiveSession = {
+  sessionId: string;
+  name: string | null;
+  deviceId: string | null;
+  createdAt: Date;
+  lastSeenAt: Date;
+};
+/** The open sessions of one person, the last used first. */
+export const liveSessionsOf = (tx: Tx, userId: string) =>
+  tx.$queryRaw<LiveSession[]>`
+    select s."id"::text as "sessionId", s."name", s."deviceId"::text, s."createdAt", s."lastSeenAt"
+    from "Session" s where s."userId" = ${userId}::uuid and ${IS_LIVE}
+    order by s."lastSeenAt" desc, s."id" desc limit 100`;
+
 /** After a right proof. Always a new session with a new token, also when there was one before. */
 export async function startSession(
   tx: Tx,
@@ -100,18 +138,21 @@ export async function startSession(
     oldToken?: string;
     /** The strongest proof of this sign-in. */
     provedWith: ProofMeans;
+    /** For the list of devices. */
+    deviceId?: string;
+    name?: string;
   },
 ): Promise<string> {
-  const { userId, oldToken, provedWith } = input;
+  const { userId, oldToken, provedWith, deviceId = null, name = null } = input;
   const actor: Actor = { type: 'user', id: userId };
   const old = isToken(oldToken) ? await find(tx, oldToken) : undefined;
   if (old) await end(tx, actor, byId(old.sessionId), 'new_sign_in');
 
   const token = newToken();
   const [row] = await tx.$queryRaw<{ id: string }[]>`
-    insert into "Session" ("userId", "expiresAt", "provedAt", "provedWith")
+    insert into "Session" ("userId", "expiresAt", "provedAt", "provedWith", "deviceId", "name")
     values (${userId}::uuid, clock_timestamp() + make_interval(secs => ${SESSION_SECONDS}::int),
-      clock_timestamp(), ${provedWith}::"ProofMeans")
+      clock_timestamp(), ${provedWith}::"ProofMeans", ${deviceId}::uuid, ${name})
     returning "id"::text`;
   await tx.$queryRaw`
     insert into "SessionToken" ("tokenHash", "sessionId")
@@ -245,13 +286,9 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
 
   /** Ends every session of a person, or all but one. Returns how many. */
   const signOutEverywhere = (userId: string, actor: Actor, exceptSessionId?: string) =>
-    db.withAccounts(({ tx }) => {
-      const others = exceptSessionId
-        ? Prisma.sql`and s."id" <> ${exceptSessionId}::uuid`
-        : Prisma.empty;
-      const which = Prisma.sql`s."userId" = ${userId}::uuid ${others}`;
-      return end(tx, actor, which, 'sign_out_everywhere');
-    });
+    db.withAccounts(({ tx }) =>
+      endSessionsOf(tx, actor, userId, 'sign_out_everywhere', { except: exceptSessionId }),
+    );
 
   /**
    * After somebody lost the place in a business: ends the sessions that work there. Those in other

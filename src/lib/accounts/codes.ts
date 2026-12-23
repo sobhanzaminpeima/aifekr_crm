@@ -8,9 +8,9 @@ import type { Logger } from '@/lib/log';
 import { maskPhone } from '@/lib/phone';
 import type { SmsSender } from '@/lib/sms';
 import { networkOf } from './address';
+import { afterFirstProof, type Browser, type SignInResult } from './finish';
 import { createKnownDevice } from './known-device';
 import { countAll, LIMITS, type Count, type Limits } from './limits';
-import { startSession } from './session';
 import { hashToken, isToken, newToken } from './token';
 
 export const CODE_LENGTH = 6;
@@ -50,7 +50,7 @@ type CodeProblem =
   | { kind: 'expired' };
 
 export type CheckResult =
-  | { kind: 'signed_in'; token: string; userId: string; device: string }
+  | SignInResult
   | CodeProblem
   /** The platform has closed this account. Said only after the right code. */
   | { kind: 'closed' };
@@ -191,13 +191,13 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
     return left === 0 ? { kind: 'blocked' } : { kind: 'wrong', left };
   }
 
-  /** The code of a sign-in. When it is right, the person is found or added, and gets a session. */
-  async function check(input: {
-    challenge: string | undefined;
-    code: string;
-    /** The session that this browser had until now. It ends. */
-    oldToken?: string;
-  }): Promise<CheckResult> {
+  /**
+   * The code of a sign-in. When it is right, the person is found or added, and gets a session. With
+   * an authenticator or a passkey the code is not enough: then only the next step opens.
+   */
+  async function check(
+    input: Browser & { challenge: string | undefined; code: string },
+  ): Promise<CheckResult> {
     return db.withAccounts(async (scope): Promise<CheckResult> => {
       const { tx } = scope;
       const taken = await take(tx, input.challenge, input.code, SIGN_IN);
@@ -216,12 +216,12 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
           { action: 'user.create', ...person, after: { phone: maskPhone(phone, 'en') } },
         );
       }
-      const token = await startSession(tx, {
+      return afterFirstProof(scope, devices, {
         userId: user.id,
-        oldToken: input.oldToken,
-        provedWith: 'phone_code',
+        isNew: user.isNew,
+        means: 'phone_code',
+        browser: input,
       });
-      return { kind: 'signed_in', token, userId: user.id, device: devices.issue(phone) };
     });
   }
 
