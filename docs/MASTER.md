@@ -39,6 +39,14 @@ This file overrides one sentence only: when a stage prompt or CLAUDE.md says "st
 
 **Working at scale:** up to three slices may run together only when they share no files, no database change and no common component. Database changes, shared components, permissions and money are always one at a time. If in doubt, one at a time.
 
+**Several builders and one checker** (owner, 23 December 2026, to go faster; until stage 07):
+1. First one builder makes what the others share: the database change, the service signatures and the shared components of a batch. The conductor checks and commits it.
+2. Then up to three builders write at the same time, each only in its own folders, named in its brief. Shared files (schema, message index, menu, `package.json`) belong to one of them or to the conductor. They run only light, targeted tests.
+3. When the batch is in, one new checker, who has not seen the building, reviews its diff, runs typecheck, lint, unit, integration and the browser tests that belong to it, tries to break it, and reports. It changes nothing. It is the only one who runs heavy commands, because this computer has little memory.
+4. Critical and high findings go back to a builder, starting with a failing test. Then the conductor commits.
+
+The checker replaces neither the gate nor the review at the end of the phase.
+
 ## 5. When to stop for the user
 | Stop | Why |
 | --- | --- |
