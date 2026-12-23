@@ -51,7 +51,8 @@ export function Switch(props: ChoiceProps) {
 }
 
 type RadioGroupProps = FieldInfo & {
-  options: readonly { value: string; label: string; disabled?: boolean }[];
+  /** `detail` is a second line: a price, or why it cannot be chosen. */
+  options: readonly { value: string; label: string; detail?: string; disabled?: boolean }[];
   defaultValue?: string;
   required?: boolean;
   /** For a choice that works at once, without a form. */
@@ -82,7 +83,14 @@ export function RadioGroup(props: RadioGroupProps) {
             onChange={() => onChange?.(option.value)}
             className={box}
           />
-          {option.label}
+          {option.detail ? (
+            <span className="py-1.5">
+              <span className="block">{option.label}</span>
+              <span className="block text-secondary">{option.detail}</span>
+            </span>
+          ) : (
+            option.label
+          )}
         </label>
       ))}
       {notes}

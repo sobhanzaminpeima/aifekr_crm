@@ -12,11 +12,18 @@ type Tab = {
   content: ReactNode;
 };
 
+type TabsProps = {
+  label: string;
+  tabs: readonly Tab[];
+  /** The part that is open at first, for example from the address. Without it, the first one. */
+  initial?: string;
+};
+
 /** Parts of one page. Arrow keys follow the direction of the page. */
-export function Tabs({ label, tabs }: { label: string; tabs: readonly Tab[] }) {
+export function Tabs({ label, tabs, initial }: TabsProps) {
   const t = useT();
   return (
-    <Base.Root defaultValue={tabs[0]?.value}>
+    <Base.Root defaultValue={(tabs.find(({ value }) => value === initial) ?? tabs[0])?.value}>
       <Base.List aria-label={label} className="flex overflow-x-auto border-b border-border">
         {tabs.map((tab) => (
           <Base.Tab

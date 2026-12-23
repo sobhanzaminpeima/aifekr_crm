@@ -8,6 +8,7 @@ import { Seal } from '@/components/agents/seal';
 import { WaitingCount, WaitingDot } from '@/components/agents/waiting';
 import { SlipSkeleton } from '@/components/approval/approval-slip';
 import { Button, ButtonLink, TextLink } from '@/components/ui/button';
+import { Meter } from '@/components/ui/meter';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MixedText } from '@/components/ui/values';
 import { WithState } from '@/components/ui/with-state';
@@ -253,9 +254,7 @@ function Pulse() {
       <p className="text-sm">
         {pulse.text ?? fill(text.sold, fa, { amount: moneyText(sold), percent })}
       </p>
-      <svg aria-hidden className="h-2 w-full rounded-sm bg-surface-3 rtl:-scale-x-100">
-        <rect width={`${Math.min(percent, 100)}%`} height="100%" rx="4" className="fill-primary" />
-      </svg>
+      <Meter percent={percent} />
       {trade === 'shop' && (
         <p>
           <TextLink href={to('report')} className="inline-flex min-h-control items-center text-sm">

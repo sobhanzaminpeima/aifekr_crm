@@ -21,16 +21,23 @@ export const useOnline = (): boolean =>
     () => true,
   );
 
+type OfflineLineProps = {
+  /** Set by a page that knows better than the browser whether the server can be reached. */
+  offline?: boolean;
+  /** For a place where work goes on without a connection, such as the till. */
+  text?: string;
+};
+
 /** Says at the top of every frame that the data is old and nothing leaves. */
-export function OfflineLine() {
+export function OfflineLine({ offline, text }: OfflineLineProps) {
   const t = useT();
-  const online = useOnline();
+  const online = useOnline() && !offline;
   return (
     <div role="status">
       {!online && (
         <p className="flex items-center gap-2 bg-warning-soft px-4 py-2 text-sm text-warning">
           <WifiOff aria-hidden className="size-4 shrink-0" />
-          {t('ui.frame.offline')}
+          {text ?? t('ui.frame.offline')}
         </p>
       )}
     </div>

@@ -15,13 +15,16 @@ type WithStateProps = {
   loading?: ReactNode;
   /** Set when there is nothing to show. */
   empty?: { title: string; text: string; action?: ReactNode } | false;
+  /** Whom to ask for permission, when it is not the manager of a business. */
+  forbidden?: string;
   children: ReactNode;
 };
 
 /** The states that every part with data has: loading, no permission, error, empty, content. */
-export function WithState({ t, state = 'ready', loading, empty, children }: WithStateProps) {
+export function WithState(props: WithStateProps) {
+  const { t, state = 'ready', loading, empty, forbidden, children } = props;
   if (state === 'loading') return <LoadingState t={t}>{loading}</LoadingState>;
-  if (state === 'forbidden') return <NoPermissionState t={t} />;
+  if (state === 'forbidden') return <NoPermissionState t={t} text={forbidden} />;
   if (typeof state === 'object') {
     return (
       <ErrorState

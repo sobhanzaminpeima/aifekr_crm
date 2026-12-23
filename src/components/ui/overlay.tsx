@@ -2,7 +2,7 @@
 
 import { Dialog as Base } from '@base-ui/react/dialog';
 import { X } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { useT } from '@/lib/i18n/client';
 import { cx } from './cx';
 import { Button } from './button';
@@ -34,17 +34,19 @@ type OverlayProps = {
   trigger?: ReactElement;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Gets the focus first, when Enter should go on. Without it, the first control: the close button. */
+  initialFocus?: RefObject<HTMLElement | null>;
 };
 
 function Overlay({ className, ...props }: OverlayProps & { className: string }) {
-  const { title, description, children, footer, trigger, open, onOpenChange } = props;
+  const { title, description, children, footer, trigger, open, onOpenChange, initialFocus } = props;
   const t = useT();
   return (
     <Base.Root open={open} onOpenChange={onOpenChange}>
       {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
         <Base.Backdrop className={backdropClass} />
-        <Base.Popup className={className}>
+        <Base.Popup className={className} initialFocus={initialFocus}>
           <header className="flex items-start gap-2 ps-5 pe-2 pt-2">
             <Base.Title className="grow py-2 text-lg">{title}</Base.Title>
             {/* No Tooltip here: it opens with the focus, and would take the first Escape for itself. */}

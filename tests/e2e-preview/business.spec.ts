@@ -11,6 +11,7 @@ import {
 } from '../../src/preview/business/names';
 import { UNDO_MS } from '../../src/preview/undo';
 import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { outsideOf } from './support';
 
 const words = business.shop.words;
 const { maryam, sara, tabatabaei } = shop.talks;
@@ -19,24 +20,6 @@ const button = (place: Page | Locator, name: string) =>
   place.getByRole('button', { name, exact: true });
 const main = (page: Page) => page.locator('#content');
 const pathOf = (href: string) => new URL(href, 'http://x').pathname;
-
-/** Everything that a box cuts off or that stands beside the window. */
-const outsideOf = (page: Page) =>
-  page.evaluate(() => {
-    const scrolls = (element: Element) => {
-      for (let one = element.parentElement; one; one = one.parentElement) {
-        if (/auto|scroll/.test(getComputedStyle(one).overflowX)) return true;
-      }
-      return false;
-    };
-    return [...document.querySelectorAll('body *')]
-      .filter((one) => !one.closest('.sr-only, svg, [aria-hidden="true"]') && !scrolls(one))
-      .filter((one) => {
-        const { width, left, right } = one.getBoundingClientRect();
-        return width > 1 && (left < -1 || right > innerWidth + 1);
-      })
-      .map((one) => one.outerHTML.slice(0, 160));
-  });
 
 /** The words of an element in the order in which they stand on the screen, from right to left. */
 const seenOrder = (place: Locator, parts: readonly string[]) =>

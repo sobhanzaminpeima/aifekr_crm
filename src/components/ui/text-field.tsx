@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { cx } from './cx';
 import { Field, inputClass, type FieldInfo } from './field';
 
-type Kind = 'text' | 'phone' | 'email' | 'password' | 'number' | 'amount' | 'code';
+type Kind = 'text' | 'phone' | 'email' | 'password' | 'number' | 'amount' | 'code' | 'once';
 type Own = 'name' | 'type' | 'inputMode' | 'dir';
 
 /** What is typed decides the keyboard of the phone and the direction. */
@@ -20,6 +20,8 @@ const kinds: Record<
   number: { type: 'text', inputMode: 'numeric' },
   amount: { type: 'text', inputMode: 'decimal' },
   code: { type: 'text', dir: 'ltr' },
+  // The phone offers the code of the message that has just arrived.
+  once: { type: 'text', inputMode: 'numeric', autoComplete: 'one-time-code', dir: 'ltr' },
 };
 
 type TextFieldProps = Omit<ComponentProps<'input'>, Own> &

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { messagesOf } from '../../src/messages';
 import * as preview from '../../src/messages/preview';
+import { PLACE_NAMES, PLACES } from '../../src/preview/areas/names';
 import { codes } from '../../src/preview/data';
 
 const textsOf = (node: unknown): string[] =>
@@ -26,6 +27,7 @@ export const TRACES: readonly string[] = [
   ...texts,
   ...Object.values(codes),
   '/preview/business/',
+  ...PLACE_NAMES.map((place) => PLACES[place].path),
   'app/preview',
   'src/preview',
   'preview.tsx',

@@ -18,6 +18,7 @@ type MoneyFieldProps = FieldInfo & {
   defaultValue?: Money;
   required?: boolean;
   disabled?: boolean;
+  autoFocus?: boolean;
   /** Gets null while the field is empty or wrong. */
   onChange?: (value: Money | null) => void;
 };

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { PLACE_NAMES, PLACES } from '../../src/preview/areas/names';
 import { hrefOf, PAGES } from '../../src/preview/business/names';
 import { FRAMES, GROUPS } from '../../src/preview/groups/names';
 import { TRACES, tracesIn } from './preview-traces';
@@ -26,6 +27,8 @@ test('the addresses of the prototypes do not exist, also with CRM_SHOWCASE=on', 
     '/preview/parts',
     '/preview/business',
     ...PAGES.map(hrefOf),
+    ...PLACE_NAMES.map((place) => PLACES[place].path),
+    '/preview/shop/jeans',
     ...GROUPS.map((group) => `/preview/parts/${group}`),
     ...FRAMES.map((frame) => `/preview/frames/${frame}`),
   ];

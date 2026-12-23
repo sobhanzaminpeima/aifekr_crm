@@ -33,10 +33,16 @@ export const ErrorState = (props: StateProps) => (
   <State {...props} icon={<CircleAlert aria-hidden className="text-danger" />} />
 );
 
-export const NoPermissionState = (props: { t: UiTranslate; action?: ReactNode; level?: 1 | 2 }) => (
+type NoPermissionProps = Pick<StateProps, 'action' | 'level'> & {
+  t: UiTranslate;
+  /** Whom to ask, when it is not the manager of a business. */
+  text?: string;
+};
+
+export const NoPermissionState = (props: NoPermissionProps) => (
   <State
     title={props.t('ui.noPermission.title')}
-    text={props.t('ui.noPermission.text')}
+    text={props.text ?? props.t('ui.noPermission.text')}
     action={props.action}
     level={props.level}
     icon={<Lock aria-hidden className="text-muted" />}

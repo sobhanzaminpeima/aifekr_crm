@@ -5,6 +5,8 @@ export const samples = {
   purple: '#8b5cf6',
   yellow: '#ffd400',
   blue: '#2563eb',
+  red: '#b91c1c',
+  grey: '#6b7280',
 } as const;
 export type SampleName = keyof typeof samples;
 

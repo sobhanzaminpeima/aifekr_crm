@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonLink, TextLink } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
 import { Segments } from '@/components/shell/segments';
-import { business, compare, words } from '@/messages/preview';
+import { areas, business, compare, words } from '@/messages/preview';
+import { hrefOf as areaHref, PLACE_NAMES } from './areas/names';
 import { BrandTry } from './brand';
 import { hrefOf as businessHref } from './business/names';
 import { Mock } from './prototype';
@@ -32,6 +33,19 @@ export function Compare() {
             <p className="max-w-2xl text-secondary">{business.intro}</p>
           </div>
           <ButtonLink href={businessHref({ screen: 'home' })}>{business.open}</ButtonLink>
+        </section>
+        <section className="grid gap-3 rounded-md bg-surface-2 p-4">
+          <div className="grid gap-1">
+            <h2 className="text-lg">{areas.title}</h2>
+            <p className="max-w-2xl text-secondary">{areas.intro}</p>
+          </div>
+          <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+            {PLACE_NAMES.map((place) => (
+              <li key={place} className="flex min-h-control items-center">
+                <TextLink href={areaHref(place)}>{areas.places[place]}</TextLink>
+              </li>
+            ))}
+          </ul>
         </section>
         <p className="max-w-2xl text-secondary">{compare.text}</p>
         <div className="flex flex-wrap gap-3">

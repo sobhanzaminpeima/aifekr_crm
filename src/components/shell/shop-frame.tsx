@@ -15,6 +15,8 @@ type ShopFrameProps = {
   cart: { href: string; count: number };
   /** Address, phone and return rules of the shop. */
   footer: ReactNode;
+  /** A line above everything. */
+  banner?: ReactNode;
   children: ReactNode;
 };
 
@@ -22,11 +24,12 @@ type ShopFrameProps = {
  * The online shop as a buyer sees it. It has the name, logo and colour of the shop (with
  * <BrandStyle>) and nothing of ours, and it asks for no account.
  */
-export function ShopFrame({ t, shop, links, cart, footer, children }: ShopFrameProps) {
+export function ShopFrame({ t, shop, links, cart, footer, banner, children }: ShopFrameProps) {
   return (
     <ToastProvider>
       <div className="flex min-h-dvh flex-col bg-surface-1">
         <SkipLink />
+        {banner}
         <OfflineLine />
         <header className="sticky top-0 z-30 border-b border-border bg-surface-1">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 lg:px-8">

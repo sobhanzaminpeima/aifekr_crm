@@ -263,6 +263,11 @@ export const ui = {
     admin: 'Platform administration',
     partner: 'Reseller panel',
     offline: 'There is no internet. You see the last known data, and nothing is sent.',
+    offlineTill: {
+      one: 'There is no internet. You can go on selling for cash. {count} sale waits in this device.',
+      other:
+        'There is no internet. You can go on selling for cash. {count} sales wait in this device.',
+    },
     cart: 'Cart',
     cartCount: { one: '{count} item', other: '{count} items' },
     shopMenu: 'Parts of the shop',
