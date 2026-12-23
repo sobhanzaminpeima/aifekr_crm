@@ -311,7 +311,7 @@ describe('a real worker process', () => {
     await once(child, 'message');
     if (process.platform === 'win32') child.send('SIGTERM');
     else child.kill('SIGTERM');
-    await until(() => expect(output()).toContain('worker is stopping'));
+    await until(() => expect(output()).toContain('no new events are taken'));
     const next = await addEvent(db, a, 'process.wait');
     const ended = once(child, 'exit');
     child.send('release');

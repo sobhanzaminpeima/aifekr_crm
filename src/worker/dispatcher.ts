@@ -49,7 +49,19 @@ export function startDispatcher({ db, events, log, pollMs = 1000 }: DispatcherOp
 
   const stopping = new AbortController();
   const aborting = new AbortController();
+  const claims = new Set<Promise<EventRef[]>>();
   let lastRound = Date.now();
+
+  async function claim(lane: Lane, free: number) {
+    const leaseSeconds = lane.limitSeconds + LEASE_MARGIN_SECONDS;
+    const request = db.claimOutboxEvents(free, leaseSeconds, lane.topics);
+    claims.add(request);
+    try {
+      return await request;
+    } finally {
+      claims.delete(request);
+    }
+  }
 
   async function handle(lane: Lane, { eventId, businessId }: EventRef) {
     const eventLog = log.child({ eventId, businessId, queue: lane.queue });
@@ -100,8 +112,7 @@ export function startDispatcher({ db, events, log, pollMs = 1000 }: DispatcherOp
       const free = lane.places - inLane.size;
       let claimed: EventRef[] = [];
       try {
-        const leaseSeconds = lane.limitSeconds + LEASE_MARGIN_SECONDS;
-        if (free > 0) claimed = await db.claimOutboxEvents(free, leaseSeconds, lane.topics);
+        if (free > 0) claimed = await claim(lane, free);
         failures = 0;
       } catch (err) {
         failures += 1;
@@ -130,6 +141,8 @@ export function startDispatcher({ db, events, log, pollMs = 1000 }: DispatcherOp
      */
     async stop(graceMs: number): Promise<boolean> {
       stopping.abort();
+      // A claim already on its way to the database can still bring events, and they are finished too.
+      void Promise.allSettled(claims).then(() => log.info('no new events are taken'));
       if (await settled(loops, graceMs)) return true;
       aborting.abort(new AppError('worker.stopping'));
       return settled(loops, 3000);
