@@ -1,5 +1,6 @@
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { visitorAddress } from '@/lib/accounts/address';
 import { LIMITS } from '@/lib/accounts/limits';
 import { GRACE_SECONDS, IDLE_SECONDS, ROTATE_SECONDS, type SignedIn } from '@/lib/accounts/session';
 import { hashToken, newToken } from '@/lib/accounts/token';
@@ -16,7 +17,7 @@ import { inBusiness, newMember } from '../support/members';
 import { newAddress, newPhone, signInTools, wrongCode } from '../support/sign-in';
 
 const db = testDatabase(10);
-const { codes, sessions, sent, lines, state, ask, signIn } = signInTools(db);
+const { codes, sessions, sent, lines, state, ask, signIn, hash } = signInTools(db);
 let owner: Client;
 let app: Client;
 
@@ -270,6 +271,81 @@ describe('limits', () => {
     expect(none.lines.join()).toContain('"limit":"overall"');
   });
 
+  describe('one IPv6 customer with many addresses', () => {
+    let site = 0;
+    /** Another /48 for each test, from the range for examples. */
+    const newSite = () => {
+      const start = `2001:db8:${(++site).toString(16)}`;
+      return (home: number, line: number) =>
+        visitorAddress(`${start}:${(home * 256 + line).toString(16)}::1`);
+    };
+    /** Small numbers with the same order as the real ones, so that the tests send few codes. */
+    const small = (overall = 1_000_000) =>
+      signInTools(db, {
+        address: { max: 3, seconds: 60 },
+        network: { max: 7, seconds: 60 },
+        overall: { max: overall, seconds: 60 },
+      });
+    const kindOf = async (
+      tools: ReturnType<typeof small>,
+      address: string | null,
+      phone = newPhone(),
+    ) => (await tools.codes.ask({ phone, address, locale: 'fa' })).kind;
+
+    it('one home is one address, and its neighbours can still sign in', async () => {
+      const [tools, at] = [small(), newSite()];
+      const kinds: string[] = [];
+      for (let line = 0; line < 6; line++) kinds.push(await kindOf(tools, at(1, line)));
+      expect(kinds).toEqual(['sent', 'sent', 'sent', 'wait', 'wait', 'wait']);
+      expect(tools.lines.join()).toContain('"limit":"address"');
+      expect(await kindOf(tools, at(2, 0))).toBe('sent');
+    });
+
+    it('the whole network is stopped before it touches the limit for everybody', async () => {
+      const at = newSite();
+      const overall = async () => {
+        const { rows } = await owner.query(
+          `select coalesce(sum("count"), 0)::int as count from "RateCount" where "key" = $1`,
+          [hash.make('limit.overall')],
+        );
+        return rows[0].count as number;
+      };
+      const tools = small();
+      await owner.query(`delete from "RateCount" where "key" = $1`, [hash.make('limit.overall')]);
+      const kinds: string[] = [];
+      for (let home = 0; home < 12; home++) kinds.push(await kindOf(tools, at(home, home)));
+      expect(kinds.filter((kind) => kind === 'sent')).toHaveLength(7);
+      expect(tools.lines.join()).toContain('"limit":"network"');
+      expect(await overall()).toBe(7);
+      // Everybody else goes on: another network, and an IPv4 address.
+      expect(await kindOf(tools, newSite()(0, 0))).toBe('sent');
+      expect(await kindOf(tools, newAddress())).toBe('sent');
+    });
+
+    it('cannot use up the codes of a number either', async () => {
+      const [at, phone] = [newSite(), newPhone()];
+      const kinds: string[] = [];
+      for (let home = 0; home < 8; home++) {
+        kinds.push((await freely(phone, { address: at(home, 0) })).kind);
+      }
+      expect(kinds.filter((kind) => kind === 'sent')).toHaveLength(LIMITS.pair.max);
+      expect((await freely(phone)).kind).toBe('sent');
+    });
+
+    it('all unknown addresses are one address', async () => {
+      const tools = small();
+      await owner.query(`delete from "RateCount"`);
+      const kinds: string[] = [];
+      for (let i = 0; i < 5; i++) kinds.push(await kindOf(tools, null));
+      expect(kinds).toEqual(['sent', 'sent', 'sent', 'wait', 'wait']);
+    });
+
+    it('no network can use up the real limit for everybody alone', () => {
+      expect(LIMITS.address.max).toBeLessThan(LIMITS.network.max);
+      expect(LIMITS.network.max * 3).toBeLessThan(LIMITS.overall.max);
+    });
+  });
+
   it('a window ends, and the table holds no number and no address', async () => {
     const [phone, address] = [newPhone(), newAddress()];
     await send(phone, { address });
@@ -454,6 +530,45 @@ describe('a session', () => {
     expect(await sessions.open(token)).not.toBeNull();
     await owner.query(`update "User" set "status" = 'disabled' where "id" = $1`, [userId]);
     expect(await sessions.open(token)).toBeNull();
+  });
+
+  it('ends for good when the account is closed, also on the other devices', async () => {
+    const phone = newPhone();
+    const [one, two, over] = [await signIn(phone), await signIn(phone), await signIn(phone)];
+    const stranger = await signIn();
+    const ids: string[] = [];
+    for (const { token } of [one, two, over]) ids.push((await sessions.open(token))!.sessionId);
+    await sessions.signOut(over.token);
+    const status = (value: string) =>
+      owner.query(`update "User" set "status" = $1::"UserStatus" where "id" = $2`, [
+        value,
+        one.userId,
+      ]);
+    await status('disabled');
+    // Many requests of both devices at the same moment.
+    const requests = Array.from({ length: 16 }, (_, i) => sessions.open([one, two][i % 2]!.token));
+    expect((await Promise.all(requests)).every((person) => person === null)).toBe(true);
+    await status('active');
+    for (const { token } of [one, two, over]) expect(await sessions.open(token)).toBeNull();
+    const ended = (reason: string) => [
+      { action: 'sign_in.success', actorType: 'user', after: null },
+      {
+        action: 'session.end',
+        actorType: reason === 'sign_out' ? 'user' : 'system',
+        after: { userId: one.userId, reason },
+      },
+    ];
+    // One line for each session, however many requests saw it.
+    expect(await logOf(ids[0]!)).toEqual(ended('account_closed'));
+    expect(await logOf(ids[1]!)).toEqual(ended('account_closed'));
+    expect(await logOf(ids[2]!)).toEqual(ended('sign_out'));
+    const { rows } = await owner.query('select "endReason" from "Session" where "id" = $1', [
+      ids[0],
+    ]);
+    expect(rows).toEqual([{ endReason: 'account_closed' }]);
+    expect(await sessions.open(stranger.token)).not.toBeNull();
+    // A new code brings a new session.
+    expect(await sessions.open((await signIn(phone)).token)).not.toBeNull();
   });
 });
 

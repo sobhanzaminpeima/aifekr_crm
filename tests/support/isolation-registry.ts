@@ -38,6 +38,32 @@ export const EXTRA_POLICIES = [
   },
 ];
 
+/**
+ * Tables of the sign-in. They belong to no business, so while a business is set nobody sees or
+ * changes them. Each has exactly this one policy, for every role and every command.
+ */
+export const ONLY_WITHOUT_BUSINESS = {
+  tables: ['RateCount', 'Session', 'SessionToken', 'SignInCode'],
+  policy: 'no_tenant',
+  condition: `(NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL)`,
+};
+
+/** Adds one row to each of them. The person must exist. */
+export async function addSignInRows(client: Client, userId: string) {
+  await client.query(
+    `insert into "SignInCode" ("challengeHash", "phone", "codeHash", "expiresAt")
+     values (gen_random_uuid(), '+12025550100', 'x', now())`,
+  );
+  await client.query(
+    `insert into "RateCount" ("key", "count", "expiresAt") values (gen_random_uuid(), 1, now())`,
+  );
+  await client.query(
+    `with s as (insert into "Session" ("userId", "expiresAt") values ($1, now()) returning "id")
+     insert into "SessionToken" ("tokenHash", "sessionId") select gen_random_uuid(), "id" from s`,
+    [userId],
+  );
+}
+
 /** Indexes of tenant tables that do not start with businessId. Primary keys need no entry. */
 export const OTHER_INDEXES = [
   'Membership_userId_idx', // own memberships, before a business is chosen

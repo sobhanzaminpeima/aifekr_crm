@@ -22,3 +22,14 @@ export function visitorAddress(forwardedFor: string | null, hops = 1): string | 
   const groups = [...head, ...Array<string>(zeros).fill('0'), ...tail];
   return `${groups.slice(0, 4).join(':')}::/64`;
 }
+
+/**
+ * The network around an address from visitorAddress(): a /56 is what a provider gives to one home, a
+ * /48 the most that one customer gets. An IPv4 address stays as it is: a customer has few of them.
+ */
+export function networkOf(address: string, bits: 56 | 48): string {
+  if (!address.endsWith('::/64')) return address;
+  const [a, b, c, d] = address.slice(0, -'::/64'.length).split(':');
+  if (bits === 48) return `${a}:${b}:${c}::/48`;
+  return `${a}:${b}:${c}:${(parseInt(d!, 16) & 0xff00).toString(16)}::/56`;
+}

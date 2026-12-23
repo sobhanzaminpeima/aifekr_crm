@@ -6,8 +6,9 @@
  * What the records of an action belong to:
  * - `person`: a person and a branch, such as a customer or an order;
  * - `branch`: only a branch, such as stock or a till;
- * - `business`: the whole business. Somebody who is limited to some branches gets only the `open`
- *   ones: harmless to know, such as the products. The others would show or change other branches.
+ * - `business`: the whole business. Somebody who is limited to some branches or to the own records
+ *   gets only the `open` ones: harmless to know, such as the products. The others would show or
+ *   change what belongs to other branches and people.
  */
 type Info = { records: 'person' | 'branch' | 'business'; open?: true; ownerOnly?: true };
 

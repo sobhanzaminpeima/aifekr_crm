@@ -30,9 +30,10 @@ export function signInTools(db: Database, limits: Partial<Limits> = {}) {
   const sent: SmsMessage[] = [];
   const lines: string[] = [];
   const state = { smsWorks: true };
+  const hash = createKeyedHash([{ id: 'test', key: EXAMPLE_MASTER_KEY }]);
   const codes = createCodes({
     db,
-    hash: createKeyedHash([{ id: 'test', key: EXAMPLE_MASTER_KEY }]),
+    hash,
     log: createLogger('debug', { write: (line: string) => void lines.push(line) }),
     limits: { ...LIMITS, gap: { max: 1000, seconds: 60 }, ...limits },
     sms: {
@@ -55,7 +56,7 @@ export function signInTools(db: Database, limits: Partial<Limits> = {}) {
     if (result.kind !== 'signed_in') throw new Error(`Not signed in: ${result.kind}`);
     return { phone, ...result };
   }
-  return { codes, sessions, sent, lines, state, ask, signIn };
+  return { codes, sessions, sent, lines, state, ask, signIn, hash };
 }
 
 /** A code that is not the right one. */

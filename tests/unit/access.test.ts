@@ -4,7 +4,7 @@ import { ACTIONS } from '@/lib/access/actions';
 import { canGive, customRoleActions } from '@/lib/access/giving';
 import { covers, limitTo, onlyAllowed } from '@/lib/access/records';
 import { ROLE_ACTIONS, type FixedRole } from '@/lib/access/roles';
-import { COLUMNS, expected } from '../support/role-table';
+import { COLUMNS, expected, LOST_WITH_A_LIMIT } from '../support/role-table';
 
 const access = (role: FixedRole | 'custom', more: Partial<Access> = {}): Access => ({
   userId: 'me',
@@ -33,6 +33,22 @@ describe('the table of roles, written by hand from the specification', () => {
   });
 });
 
+describe('a custom role with everything that a manager may do', () => {
+  const all = Object.keys(ACTIONS) as Action[];
+  const manager = all.filter((action) => expected().get(action)!.manager);
+
+  it.each([
+    ['without a limit', {}, []],
+    ['with own records', { ownOnly: true }, LOST_WITH_A_LIMIT],
+    ['with one branch', { branches: ['b1'] }, LOST_WITH_A_LIMIT],
+    ['with both', { ownOnly: true, branches: ['b1'] }, LOST_WITH_A_LIMIT],
+  ])('%s loses exactly what the list says', (_name, limits, lost) => {
+    const member = only(manager, limits);
+    const refused = manager.filter((action) => grantOf(member, action) === null);
+    expect(refused.toSorted()).toEqual(lost.toSorted());
+  });
+});
+
 describe('the decision', () => {
   it('refuses what it does not know', () => {
     for (const name of ['', 'customer', 'customer.*', 'Customer.view', 'toString', '__proto__']) {
@@ -49,6 +65,13 @@ describe('the decision', () => {
     expect(grantOf(limited, 'audit.view')).toBeNull();
     expect(grantOf(limited, 'product.view')).toMatchObject({ branches: 'all', owner: null });
     expect(grantOf(only(['price.change']), 'price.change')).not.toBeNull();
+  });
+
+  it('somebody with own records only cannot either', () => {
+    const limited = only(['data.export', 'audit.view', 'product.view'], { ownOnly: true });
+    expect(grantOf(limited, 'data.export')).toBeNull();
+    expect(grantOf(limited, 'audit.view')).toBeNull();
+    expect(grantOf(limited, 'product.view')).toMatchObject({ branches: 'all', owner: null });
   });
 
   it('carries the limits of branch and person', () => {
@@ -122,6 +145,8 @@ describe('giving rights to others', () => {
     expect(() => make(access('owner'), 'subscription.view')).toThrow('more_than_own');
     expect(() => make(only(['role.edit', 'order.view']), 'order.edit')).toThrow('more_than_own');
     expect(() => make(only(['role.edit', 'order.view'], { branches: ['b1'] }))).toThrow('denied');
+    expect(() => make(only(['role.edit', 'order.view'], { ownOnly: true }), 'order.view')) //
+      .toThrow('denied');
     expect(() => make(access('seller'), 'order.view')).toThrow('denied');
   });
 
@@ -138,6 +163,8 @@ describe('giving rights to others', () => {
     expect(canGive(branch, { ...place, role: 'manager', branches: ['b1'] })).toBe(false);
     const own = access('manager', { ownOnly: true });
     expect(canGive(own, { ...place, ownOnly: false })).toBe(false);
+    // With the same limit the other person gets no more than the giver.
+    expect(canGive(own, { ...place, ownOnly: true })).toBe(true);
   });
 
   it('a custom role is given only with known actions that the giver has', () => {

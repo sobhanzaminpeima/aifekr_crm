@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { visitorAddress } from '@/lib/accounts/address';
+import { networkOf, visitorAddress } from '@/lib/accounts/address';
 import { createKnownDevice, DEVICE_SECONDS } from '@/lib/accounts/known-device';
 import { insidePath, withNext } from '@/lib/accounts/redirect';
 import { createKeyedHash } from '@/lib/crypto/keyed-hash';
@@ -85,6 +85,20 @@ describe('the address of a visitor', () => {
     [null, 1, null],
   ])('%s with %s proxies is %s', (header, hops, address) => {
     expect(visitorAddress(header, hops)).toBe(address);
+  });
+});
+
+describe('the network around an address', () => {
+  it.each([
+    ['2001:db8:1:a2c3::/64', '2001:db8:1:a200::/56', '2001:db8:1::/48'],
+    ['2001:db8:1:2::/64', '2001:db8:1:0::/56', '2001:db8:1::/48'],
+    ['2001:db8:0:ff::/64', '2001:db8:0:0::/56', '2001:db8:0::/48'],
+    // One IPv4 address is already what one customer has.
+    ['203.0.113.7', '203.0.113.7', '203.0.113.7'],
+    ['unknown', 'unknown', 'unknown'],
+  ])('%s is in %s and %s', (address, home, site) => {
+    expect(networkOf(address, 56)).toBe(home);
+    expect(networkOf(address, 48)).toBe(site);
   });
 });
 

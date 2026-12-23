@@ -84,7 +84,7 @@ export function grantOf(access: Access | null, action: string): Grant | null {
   if (!access || !isAction(action) || !access.actions.has(action)) return null;
   const { records, open } = infoOf(action);
   if (records === 'business') {
-    if (access.branches !== 'all' && !open) return null;
+    if (!open && (access.branches !== 'all' || access.ownOnly)) return null;
     return { action, branches: 'all', owner: null };
   }
   return {

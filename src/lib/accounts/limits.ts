@@ -11,6 +11,9 @@ const HALF_HOUR = 30 * 60;
  * gets fewer codes for a number (`pair`) than the number has in all (`number`). A browser that has
  * signed in with this number before has its own count (`device`), which no stranger can use up. And
  * no window is longer than half an hour.
+ *
+ * With IPv6 one customer has a great many addresses. So `address` counts a /56 there, which is one
+ * home, and `network` a /48, the most that one customer gets. `pair` counts a /48 too.
  */
 export const LIMITS = {
   /** Between two codes for the same number from the same place. The page counts this down. */
@@ -20,6 +23,11 @@ export const LIMITS = {
   device: { max: 5, seconds: HALF_HOUR },
   /** High, because the customers of a mobile operator share few addresses. */
   address: { max: 100, seconds: HALF_HOUR },
+  /**
+   * Three times as many as an address: one or two homes cannot stop their neighbours, and one
+   * customer reaches less than a third of `overall`. Only for IPv6.
+   */
+  network: { max: 300, seconds: HALF_HOUR },
   /** Against a flood from many addresses. Known browsers have a second one of the same size. */
   overall: { max: 1000, seconds: 60 },
 } as const satisfies Record<string, Limit>;

@@ -98,6 +98,33 @@ production.view           x  x  x  -  -  -  -  -
 production.edit           x  x  x  -  -  -  -  -
 `;
 
+/**
+ * What somebody loses who has every action that a custom role can hold, but is limited to some
+ * branches or to the own records: everything of a manager in the table above, except these. They
+ * show or change the whole business.
+ */
+export const LOST_WITH_A_LIMIT = [
+  'business.edit',
+  'module.switch',
+  'branch.edit',
+  'role.edit',
+  'audit.view',
+  'field.edit',
+  'automation.edit',
+  'channel.connect',
+  'api_key.edit',
+  'agent.edit',
+  'data.import',
+  'data.export',
+  'knowledge.edit',
+  'product.edit',
+  'price.change',
+  'campaign.send',
+  'loyalty.edit',
+  'payroll.view',
+  'payroll.edit',
+];
+
 /** Action → role → may. Throws when a line is not complete. */
 export function expected(): Map<string, Record<(typeof COLUMNS)[number], boolean>> {
   const lines = TABLE.trim().split('\n').slice(1);

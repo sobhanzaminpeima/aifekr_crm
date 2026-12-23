@@ -3,6 +3,7 @@ import { attempt, setTenant } from './database';
 import {
   EXTRA_POLICIES,
   FIXTURES,
+  ONLY_WITHOUT_BUSINESS,
   OTHER_INDEXES,
   WITHOUT_BUSINESS_ID,
   type Fixture,
@@ -48,6 +49,12 @@ export async function catalogProblems(client: Client): Promise<string[]> {
       if (!WITHOUT_BUSINESS_ID[name]) {
         problems.push(`${name}: has no businessId and is not on the list`);
       }
+      if (ONLY_WITHOUT_BUSINESS.tables.includes(name)) {
+        if (!enabled) problems.push(`${name}: row-level security is off`);
+        if (!forced) problems.push(`${name}: row-level security is not forced`);
+        const { policy, condition } = ONLY_WITHOUT_BUSINESS;
+        problems.push(...(await policyProblems(client, oid, name, policy, condition)));
+      }
       continue;
     }
     if (!enabled) problems.push(`${name}: row-level security is off`);
@@ -62,7 +69,15 @@ export async function catalogProblems(client: Client): Promise<string[]> {
     if (!column.rows[0].required) problems.push(`${name}: ${tenant.column} may be null`);
     if (column.rows[0].type !== 'uuid') problems.push(`${name}: ${tenant.column} is not a uuid`);
 
-    problems.push(...(await policyProblems(client, oid, tenant)));
+    problems.push(
+      ...(await policyProblems(
+        client,
+        oid,
+        name,
+        'tenant_isolation',
+        tenantCondition(tenant.column),
+      )),
+    );
     problems.push(...(await indexProblems(client, oid, tenant)));
   }
 
@@ -81,7 +96,14 @@ export async function catalogProblems(client: Client): Promise<string[]> {
   return problems;
 }
 
-async function policyProblems(client: Client, oid: number, { name, column }: TenantTable) {
+/** The table has the policy `standard` with exactly this condition, and besides only listed ones. */
+async function policyProblems(
+  client: Client,
+  oid: number,
+  name: string,
+  standard: string,
+  expected: string,
+) {
   const { rows } = await client.query(
     `select polname as policy, polpermissive as permissive, polroles = '{0}' as everyone,
             case polcmd when '*' then 'ALL' when 'r' then 'SELECT' else polcmd::text end as command,
@@ -91,16 +113,15 @@ async function policyProblems(client: Client, oid: number, { name, column }: Ten
     [oid],
   );
   const problems: string[] = [];
-  const expected = tenantCondition(column);
   const isGood = (row: (typeof rows)[number]) =>
     row.permissive &&
     row.everyone &&
     row.command === 'ALL' &&
     row.using === expected &&
     row.check === expected;
-  const main = rows.find((row) => row.policy === 'tenant_isolation');
-  if (!main) problems.push(`${name}: has no policy tenant_isolation`);
-  else if (!isGood(main)) problems.push(`${name}: policy tenant_isolation is not the standard one`);
+  const main = rows.find((row) => row.policy === standard);
+  if (!main) problems.push(`${name}: has no policy ${standard}`);
+  else if (!isGood(main)) problems.push(`${name}: policy ${standard} is not the standard one`);
 
   for (const row of rows) {
     if (row === main) continue;

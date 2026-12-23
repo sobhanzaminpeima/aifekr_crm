@@ -27,7 +27,7 @@ export type SignedIn = Readonly<{
 }>;
 
 type Tx = AccountsScope['tx'];
-type EndReason = 'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse';
+type EndReason = 'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse' | 'account_closed';
 
 const ago = (seconds: number) =>
   Prisma.sql`clock_timestamp() - make_interval(secs => ${seconds}::int)`;
@@ -60,6 +60,10 @@ async function find(tx: Tx, token: string): Promise<Found | undefined> {
 
 /** Ends sessions that are still open, and writes one line for each into the log of the platform. */
 async function end(tx: Tx, actor: Actor, which: Prisma.Sql, reason: EndReason): Promise<number> {
+  // Always in the same order, so that two requests never wait for each other.
+  await tx.$queryRaw`
+    select 1 as one from "Session" s where s."endedAt" is null and ${which}
+    order by s."id" for update`;
   const rows = await tx.$queryRaw<{ id: string; userId: string }[]>`
     update "Session" s set "endedAt" = clock_timestamp(), "endReason" = ${reason}
     where s."endedAt" is null and ${which}
@@ -78,6 +82,7 @@ async function end(tx: Tx, actor: Actor, which: Prisma.Sql, reason: EndReason): 
   return rows.length;
 }
 
+const SYSTEM: Actor = { type: 'system', id: 'session' };
 const byId = (id: string) => Prisma.sql`s."id" = ${id}::uuid`;
 
 /** After the right code. Always a new session with a new token, also when there was one before. */
@@ -119,8 +124,19 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
       const found = await find(tx, token);
       if (!found?.live) return null;
       const { sessionId, userId, businessId } = found;
+      const { user } = await readAs(userId);
+      const person = await user.findUnique({
+        where: { id: userId },
+        select: { name: true, status: true },
+      });
+      // Before anything here locks a row: this one ends the sessions of all devices. They stay
+      // ended when the account is opened again.
+      if (person?.status !== 'active') {
+        await end(tx, SYSTEM, Prisma.sql`s."userId" = ${userId}::uuid`, 'account_closed');
+        return null;
+      }
       if (found.stale) {
-        await end(tx, { type: 'system', id: 'session' }, byId(sessionId), 'reuse');
+        await end(tx, SYSTEM, byId(sessionId), 'reuse');
         return null;
       }
       if (found.unused) {
@@ -142,12 +158,6 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
         await tx.$queryRaw`
           update "Session" set "lastSeenAt" = clock_timestamp() where "id" = ${sessionId}::uuid`;
       }
-      const { user } = await readAs(userId);
-      const person = await user.findUnique({
-        where: { id: userId },
-        select: { name: true, status: true },
-      });
-      if (person?.status !== 'active') return null;
       return Object.freeze({ sessionId, userId, name: person.name, businessId });
     });
   }

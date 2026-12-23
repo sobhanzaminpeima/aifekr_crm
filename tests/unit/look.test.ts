@@ -1,5 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { itemClass } from '@/components/ui/popup';
 
 const tokens = readFileSync('src/styles/tokens.css', 'utf8');
 const themes = { light: 2, dark: 3 } as const;
@@ -63,6 +64,21 @@ describe.each(['light', 'dark'] as const)('contrast in the %s theme', (theme) =>
       expect(value, `${part} on ${background}`).toBeGreaterThanOrEqual(3);
     }
   });
+});
+
+it('an item chosen by keyboard has the focus mark in every menu and list', () => {
+  const classes = itemClass.split(' ');
+  // In a list with a search field the item has no focus of its own, only this attribute.
+  expect(classes).toContain('data-highlighted:outline-2');
+  expect(classes).toContain('data-highlighted:outline-accent');
+  // Inside the item: the box around the list cuts off what is outside.
+  expect(classes).toContain('-outline-offset-2');
+  // This one takes the mark away, whatever stands beside it.
+  expect(classes).not.toContain('outline-none');
+  for (const theme of ['light', 'dark'] as const) {
+    expect(colour('accent', theme)).toBe(colour('focus-ring', theme));
+    expect(contrast(colour('accent', theme), colour('surface-2', theme))).toBeGreaterThanOrEqual(3);
+  }
 });
 
 it('has the lapis colours of DESIGN section 2', () => {

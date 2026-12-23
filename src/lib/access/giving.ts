@@ -1,7 +1,7 @@
 import type { MemberRole } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { isAction, type Action } from './actions';
-import type { Access } from '.';
+import { allows, type Access } from '.';
 import { canBeInCustomRole, ROLE_ACTIONS } from './roles';
 
 /**
@@ -9,9 +9,7 @@ import { canBeInCustomRole, ROLE_ACTIONS } from './roles';
  * for the owner, or not permitted to the maker.
  */
 export function customRoleActions(maker: Access, wanted: readonly string[]): Action[] {
-  if (!maker.actions.has('role.edit') || maker.branches !== 'all') {
-    throw new AppError('access.denied');
-  }
+  if (!allows(maker, 'role.edit')) throw new AppError('access.denied');
   const actions = [...new Set(wanted)];
   if (!actions.every((name) => isAction(name))) throw new AppError('access.unknown_action');
   if (!actions.every((name) => canBeInCustomRole(name) && maker.actions.has(name))) {

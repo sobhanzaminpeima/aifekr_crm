@@ -7,11 +7,33 @@ import { Prisma, type PrismaClient } from './generated/client';
 export type Actor = { type: ActorType; id: string };
 export type TenantContext = { businessId: string; actor: Actor };
 
-/** Cannot connect, start another transaction or run SQL that is put together from text. */
+/** The tables of the sign-in. They belong to no business: only withAccounts() reaches them. */
+const SIGN_IN_TABLES = ['session', 'sessionToken', 'signInCode', 'rateCount'] as const;
+
+/**
+ * Cannot connect, start another transaction or run SQL that is put together from text, and has no
+ * tables of the sign-in. For raw SQL and relations the database refuses those as well.
+ */
 export type TenantClient = Omit<
   Prisma.TransactionClient,
-  '$transaction' | '$queryRawUnsafe' | '$executeRawUnsafe'
+  '$transaction' | '$queryRawUnsafe' | '$executeRawUnsafe' | (typeof SIGN_IN_TABLES)[number]
 >;
+
+const nameInClient = (model: string) => model[0]!.toLowerCase() + model.slice(1);
+const TENANT_TABLES = Object.values(Prisma.ModelName)
+  .map(nameInClient)
+  .filter((name) => !(SIGN_IN_TABLES as readonly string[]).includes(name));
+
+/** Holds only what the type shows, so that a cast finds nothing more. */
+function tenantClient(tx: Prisma.TransactionClient): TenantClient {
+  const tables = TENANT_TABLES.map((name) => [name, tx[name as keyof typeof tx]]);
+  const client = {
+    ...(Object.fromEntries(tables) as TenantClient),
+    $queryRaw: tx.$queryRaw.bind(tx),
+    $executeRaw: tx.$executeRaw.bind(tx),
+  };
+  return Object.freeze(client);
+}
 export type TenantScope = Readonly<TenantContext & { tx: TenantClient }>;
 
 /** Which outbox topics to look at. Empty: all. */
@@ -106,7 +128,7 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
     async withTenant<T>(ctx: TenantContext, fn: (scope: TenantScope) => Promise<T>): Promise<T> {
       const { businessId, actor } = contextSchema.parse(ctx);
       return inContext({ tenantId: businessId, userId: '' }, (tx) =>
-        fn(Object.freeze({ businessId, actor: Object.freeze(actor), tx })),
+        fn(Object.freeze({ businessId, actor: Object.freeze(actor), tx: tenantClient(tx) })),
       );
     },
 

@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { writeAudit } from '@/lib/audit';
 import { createClient } from '@/lib/db/client';
 import { createDatabase, type Database, type TenantScope } from '@/lib/db/database';
+import { newMember } from '../support/members';
+import { signInTools, startAt } from '../support/sign-in';
 import { actor, connect, newBusinesses, newUser, testDatabase, urls } from '../support/database';
 
 let owner: Client;
@@ -59,6 +61,60 @@ describe('withTenant', () => {
       await expect(db.withUser(randomUUID(), async () => 1)).rejects.toThrow('already open');
     });
     expect(await db.withTenant({ businessId: b, actor }, names)).toEqual([{ id: b }]);
+  });
+
+  describe('does not reach the sign-in of anybody', () => {
+    const NAMES = ['session', 'sessionToken', 'signInCode', 'rateCount'] as const;
+    let home: string;
+    beforeAll(async () => {
+      [home] = (await newBusinesses(owner, 1)) as [string];
+      startAt(700);
+      const { sessions, signIn } = signInTools(db);
+      const { token, userId } = await signIn();
+      await newMember(owner, home, { role: 'owner', userId });
+      await sessions.enter((await sessions.open(token))!, home);
+      for (const name of NAMES) {
+        const table = name[0]!.toUpperCase() + name.slice(1);
+        expect((await owner.query(`select from "${table}"`)).rowCount, name).toBeGreaterThan(0);
+      }
+    });
+
+    it('its client has no such tables, and no way to a client that has them', async () => {
+      await db.withTenant({ businessId: a, actor }, async ({ tx }) => {
+        // The type hides them. This looks behind it.
+        const behind = tx as unknown as Record<string, unknown>;
+        for (const name of [...NAMES, '$transaction', '$extends', '$parent', '$queryRawUnsafe']) {
+          expect(behind[name], name).toBeUndefined();
+          expect(name in behind, name).toBe(false);
+        }
+        expect(Object.keys(behind)).not.toEqual(expect.arrayContaining([NAMES[0]]));
+        // The rest works as before.
+        expect(await tx.business.count()).toBe(1);
+        expect(await tx.$queryRaw`select 1 as one`).toEqual([{ one: 1 }]);
+        expect(await tx.$executeRaw`select 1`).toBe(1);
+      });
+    });
+
+    it('raw SQL and relations find nothing', async () => {
+      await db.withTenant({ businessId: home, actor }, async ({ tx }) => {
+        const [row] = await tx.$queryRaw<Record<string, number>[]>`
+          select (select count(*)::int from "Session") as "session",
+            (select count(*)::int from "SessionToken") as "sessionToken",
+            (select count(*)::int from "SignInCode") as "signInCode",
+            (select count(*)::int from "RateCount") as "rateCount"`;
+        expect(row).toEqual({ session: 0, sessionToken: 0, signInCode: 0, rateCount: 0 });
+        const members = await tx.membership.findMany({ include: { sessions: true } });
+        expect(members.map((member) => member.sessions)).toEqual([[]]);
+        expect(await tx.$executeRaw`update "Session" set "endedAt" = now()`).toBe(0);
+        expect(await tx.$executeRaw`update "RateCount" set "count" = 0`).toBe(0);
+      });
+      const add = db.withTenant(
+        { businessId: home, actor },
+        ({ tx }) => tx.$executeRaw`
+          insert into "RateCount" ("key", "count", "expiresAt") values ('x', 1, now())`,
+      );
+      await expect(add).rejects.toThrow(/row-level security/);
+    });
   });
 
   it('ends a statement that takes too long', async () => {

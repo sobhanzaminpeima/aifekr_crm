@@ -14,7 +14,12 @@ import {
   tenantTables,
   type TenantTable,
 } from '../support/isolation';
-import { FIXTURES, WITHOUT_BUSINESS_ID } from '../support/isolation-registry';
+import {
+  addSignInRows,
+  FIXTURES,
+  ONLY_WITHOUT_BUSINESS,
+  WITHOUT_BUSINESS_ID,
+} from '../support/isolation-registry';
 
 let owner: Client;
 let app: Client;
@@ -71,6 +76,45 @@ describe('tenant isolation', () => {
       expect(await rolledBack(owner, () => crossingProblems(owner, table, a, b))).toEqual([]);
     }
   });
+
+  it.each(['app', 'owner'] as const)(
+    'crm_%s reaches the tables of the sign-in only while no business is set',
+    async (role) => {
+      const client = role === 'app' ? app : owner;
+      await rolledBack(client, async () => {
+        await addSignInRows(client, a.userId);
+        const refused = { code: '42501' };
+        for (const table of ONLY_WITHOUT_BUSINESS.tables) {
+          await setTenant(client, '');
+          const all = await attempt(client, `select from "${table}"`);
+          expect('rows' in all && all.rows, table).toBeGreaterThan(0);
+          await setTenant(client, a.businessId);
+          expect(await attempt(client, `select from "${table}"`), table).toEqual({ rows: 0 });
+          const column = { RateCount: 'count', SignInCode: 'attempts' }[table];
+          const change = column
+            ? `update "${table}" set "${column}" = 0`
+            : `update "${table}" set ${table === 'Session' ? '"endedAt"' : '"replacedAt"'} = now()`;
+          expect(await attempt(client, change), table).toEqual({ rows: 0 });
+          expect(await attempt(client, `delete from "${table}"`), table).toEqual(
+            role === 'app' ? refused : { rows: 0 },
+          );
+        }
+        for (const [table, columns, values] of [
+          [
+            'SignInCode',
+            '"challengeHash", "phone", "codeHash", "expiresAt"',
+            `'x', 'x', 'x', now()`,
+          ],
+          ['RateCount', '"key", "count", "expiresAt"', `'x', 1, now()`],
+          ['Session', '"userId", "expiresAt"', `'${a.userId}', now()`],
+          ['SessionToken', '"tokenHash", "sessionId"', `'x', '${a.userId}'`],
+        ]) {
+          const add = `insert into "${table}" (${columns}) values (${values})`;
+          expect(await attempt(client, add), table).toEqual(refused);
+        }
+      });
+    },
+  );
 
   it('a setting that is not a uuid gives an error, not rows', async () => {
     await rolledBack(app, async () => {
@@ -141,6 +185,16 @@ describe('the check finds a weakness', () => {
       'the policy of the tenant itself is loosened',
       'alter policy tenant_isolation on "Business" using (true)',
       ['Business: policy tenant_isolation is not the standard one'],
+    ],
+    [
+      'the tables of the sign-in open while a business is set',
+      'alter policy no_tenant on "Session" using (true)',
+      ['Session: policy no_tenant is not the standard one'],
+    ],
+    [
+      'the security of the sign-in is removed',
+      'alter table "RateCount" no force row level security, disable row level security',
+      ['RateCount: row-level security is off', 'RateCount: row-level security is not forced'],
     ],
     [
       'a new table without businessId is not listed',

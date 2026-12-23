@@ -6,6 +6,7 @@ import type { Locale } from '@/lib/i18n/locale';
 import type { Logger } from '@/lib/log';
 import { maskPhone } from '@/lib/phone';
 import type { SmsSender } from '@/lib/sms';
+import { networkOf } from './address';
 import { createKnownDevice } from './known-device';
 import { countAll, LIMITS, type Count, type Limits } from './limits';
 import { startSession } from './session';
@@ -59,7 +60,9 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
    */
   async function ask({ phone, address, locale, device, challenge }: Asked): Promise<AskResult> {
     if (!sms) return { kind: 'not_sent' };
+    // All unknown addresses are one. It has the limit of an address, so it cannot use up `overall`.
     const place = address ?? 'unknown';
+    const network = networkOf(place, 48);
     const known = devices.idOf(device, phone);
     const key = (name: string, ...parts: string[]) => hash.make(`limit.${name}`, ...parts);
     const gap = known ? key('gap', 'device', known) : key('gap', place, phone);
@@ -71,8 +74,11 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
         ]
       : [
           { name: 'gap', key: gap },
-          { name: 'pair', key: key('pair', place, phone) },
-          { name: 'address', key: key('address', place) },
+          { name: 'pair', key: key('pair', network, phone) },
+          { name: 'address', key: key('address', networkOf(place, 56)) },
+          ...(network === place
+            ? []
+            : [{ name: 'network', key: key('network', network) } as const]),
           { name: 'number', key: key('number', phone) },
           { name: 'overall', key: key('overall') },
         ];
