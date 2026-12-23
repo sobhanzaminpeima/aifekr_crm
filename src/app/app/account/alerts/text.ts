@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { localDigits } from '@/lib/text/digits';
+import { isolateLtr } from '@/lib/text/direction';
 import type { Locale } from '@/lib/i18n/locale';
 import type { Translate } from '@/lib/i18n/translate';
 import { security } from '@/messages/fa/security';
@@ -14,7 +15,8 @@ export function alertText(t: Translate, kind: string, data: unknown): string {
   if (!isKind(kind)) return other;
   const params = texts.parse(data);
   if ('device' in params) params.device ||= t('security.unknownDevice');
-  if (params.phone) params.phone = localDigits(params.phone, t.locale as Locale);
+  if ('person' in params) params.person ||= t('security.unnamedOwner');
+  if (params.phone) params.phone = isolateLtr(localDigits(params.phone, t.locale as Locale));
   try {
     // The parameters come from the database, so their names are only known here.
     return (t as (key: string, params: Record<string, string>) => string)(

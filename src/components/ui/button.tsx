@@ -65,6 +65,14 @@ export function ButtonLink(props: ComponentProps<typeof NextLink> & { variant?: 
   return <NextLink {...rest} className={buttonClass(variant, className)} />;
 }
 
+/**
+ * Looks like ButtonLink, but loads a new document. For the way between two frames: the browser keeps
+ * the frame of a page that it fetched before, and would show it around the next one.
+ */
+export function FrameLink({ className, ...rest }: ComponentProps<'a'> & { href: string }) {
+  return <a {...rest} className={buttonClass('secondary', className)} />;
+}
+
 export function TextLink({ className, ...rest }: ComponentProps<typeof NextLink>) {
   return (
     <NextLink

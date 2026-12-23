@@ -37,14 +37,20 @@ export type Count = { name: keyof typeof LIMITS; key: string };
 
 /**
  * Counts one more for each, in this order, and stops at the first that is used up. So a request that
- * one limit refuses does not use up the limits after it. Returns the seconds to wait, or 0.
+ * one limit refuses does not use up the limits after it. Returns the seconds to wait, or 0, and
+ * `reached`: the limits whose last permitted attempt is this one. Each is there once in its time.
  * Always the same order, so two requests never wait for each other.
  */
 export async function countAll(
   tx: AccountsScope['tx'],
   counts: readonly Count[],
   limits: Limits = LIMITS,
-): Promise<{ waitSeconds: number; refusedBy?: keyof typeof LIMITS }> {
+): Promise<{
+  waitSeconds: number;
+  refusedBy?: keyof typeof LIMITS;
+  reached: (keyof typeof LIMITS)[];
+}> {
+  const reached: (keyof typeof LIMITS)[] = [];
   for (const { name, key } of counts) {
     const limit = limits[name];
     const [row] = await tx.$queryRaw<{ count: number; left: number }[]>`
@@ -55,7 +61,10 @@ export async function countAll(
         "expiresAt" = case when r."expiresAt" <= clock_timestamp()
           then excluded."expiresAt" else r."expiresAt" end
       returning "count", ceil(extract(epoch from "expiresAt" - clock_timestamp()))::int as left`;
-    if (row!.count > limit.max) return { waitSeconds: Math.max(1, row!.left), refusedBy: name };
+    if (row!.count > limit.max) {
+      return { waitSeconds: Math.max(1, row!.left), refusedBy: name, reached };
+    }
+    if (row!.count === limit.max) reached.push(name);
   }
-  return { waitSeconds: 0 };
+  return { waitSeconds: 0, reached };
 }

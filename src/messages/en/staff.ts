@@ -22,6 +22,8 @@ export const staff = {
     already_member: 'This number belongs to one of your active colleagues.',
     already_invited:
       'This number already has an open invitation in this business. If it is not in your list, ask the manager.',
+    invited_elsewhere:
+      'This number cannot be invited from here. Ask the manager of the business to invite this person.',
     too_many_invitations:
       'You have reached the limit of invitations for today. Try again tomorrow.',
     role_gone: 'The custom role of this person was deleted. Choose another role first.',

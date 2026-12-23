@@ -14,11 +14,13 @@ import { AddPasskey } from './add-passkey';
 export default async function PasskeysPage() {
   const person = await self();
   const { account, passkeysPossible } = security();
-  const [t, messages, passkeys] = await Promise.all([
+  const [t, messages, passkeys, { authenticator }] = await Promise.all([
     getT(),
     getMessages(),
     account.listPasskeys(person),
+    account.overview(person),
   ]);
+  const isFirst = passkeys.length === 0 && !authenticator;
   const { passkeys: texts, passkeyStep, codes, account: common } = messages.security;
   const zone = zoneOf(t.locale);
   return (
@@ -78,7 +80,7 @@ export default async function PasskeysPage() {
           <AddPasskey
             texts={{
               add: texts.add,
-              addText: texts.addText,
+              addText: isFirst ? `${texts.addText} ${common.firstFactor}` : texts.addText,
               name: texts.name,
               make: texts.make,
               added: texts.added,

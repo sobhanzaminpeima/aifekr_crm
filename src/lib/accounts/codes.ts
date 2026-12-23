@@ -67,8 +67,9 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
   const devices = createKnownDevice(hash);
 
   /**
-   * Sends a code to any number, and never looks whether somebody has it: an unknown number becomes
-   * an account after the right code. So neither the answer nor its time can tell.
+   * Sends a code to any number, and never tells whether somebody has it: an unknown number becomes
+   * an account after the right code. Only a browser with a mark of an earlier sign-in with this
+   * number makes a difference. So neither the answer nor its time can tell a stranger anything.
    */
   async function ask(asked: Asked): Promise<AskResult> {
     const { phone, address, locale, device, challenge, use = SIGN_IN } = asked;
@@ -76,30 +77,33 @@ export function createCodes({ db, hash, sms, log, limits = LIMITS }: CodeTools) 
     // All unknown addresses are one. It has the limit of an address, so it cannot use up `overall`.
     const place = address ?? 'unknown';
     const network = networkOf(place, 48);
-    const known = devices.idOf(device, phone);
     const key = (name: string, ...parts: string[]) => hash.make(`limit.${name}`, ...parts);
-    const gap = known ? key('gap', 'device', known) : key('gap', place, phone);
-    const counts: Count[] = known
-      ? [
-          { name: 'gap', key: gap },
-          { name: 'device', key: key('device', known) },
-          { name: 'overall', key: key('overall', 'known') },
-        ]
-      : [
-          { name: 'gap', key: gap },
-          { name: 'pair', key: key('pair', network, phone) },
-          { name: 'address', key: key('address', networkOf(place, 56)) },
-          ...(network === place
-            ? []
-            : [{ name: 'network', key: key('network', network) } as const]),
-          { name: 'number', key: key('number', phone) },
-          { name: 'overall', key: key('overall') },
-        ];
+    let gap = key('gap', place, phone);
+    const countsFor = (known: string | null): Count[] =>
+      known
+        ? [
+            { name: 'gap', key: gap },
+            { name: 'device', key: key('device', known) },
+            { name: 'overall', key: key('overall', 'known') },
+          ]
+        : [
+            { name: 'gap', key: gap },
+            { name: 'pair', key: key('pair', network, phone) },
+            { name: 'address', key: key('address', networkOf(place, 56)) },
+            ...(network === place
+              ? []
+              : [{ name: 'network', key: key('network', network) } as const]),
+            { name: 'number', key: key('number', phone) },
+            { name: 'overall', key: key('overall') },
+          ];
 
     const next = newToken();
     const code = String(randomInt(10 ** CODE_LENGTH)).padStart(CODE_LENGTH, '0');
-    const made = await db.withAccounts(async ({ tx }) => {
-      const refused = await countAll(tx, counts, limits);
+    const made = await db.withAccounts(async (scope) => {
+      const { tx } = scope;
+      const known = await devices.knownId(scope, device, phone);
+      if (known) gap = key('gap', 'device', known);
+      const refused = await countAll(tx, countsFor(known), limits);
       if (refused.waitSeconds > 0) return refused;
       // The older code of this browser stops. Codes that other browsers asked for go on: otherwise a
       // stranger could stop the code of the real owner again and again.

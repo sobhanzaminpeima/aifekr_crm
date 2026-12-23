@@ -18,8 +18,14 @@ export type Alerts = {
   passkey_suspicious: { name: string };
   authenticator_added: Nothing;
   authenticator_removed: Nothing;
+  /** The first ones; there were none before. */
+  recovery_codes_first: Nothing;
   recovery_codes_made: Nothing;
   recovery_code_used: Nothing;
+  /** Wrong codes at the recovery of a lost number, until a limit was reached. */
+  recovery_failed: Nothing;
+  /** Wrong proofs inside a session, until the limit was reached. */
+  proof_failed: Nothing;
   /** The first proof was right and the second wrong again and again. */
   second_factor_failed: Nothing;
   /** Also at a recovery. This is the chance of the real person to stop it. */
@@ -28,6 +34,8 @@ export type Alerts = {
   phone_changed: { phone: string };
   /** In the meantime the new number belongs to another account. */
   phone_change_failed: { phone: string };
+  /** For the other owners of a business. `person` is empty when there is no name. */
+  owner_phone_change_started: { business: string; person: string; phone: string };
   role_changed: { business: string };
   access_opened: { business: string };
   access_closed: { business: string };

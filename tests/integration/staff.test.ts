@@ -241,6 +241,59 @@ describe('an invitation', () => {
     await send(other.businessId, other.boss, phone);
   });
 
+  it('of another branch is not used again by a branch manager, and tells nothing', async () => {
+    const { businessId, boss, north, south, add } = await newPlace();
+    const head = await add({ role: 'branch_manager', branches: [north] });
+    const phone = newPhone();
+    const { id } = await send(businessId, boss, phone, at('storekeeper', south));
+    await as(businessId, boss, (scope) => cancelInvitation(scope, { invitationId: id }));
+    const refused = await send(businessId, head.userId, phone, at('cashier', north)).catch(String);
+    expect(refused).toContain('staff.invited_elsewhere');
+    const row = () =>
+      as(businessId, boss, ({ tx }) =>
+        tx.invitation.findFirstOrThrow({ where: { id }, include: { branches: true } }),
+      );
+    expect(await row()).toMatchObject({
+      status: 'withdrawn',
+      role: 'storekeeper',
+      branches: [{ branchId: south }],
+    });
+    // The own one is used again.
+    const near = newPhone();
+    const { id: own } = await send(businessId, head.userId, near, at('cashier', north));
+    await as(businessId, head.userId, (scope) => cancelInvitation(scope, { invitationId: own }));
+    expect(await send(businessId, head.userId, near, at('cashier', north))).toEqual({ id: own });
+  });
+
+  it('that takes the place of an old one keeps the old one in the audit log', async () => {
+    const { businessId, boss, north, south } = await newPlace();
+    const phone = newPhone();
+    const { id } = await send(businessId, boss, phone, at('cashier', north));
+    await as(businessId, boss, (scope) => cancelInvitation(scope, { invitationId: id }));
+    await send(businessId, boss, phone, at('storekeeper', south));
+    const entries = await audits(businessId, 'invitation.send');
+    const again = entries.find(({ before }) => before !== null)!;
+    expect(again.before).toMatchObject({ status: 'withdrawn', role: 'cashier', branches: [north] });
+    expect(again.after).toMatchObject({
+      status: 'waiting',
+      role: 'storekeeper',
+      branches: [south],
+    });
+    expect(JSON.stringify(entries)).not.toContain(phone);
+  });
+
+  it('of a former member is told to this person as opened access', async () => {
+    const { businessId, boss, add } = await newPlace();
+    const [me, fresh] = [await newPerson(), await newPerson()];
+    await add({ role: 'cashier', userId: me.userId, status: 'inactive' });
+    for (const { userId, phone } of [me, fresh]) {
+      const { id } = await send(businessId, boss, phone);
+      await acceptInvitation(db, { invitationId: id, userId });
+    }
+    expect(await alertsOf(me.userId)).toEqual(['access_opened']);
+    expect(await alertsOf(fresh.userId)).toEqual([]);
+  });
+
   it('can be taken back and sent again, only by somebody who sees it and could give it', async () => {
     const { businessId, boss, north, south, add } = await newPlace();
     const head = await add({ role: 'branch_manager', branches: [north] });

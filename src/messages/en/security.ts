@@ -15,16 +15,23 @@ export const security = {
       'A sign-in with the passkey "{name}" was refused, because there may be a copy of it. Remove it and make a new one.',
     authenticator_added: 'An authenticator app was connected to your account.',
     authenticator_removed: 'The authenticator app was removed from your account.',
+    recovery_codes_first: 'Recovery codes were made for your account. Keep them in a safe place.',
     recovery_codes_made: 'New recovery codes were made. The older ones no longer work.',
     recovery_code_used: 'One of the recovery codes of your account was used.',
     second_factor_failed:
       'Somebody passed the first step of the sign-in to your account and failed the second one several times. If it was not you, change your password and check your SIM card.',
+    recovery_failed:
+      'Somebody tried several times to take over your account with your number and wrong recovery codes. If it was not you, keep your recovery codes safe and tell them to nobody.',
+    proof_failed:
+      'On one of the devices that are signed in to your account, somebody tried several times to show that it is you, and failed. If it was not you, sign out the devices that you do not know.',
     phone_change_started:
       'Somebody asked to change the number of your account to {phone}. If it was not you, cancel it now.',
     phone_change_cancelled: 'The change of your number to {phone} was cancelled.',
     phone_changed: 'The number of your account is now {phone}.',
     phone_change_failed:
       'The number of your account was not changed to {phone}, because this number now has another account.',
+    owner_phone_change_started:
+      'Somebody asked to change the sign-in number of {person} ({phone}), who is also an owner of "{business}". Please ask that person: if it was somebody else, the request must be cancelled now.',
     role_changed: 'Your role in "{business}" was changed.',
     access_opened: 'Your access to "{business}" is open again.',
     access_closed: 'Your access to "{business}" was closed.',
@@ -36,6 +43,7 @@ export const security = {
     invitations: { one: '{count} invitation for you', other: '{count} invitations for you' },
   },
   unknownDevice: 'Unknown device',
+  unnamedOwner: 'one of the owners',
 
   ways: {
     label: 'Other ways to sign in',
@@ -82,7 +90,9 @@ export const security = {
   },
   recover: {
     title: 'Did you lose your number?',
-    text: 'With a recovery code or a code of your authenticator app you can register a new number. It changes after {hours} hours.',
+    text: 'With one of your recovery codes you can register a new number. It changes after {hours} hours.',
+    codeHint: 'A recovery code has 20 digits. The 6-digit code of the app does not work here.',
+    notACode: 'A recovery code has 20 digits. Please check it.',
     without:
       'If you have a password or a passkey, sign in with it and change the number in your account. If you have none of these, ask the manager of your business to invite your new number.',
     oldPhone: 'Old number',
@@ -121,6 +131,7 @@ export const security = {
     unread: { one: '{count} new', other: '{count} new' },
     proveFirst: 'To see and change this part, first show that it is you.',
     prove: 'Show that it is you',
+    firstFactor: 'When the second step is turned on, all other devices are signed out.',
   },
   password: {
     title: 'Password',
@@ -172,7 +183,9 @@ export const security = {
     start: 'Connect an app',
     keyTitle: 'Give the key to the app',
     keyText:
-      'In the app, choose to enter a key and write this one. If the app is on this device, use the button below.',
+      'Scan this picture with the app, or choose to enter a key and write it. If the app is on this device, use the link below.',
+    picture:
+      'Picture of the key (QR code) for the camera of the app. The same key is written below.',
     key: 'Key',
     open: 'Open in the app',
     secret: 'Show this key to nobody.',
@@ -240,6 +253,8 @@ export const security = {
     title: 'Mobile number',
     now: 'Number of the account',
     text: 'The number changes after {hours} hours, so that you have time to cancel if it was not you. Then all devices are signed out.',
+    ownerText:
+      'Because you own a business, the wait is longer, and the other owners are told about the request.',
     waitTitle: 'The number is about to change',
     waitText: 'The new number is {phone}. It works from this time on:',
     waitNote:

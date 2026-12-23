@@ -41,7 +41,7 @@ export async function startRecovery(data: FormData): Promise<FormResult> {
     case 'wrong':
       return { message: t('security.recover.wrong') };
     case 'not_a_code':
-      return { errors: { code: t('security.second.notACode') } };
+      return { errors: { code: t('security.recover.notACode') } };
     case 'busy':
       return { message: t('security.busy') };
   }

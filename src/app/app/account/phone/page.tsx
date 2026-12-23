@@ -14,17 +14,23 @@ import { PhoneWait } from './wait';
 export default async function PhonePage() {
   const person = await self();
   const { account, phoneChanges } = security();
-  const [t, { phone }, waiting] = await Promise.all([
+  const [t, { phone }, waiting, hours] = await Promise.all([
     getT(),
     account.overview(person),
     phoneChanges.waiting(person.userId),
+    phoneChanges.hoursOf(person.userId),
   ]);
   return (
     <div className="grid max-w-2xl gap-6">
       <Head
         t={t}
         title={t('security.phone.title')}
-        text={t('security.phone.text', { hours: CHANGE_HOURS })}
+        text={
+          <>
+            {t('security.phone.text', { hours })}
+            {hours > CHANGE_HOURS && ` ${t('security.phone.ownerText')}`}
+          </>
+        }
       />
       {phone && (
         <p>

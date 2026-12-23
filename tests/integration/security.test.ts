@@ -491,11 +491,11 @@ describe('devices', () => {
     const other = signedIn(await base.codes.check(await base.ask(one.phone)));
     const id = (await base.sessions.open(other.token))!.sessionId;
     for (const work of [
-      security.account.endSession(stranger.person, id),
-      security.account.nameSession(stranger.person, id, 'Mine'),
-      security.account.endSession(one.person, 'not an id'),
+      () => security.account.endSession(stranger.person, id),
+      () => security.account.nameSession(stranger.person, id, 'Mine'),
+      () => security.account.endSession(one.person, 'not an id'),
     ]) {
-      await expect(work).rejects.toThrow('not_found');
+      await expect(work()).rejects.toThrow('not_found');
     }
     expect(await security.account.nameSession(one.person, id, 'Laptop')).toBe(true);
     expect(await security.account.nameSession(one.person, id, ' ')).toBe(false);
@@ -504,7 +504,7 @@ describe('devices', () => {
     );
     const names = (await security.account.listSessions(one.person)).map(({ name }) => name);
     expect(names.filter((name) => name === 'Laptop')).toHaveLength(2);
-    await security.account.endSession(one.person, id);
+    await security.account.endSession(one.person, id, requireProof(one.person));
     expect(await isOpen(other.token)).toBe(false);
     expect(await isOpen(again.token)).toBe(true);
     expect(await security.account.endOtherSessions(one.person, requireProof(one.person))).toBe(1);

@@ -1,5 +1,5 @@
 import { Step } from '@/components/shell/step';
-import { TextLink } from '@/components/ui/button';
+import { FrameLink, TextLink } from '@/components/ui/button';
 import { accounts } from '@/lib/accounts';
 import { requireSignedIn } from '@/lib/accounts/server';
 import { INDUSTRIES } from '@/lib/business/industries';
@@ -9,6 +9,7 @@ import { getT } from '@/lib/i18n/server';
 import { SignOutButton } from '../sign-out-button';
 import { NewBusinessForm } from './new-business-form';
 
+const LINK = 'inline-flex min-h-control items-center';
 const REGIONS = ['iran', 'international'] as const;
 
 export default async function NewBusinessPage() {
@@ -60,8 +61,11 @@ export default async function NewBusinessPage() {
       )}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {(!isFirst || invitations.length > 0) && (
-          <TextLink href="/signin/business">{t('business.start.back')}</TextLink>
+          <TextLink href="/signin/business" className={LINK}>
+            {t('business.start.back')}
+          </TextLink>
         )}
+        <FrameLink href="/app/account">{t('security.account.title')}</FrameLink>
         <SignOutButton label={t('signin.signOut')} />
       </div>
     </Step>

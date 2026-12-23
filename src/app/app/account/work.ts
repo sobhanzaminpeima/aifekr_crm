@@ -2,7 +2,7 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { FormResult } from '@/components/ui/form';
 import { withNext } from '@/lib/accounts/redirect';
-import { requireMember, requireSignedIn } from '@/lib/accounts/server';
+import { requireSignedIn } from '@/lib/accounts/server';
 import type { SignedIn } from '@/lib/accounts/session';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
@@ -12,8 +12,11 @@ import { getT } from '@/lib/i18n/server';
 /** We know the business, but these times belong to the person, and most are in Iran. */
 export const zoneOf = (locale: string) => (locale === 'fa' ? 'Asia/Tehran' : 'UTC');
 
-/** For a page: who is there, and whether the last proof is fresh. */
-export const self = async (): Promise<SignedIn> => (await requireMember()).person;
+/**
+ * For a page: who is there, and whether the last proof is fresh. No business is needed: somebody who
+ * was removed from the last one must still see a change of the own number and stop it.
+ */
+export const self = (): Promise<SignedIn> => requireSignedIn();
 
 export const provePage = (page: string) => withNext('/app/account/prove', page);
 

@@ -94,13 +94,16 @@ test('a new business, from the form to its settings', async ({ page }) => {
 
   await page.goto('/app/settings/plan');
   await expect(page.getByText('پلن شما: رایگان')).toBeVisible();
+  // Only the title of the card: the price does not say it again.
+  await expect(page.getByText('رایگان', { exact: true })).toHaveCount(1);
   await expect(page.getByText('۹۹۰٬۰۰۰ تومان')).toBeVisible();
   await expect(page.getByText('پرداخت آنلاین هنوز راه نیفتاده است')).toBeVisible();
   await expectGood(page);
 
   // The free plan has no optional part: explained, and nothing to switch.
   await page.goto('/app/settings/modules');
-  await expect(page.getByText('در پلن شما نیست.').first()).toBeVisible();
+  await expect(page.getByText('در پلن شما نیست.')).toHaveCount(1);
+  await expect(page.getByText('در پلن شما نیست.')).toBeVisible();
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expectGood(page);
   await page.goto('/app/settings/branches');

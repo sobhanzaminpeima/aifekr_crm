@@ -303,6 +303,8 @@ describe('cleaning up', () => {
          values ($1, 'recovery', now() - $1::text::interval)`,
         [age],
       );
+    // Other tests leave steps that are still good.
+    await owner.query('truncate "SecurityStep"');
     await step('25 hours');
     await step('23 hours');
     await owner.query('begin');

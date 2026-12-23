@@ -29,14 +29,11 @@ export type Member = Readonly<{
   modules: ReadonlySet<ModuleName>;
 }>;
 
-/**
- * Every page of the business area starts with this. It shows who is there; the service that gives or
- * changes data still asks authorize().
- */
-export const requireMember = cache(async (): Promise<Member> => {
+/** Who is there, and in which business. null: in none, or not in this one any more. */
+const findMember = cache(async (): Promise<Member | null> => {
   const person = await requireSignedIn();
   const { businessId, userId } = person;
-  if (!businessId) redirect('/signin/business');
+  if (!businessId) return null;
   const found = await withTenant(
     { businessId, actor: { type: 'user', id: userId } },
     async (scope) => {
@@ -50,6 +47,21 @@ export const requireMember = cache(async (): Promise<Member> => {
     },
   );
   // Left, deactivated or suspended since the last page.
-  if (!found) redirect('/signin/business');
-  return { person, businessId, ...found };
+  return found && { person, businessId, ...found };
 });
+
+/**
+ * Every page of the business area starts with this. It shows who is there; the service that gives or
+ * changes data still asks authorize().
+ */
+export const requireMember = async (): Promise<Member> =>
+  (await findMember()) ?? redirect('/signin/business');
+
+/**
+ * Only for the frame around the pages: null on a page of the own account, which needs no business.
+ * Everywhere else it leads away like requireMember().
+ */
+export async function memberForFrame(): Promise<Member | null> {
+  const path = (await headers()).get('x-path') ?? '';
+  return /^\/app\/account(?:[/?]|$)/.test(path) ? findMember() : requireMember();
+}

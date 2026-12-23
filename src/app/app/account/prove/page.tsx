@@ -6,6 +6,7 @@ import { UsePasskey } from '@/app/signin/passkey/use-passkey';
 import { getMessages, getT } from '@/lib/i18n/server';
 import { maskPhone } from '@/lib/phone';
 import { security } from '@/lib/security';
+import { isolateLtr } from '@/lib/text/direction';
 import { ActButton } from '../parts/act-button';
 import { Head } from '../parts/head';
 import { self } from '../work';
@@ -56,7 +57,9 @@ export default async function ProvePage({ searchParams }: Props) {
           <ActButton
             variant="primary"
             action={askProofCode.bind(null, next)}
-            label={t('security.prove.sms', { phone: maskPhone(ways.phone, t.locale) })}
+            label={t('security.prove.sms', {
+              phone: isolateLtr(maskPhone(ways.phone, t.locale)),
+            })}
           />
         </section>
       )}

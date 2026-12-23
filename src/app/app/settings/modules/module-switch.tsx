@@ -5,10 +5,10 @@ import { Switch } from '@/components/ui/choice';
 import { useAct } from '@/components/ui/use-act';
 import { saveModule } from './actions';
 
-type ModuleSwitchProps = { module: string; label: string; hint?: string; isOn: boolean };
+type ModuleSwitchProps = { module: string; label: string; isOn: boolean };
 
 /** Works at once. While it is being saved it shows the new state, afterwards what is saved. */
-export function ModuleSwitch({ module, label, hint, isOn }: ModuleSwitchProps) {
+export function ModuleSwitch({ module, label, isOn }: ModuleSwitchProps) {
   const { act, busy, problem } = useAct();
   const [wanted, setWanted] = useState(isOn);
 
@@ -23,7 +23,6 @@ export function ModuleSwitch({ module, label, hint, isOn }: ModuleSwitchProps) {
       <Switch
         name={module}
         label={label}
-        hint={hint}
         checked={busy ? wanted : isOn}
         aria-busy={busy || undefined}
         onChange={(event) => choose(event.target.checked)}

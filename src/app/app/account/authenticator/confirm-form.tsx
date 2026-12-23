@@ -13,10 +13,12 @@ type ConfirmFormProps = {
   codeTexts: CodeTexts;
   /** The key. It goes away together with the form. */
   children: ReactNode;
+  /** The button for another key. While the codes are shown there is nothing to restart. */
+  restart: ReactNode;
 };
 
 /** The first code of the app; after it the recovery codes, when there were none. */
-export function ConfirmForm({ texts, codeTexts, children }: ConfirmFormProps) {
+export function ConfirmForm({ texts, codeTexts, children, restart }: ConfirmFormProps) {
   const router = useRouter();
   const [codes, setCodes] = useState<string[]>([]);
   if (codes.length > 0) {
@@ -44,6 +46,7 @@ export function ConfirmForm({ texts, codeTexts, children }: ConfirmFormProps) {
           <SubmitButton>{texts.confirm}</SubmitButton>
         </div>
       </Form>
+      {restart}
     </>
   );
 }

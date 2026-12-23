@@ -23,8 +23,8 @@ export default async function RecoverPage({ searchParams }: Props) {
         <TextField
           kind="once"
           name="code"
-          label={t('security.second.code')}
-          hint={t('security.second.hint')}
+          label={t('security.second.codeOnly')}
+          hint={t('security.recover.codeHint')}
           required
         />
         <SubmitButton>{t('security.recover.next')}</SubmitButton>

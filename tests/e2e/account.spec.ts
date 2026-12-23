@@ -1,15 +1,23 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
-import { DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from './support';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { authenticatorCode } from '../../src/lib/credentials/authenticator';
+import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from './support';
 
 // A server of its own, because the codes are only in its output. "localhost" and not 127.0.0.1:
-// a passkey belongs to a name. It needs the data of `npm run db:seed`.
+// a passkey belongs to a name.
 const PORT = 3114;
 const APP = `http://localhost:${PORT}`;
-/** In one business of the example data. The test leaves its account as it was. */
-const PERSON = '+12025550123';
+/**
+ * A new person in each run, from the range for films, with a business of its own. Not somebody of the
+ * example data: a passkey that stays after a failure would close the sign-in of all other tests.
+ */
+const RUN = Date.now();
+const AREA = ['312', '415', '503', '617'][Math.floor(RUN / 100) % 4];
+const PERSON = `+1 (${AREA}) 555-01${String(RUN % 100).padStart(2, '0')}`;
+/** Another new person, who connects an app and has no business. */
+const APP_PERSON = `+1 (907) 555-01${String(RUN % 100).padStart(2, '0')}`;
 /** From the range for films, for the change that is cancelled again. */
-const NEXT = `+1 (212) 555-01${String(20 + (Date.now() % 80)).padStart(2, '0')}`;
+const NEXT = `+1 (702) 555-01${String(RUN % 100).padStart(2, '0')}`;
 
 test.use({ baseURL: APP, viewport: PHONE });
 test.describe.configure({ mode: 'serial' });
@@ -41,10 +49,10 @@ test.afterAll(() => {
     spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
   } else server.kill();
 });
-test.beforeEach(async ({ context }) => {
-  const run = Date.now() % 250;
-  await context.setExtraHTTPHeaders({ 'x-forwarded-for': `198.19.${run}.${++address}` });
-});
+/** From one address a number gets a code only once in a minute. */
+const moveOn = (context: BrowserContext) =>
+  context.setExtraHTTPHeaders({ 'x-forwarded-for': `198.19.${RUN % 250}.${++address}` });
+test.beforeEach(({ context }) => moveOn(context));
 
 const codes = () => [...output.matchAll(/"signInCode":"(\d{6})"/g)].map(([, code]) => code!);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -53,14 +61,23 @@ async function good(page: Page) {
   await expectAccessible(page);
   await expectNoSideScroll(page);
 }
-async function askForCode(page: Page) {
+async function askForCode(page: Page, phone = PERSON) {
   const before = codes().length;
+  await moveOn(page.context());
   await page.goto('/signin');
-  await page.getByRole('textbox', { name: 'شماره‌ی موبایل' }).fill(PERSON);
+  await page.getByRole('textbox', { name: 'شماره‌ی موبایل' }).fill(phone);
   await button(page, 'فرستادن کد').click();
   await expect.poll(() => codes().length).toBe(before + 1);
   await page.getByRole('textbox', { name: 'کد ۶ رقمی' }).fill(codes().at(-1)!);
   await button(page, 'ورود').click();
+}
+
+async function makeBusiness(page: Page) {
+  await expect(page).toHaveURL('/signin/new-business');
+  await page.getByRole('textbox', { name: 'نام کسب‌وکار' }).fill('آزمایش حساب');
+  await page.getByRole('combobox', { name: 'نوع کار' }).selectOption('instagram_shop');
+  await page.getByRole('radio', { name: /^ایران/ }).check();
+  await button(page, 'ساختن کسب‌وکار').click();
 }
 
 test('the other ways of the sign-in, and one answer for a wrong password', async ({ page }) => {
@@ -97,7 +114,13 @@ test('a passkey: made, used as the second step and alone, and removed', async ({
     },
   });
   await askForCode(page);
+  // The account opens without a business, and its frame does not stay around the next pages.
+  await page.getByRole('link', { name: 'حساب شما' }).click();
+  await expect(page).toHaveURL('/app/account');
+  await page.getByRole('link', { name: 'کسب‌وکارهای من' }).click();
+  await makeBusiness(page);
   await expect(page).toHaveURL('/app');
+  await expect(page.getByRole('banner')).toContainText('آزمایش حساب');
 
   await page.goto('/app/account/passkeys');
   await good(page);
@@ -105,13 +128,11 @@ test('a passkey: made, used as the second step and alone, and removed', async ({
   await button(page, 'ساختن کلید').click();
   const passkey = page.getByRole('heading', { name: 'کلید آزمایش' });
   const kept = button(page, 'نگه داشتم، ادامه');
-  await expect(kept.or(passkey)).toBeVisible();
-  // Only the first run makes recovery codes; later this person still has them.
-  if (await kept.isVisible()) {
-    await expect(page.getByRole('listitem').filter({ hasText: /\d{5}/ })).toHaveCount(10);
-    await good(page);
-    await kept.click();
-  }
+  // The first second factor also makes the recovery codes.
+  await expect(kept).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /\d{5}/ })).toHaveCount(10);
+  await good(page);
+  await kept.click();
   await expect(passkey).toBeVisible();
 
   await context.clearCookies();
@@ -130,12 +151,46 @@ test('a passkey: made, used as the second step and alone, and removed', async ({
   await expect(page.getByRole('heading', { name: 'هنوز کلید عبوری ندارید' })).toBeVisible();
 });
 
+test('an authenticator: a picture and a key, then the codes alone, and removed', async ({
+  page,
+  context,
+}) => {
+  await askForCode(page, APP_PERSON);
+  await expect(page).toHaveURL('/signin/new-business');
+  await page.goto('/app/account/authenticator');
+  await button(page, 'وصل کردن برنامه').click();
+  const picture = page.getByRole('img', { name: /تصویر کلید/ });
+  await expect(picture).toBeVisible();
+  await good(page);
+  await choose(context, APP, { theme: 'dark' });
+  await page.reload();
+  await expect(picture.locator('rect')).toHaveCSS('fill', 'rgb(255, 255, 255)');
+  await expect(picture.locator('path')).toHaveCSS('fill', 'rgb(0, 0, 0)');
+  await good(page);
+
+  const again = button(page, 'ساختن کلید دیگر');
+  await expect(again).toBeVisible();
+  const key = (await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).textContent())!;
+  await page
+    .getByRole('textbox', { name: 'کد ۶ رقمی برنامه' })
+    .fill(authenticatorCode(key.replaceAll(' ', '')));
+  await button(page, 'تأیید و روشن کردن').click();
+  await expect(page.getByRole('listitem').filter({ hasText: /\d{5}/ })).toHaveCount(10);
+  await expect(again).toHaveCount(0);
+  await good(page);
+  await button(page, 'نگه داشتم، ادامه').click();
+  await button(page, 'جدا کردن برنامه').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'جدا کردن برنامه' }).click();
+  await expect(button(page, 'وصل کردن برنامه')).toBeVisible();
+});
+
 test('the pages of the account, and a new number that is cancelled', async ({ page }) => {
   await askForCode(page);
   await expect(page).toHaveURL('/app');
   await page.getByRole('button', { name: 'حساب شما' }).click();
   await page.getByRole('menuitem', { name: 'حساب شما' }).click();
   await expect(page).toHaveURL('/app/account');
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await good(page);
   for (const place of ['password', 'authenticator', 'codes', 'sessions', 'alerts', 'phone']) {
     await page.goto(`/app/account/${place}`);

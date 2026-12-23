@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { ButtonLink, TextLink } from '@/components/ui/button';
+import { BackLink } from '@/components/ui/back-link';
+import { ButtonLink } from '@/components/ui/button';
 import { EmptyState, NoPermissionState } from '@/components/ui/states';
 import type { Translate } from '@/lib/i18n/translate';
 import { formatPhone, maskPhone } from '@/lib/phone';
 import type { FullPlace } from '@/lib/staff/place';
+import { isolateLtr } from '@/lib/text/direction';
 import { proofPage } from './server';
 
 type PageHeadProps = {
@@ -16,12 +18,8 @@ type PageHeadProps = {
 /** The top of every page of staff and roles. */
 export function PageHead({ title, text, actions, back }: PageHeadProps) {
   return (
-    <header className="grid gap-3">
-      {back && (
-        <p className="text-sm">
-          <TextLink href={back.href}>{back.label}</TextLink>
-        </p>
-      )}
+    <header className="grid gap-2">
+      {back && <BackLink href={back.href}>{back.label}</BackLink>}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 max-w-prose gap-1">
           <h1 className="text-xl wrap-anywhere">{title}</h1>
@@ -77,7 +75,7 @@ export const phoneText = (t: Translate, phone: string, inFull: boolean): string 
 
 /** The name, or the hidden number of somebody who has not written one yet. */
 export const nameText = (t: Translate, name: string | null, phone: string | null): string =>
-  name ?? (phone ? maskPhone(phone, t.locale) : t('staff.noName'));
+  name ?? (phone ? isolateLtr(maskPhone(phone, t.locale)) : t('staff.noName'));
 
 export const roleText = (t: Translate, { role }: FullPlace, roleName: string | null): string =>
   roleName ?? t(`roles.${role}`);

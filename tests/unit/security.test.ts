@@ -117,10 +117,15 @@ it('every entry of the menu has its page', () => {
 
 describe('the text of an alert', () => {
   const fa = createTranslate<MessageKey>('fa', messagesOf.fa);
-  const { alerts, news, unknownDevice } = messagesOf.fa.security;
+  const { alerts, news, unknownDevice, unnamedOwner } = messagesOf.fa.security;
   it('has its data, with the digits of the language', () => {
     expect(alertText(fa, 'phone_changed', { phone: '0912•••••67' })).toContain('۰۹۱۲•••••۶۷');
     expect(alertText(fa, 'new_device', { device: '' })).toContain(unknownDevice);
+    const owner = { business: 'کافه', person: '', phone: '0912•••••67' };
+    const text = alertText(fa, 'owner_phone_change_started', owner);
+    expect(text).toContain(unnamedOwner);
+    // Dots are neutral: without the marks the parts of the number change their places.
+    expect(text).toContain('\u2066۰۹۱۲•••••۶۷\u2069');
     expect(alertText(fa, 'password_changed', {})).toBe(alerts.password_changed);
   });
   it('is a general one for an unknown kind or missing data', () => {

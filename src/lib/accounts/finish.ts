@@ -1,6 +1,7 @@
 import { writePlatformAudit } from '@/lib/audit';
 import { raiseAlert } from '@/lib/alerts';
 import type { AccountsScope, Actor, PersonClient, ProofMeans } from '@/lib/db';
+import { lockPerson } from '@/lib/security/factors';
 import { createStep } from '@/lib/security/steps';
 import { deviceName } from './device-name';
 import { DEVICE_SECONDS, type createKnownDevice } from './known-device';
@@ -48,6 +49,8 @@ export async function afterFirstProof(
   input: Input,
 ): Promise<SignInResult> {
   const own = await scope.actAs(input.userId);
+  // A second factor that is just being added counts already: its change ends what is open by then.
+  await lockPerson(scope.tx, input.userId);
   if (!(await hasSecondFactor(own, input.userId))) return finishSignIn(scope, devices, input);
   const step = await createStep(scope.tx, { purpose: 'second_factor', userId: input.userId });
   await writePlatformAudit(
@@ -77,7 +80,7 @@ export async function finishSignIn(
   let device: { id: string; name: string } | undefined;
   let mark: string | undefined;
   if (phone) {
-    const known = devices.idOf(browser.device, phone) ?? undefined;
+    const known = (await devices.knownId(scope, browser.device, phone)) ?? undefined;
     mark = devices.issue(phone, undefined, known);
     device = await rememberDevice(scope, own, {
       userId,

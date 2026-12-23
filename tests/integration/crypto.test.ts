@@ -183,6 +183,8 @@ describe('master key', () => {
   });
 
   it('the command line tool does the same, twice, and shows no key', async () => {
+    // Other tests leave a key of persons that these master keys do not open.
+    await owner.query('truncate "PlatformDataKey"');
     const stored = await encrypt(a);
     const run = () =>
       spawnSync(process.execPath, ['--import', 'tsx', 'tools/rotate-master-key.ts'], {

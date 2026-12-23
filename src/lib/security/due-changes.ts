@@ -4,6 +4,7 @@ import { writePlatformAudit } from '@/lib/audit';
 import type { Actor, Database } from '@/lib/db';
 import type { Logger } from '@/lib/log';
 import { maskPhone } from '@/lib/phone';
+import { endBegun } from './begun';
 
 const WORKER: Actor = { type: 'system', id: 'worker' };
 const BATCH = 100;
@@ -20,6 +21,8 @@ export const completePhoneChange = (db: Db, changeId: string, userId: string) =>
       select: { newPhone: true },
     });
     const person = await own.user.findUnique({ where: { id: userId }, select: { phone: true } });
+    // What began with the older number stops here too.
+    await endBegun(tx, userId);
     const status = await scope.applyPhoneChange(changeId);
     // Cancelled a moment ago, or another worker was faster.
     if (!row || !status) return null;

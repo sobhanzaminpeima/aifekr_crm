@@ -37,6 +37,8 @@ export function Menu({ trigger, items }: { trigger: ReactElement; items: readonl
                 <Base.LinkItem
                   key={item.label}
                   className={className}
+                  // The next page comes without a new document, so nothing else would close it.
+                  closeOnClick
                   render={<NextLink href={item.href} />}
                 >
                   {content}

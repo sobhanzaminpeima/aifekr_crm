@@ -5,15 +5,16 @@ import { countAll, LIMITS } from '@/lib/accounts/limits';
 import { raiseAlert } from '@/lib/alerts';
 import { writePlatformAudit } from '@/lib/audit';
 import type { AccountsScope, Actor } from '@/lib/db';
+import { AppError } from '@/lib/errors';
 import {
   burnRecoveryCode,
   kindOfCode,
+  lockPerson,
   matchRecoveryCode,
   NOBODY,
   recoveryCodesOf,
-  useAuthenticatorCode,
 } from './factors';
-import { beginPhoneChange, type StartResult } from './phone-change';
+import { beginPhoneChange, tellOwners, type StartResult } from './phone-change';
 import type { SecurityTools } from './sign-in';
 import { createStep, endStep, findStep } from './steps';
 
@@ -28,24 +29,25 @@ export type RecoveryResult =
   | { kind: 'busy' };
 
 /**
- * For somebody whose phone number is lost: the old number and one more proof, a recovery code or a
- * code of the app. That is only one proof, so it opens no session. It starts a change of the number
- * with a long waiting time, which every open session shows and can stop. Without any proof there is
- * no way: otherwise everybody who knows a number could begin to take the account over.
+ * For somebody whose phone number is lost: the old number and a recovery code. That is only one
+ * proof, so it opens no session. It starts a change of the number with a long waiting time, which
+ * every open session shows and can stop. A code of the app is not enough: whoever knows the number
+ * could guess its six digits over a long time, and there is no other proof before it. Without any
+ * proof there is no way either.
  */
 export function createRecovery(tools: SecurityTools) {
-  const { db, hash, secrets, log, limits = LIMITS } = tools;
+  const { db, hash, log, limits = LIMITS } = tools;
   const devices = createKnownDevice(hash);
 
   /** Opens the second page. The person must be active, but nobody hears if that is the reason. */
-  async function passed(scope: AccountsScope, userId: string, means: string) {
+  async function passed(scope: AccountsScope, userId: string) {
     await writePlatformAudit(
       { tx: scope.tx, actor: { type: 'user', id: userId } },
       {
         action: 'recovery.first_proof',
         targetType: 'User',
         targetId: userId,
-        after: { provedWith: means },
+        after: { provedWith: 'recovery_code' },
       },
     );
     return {
@@ -54,7 +56,9 @@ export function createRecovery(tools: SecurityTools) {
     } as const;
   }
 
-  async function wrong(scope: AccountsScope, userId: string) {
+  /** `isLast`: a limit is reached with this one. The person hears about it, the visitor does not. */
+  async function wrong(scope: AccountsScope, userId: string, isLast: boolean) {
+    if (isLast && userId !== NOBODY) await raiseAlert(scope, userId, 'recovery_failed', {});
     await writePlatformAudit(
       { tx: scope.tx, actor: VISITOR },
       {
@@ -73,28 +77,24 @@ export function createRecovery(tools: SecurityTools) {
     device?: string;
   }): Promise<RecoveryResult> {
     const { phone, code, address } = input;
-    const means = kindOfCode(code);
-    if (!means) return { kind: 'not_a_code' };
-    const known = devices.idOf(input.device, phone);
-    const refused = await db.withAccounts(({ tx }) =>
-      countAll(tx, guessCounts(hash, 'recovery', { phone, address, known }), limits),
-    );
+    // A code of the app counts as a wrong one, and is compared with nothing.
+    if (!kindOfCode(code)) return { kind: 'not_a_code' };
+    const refused = await db.withAccounts(async (scope) => {
+      const known = await devices.knownId(scope, input.device, phone);
+      return countAll(scope.tx, guessCounts(hash, 'recovery', { phone, address, known }), limits);
+    });
     if (refused.waitSeconds > 0) {
       log.warn({ limit: refused.refusedBy }, 'a recovery was refused by a limit');
       return { kind: 'wait', seconds: refused.waitSeconds };
     }
+    // Those of this number. The limits of a place and of the server have another reason.
+    const isLast = refused.reached.some((name) => ['pair', 'number', 'device'].includes(name));
     const find = async (scope: AccountsScope) => {
       const user = await scope.userWithPhone(phone);
       const userId = user?.isActive ? user.id : NOBODY;
       return { userId, own: await scope.actAs(userId) };
     };
-    if (means === 'authenticator') {
-      return db.withAccounts(async (scope): Promise<RecoveryResult> => {
-        const { userId, own } = await find(scope);
-        const isRight = await useAuthenticatorCode(scope, own, secrets, userId, code);
-        return isRight ? passed(scope, userId, means) : wrong(scope, userId);
-      });
-    }
+
     const { userId, codes } = await db.withAccounts(async (scope) => {
       const found = await find(scope);
       return { userId: found.userId, codes: await recoveryCodesOf(found.own, found.userId) };
@@ -104,10 +104,12 @@ export function createRecovery(tools: SecurityTools) {
     if (match.kind === 'broken') log.error({ userId }, 'the recovery codes cannot be read');
     return db.withAccounts(async (scope): Promise<RecoveryResult> => {
       const { userId: now, own } = await find(scope);
-      if (match.kind !== 'match' || now !== userId) return wrong(scope, userId);
-      if (!(await burnRecoveryCode(own, userId, match.id))) return wrong(scope, userId);
+      // New codes end what began with the older ones: so either before this, or after it.
+      await lockPerson(scope.tx, now);
+      if (match.kind !== 'match' || now !== userId) return wrong(scope, now, isLast);
+      if (!(await burnRecoveryCode(own, userId, match.id))) return wrong(scope, userId, isLast);
       await raiseAlert(scope, userId, 'recovery_code_used', {});
-      return passed(scope, userId, means);
+      return passed(scope, userId);
     });
   }
 
@@ -116,24 +118,38 @@ export function createRecovery(tools: SecurityTools) {
     db.withAccounts(async ({ tx }) => (await findStep(tx, step, 'recovery'))?.userId ?? null);
 
   /** The code for the new number was typed. When it is right, the waiting time begins. */
-  const finish = (
+  async function finish(
     step: string | undefined,
     takeCode: ReturnType<typeof createCodes>['takeCode'],
     input: { challenge: string | undefined; code: string },
-  ): Promise<StartResult | { kind: 'start_again' }> =>
-    db.withAccounts(async (scope) => {
-      const found = await findStep(scope.tx, step, 'recovery');
-      if (!found?.userId) return { kind: 'start_again' };
-      const { userId } = found;
-      const own = await scope.actAs(userId);
-      const result = await beginPhoneChange(scope, own, takeCode, {
-        ...input,
-        userId,
-        reason: 'recovery',
+  ): Promise<StartResult | { kind: 'start_again' }> {
+    let userId = NOBODY;
+    try {
+      const result = await db.withAccounts(async (scope) => {
+        const found = await findStep(scope.tx, step, 'recovery');
+        if (!found?.userId) return { kind: 'start_again' } as const;
+        userId = found.userId;
+        const own = await scope.actAs(userId);
+        const began = await beginPhoneChange(scope, own, takeCode, {
+          ...input,
+          userId,
+          reason: 'recovery',
+        });
+        // Ended while this waited for the person, for example by new recovery codes: take all back.
+        if (began.kind === 'started' && (await endStep(scope.tx, found.id)).length === 0) {
+          throw new AppError('recovery.over');
+        }
+        return began;
       });
-      if (result.kind === 'started') await endStep(scope.tx, found.id);
+      if (result.kind === 'started') await tellOwners(tools, userId);
       return result;
-    });
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'recovery.over') {
+        return { kind: 'start_again' };
+      }
+      throw error;
+    }
+  }
 
   return { begin, personOf, finish };
 }

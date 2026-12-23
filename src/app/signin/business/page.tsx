@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Step } from '@/components/shell/step';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonLink, FrameLink } from '@/components/ui/button';
 import { accounts } from '@/lib/accounts';
 import { insidePath } from '@/lib/accounts/redirect';
 import { requireSignedIn } from '@/lib/accounts/server';
@@ -44,6 +44,7 @@ export default async function BusinessPage({ searchParams }: Props) {
           </ButtonLink>
         )}
         <ButtonLink href="/signin/new-business">{t('business.start.link')}</ButtonLink>
+        <FrameLink href="/app/account">{t('security.account.title')}</FrameLink>
         <SignOutButton label={t('signin.signOut')} />
       </div>
     </Step>

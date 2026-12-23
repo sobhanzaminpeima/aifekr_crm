@@ -28,6 +28,8 @@ function Price({ t, value, period }: { t: Translate; value: Money; period: Perio
 function PlanCard({ t, plan }: { t: Translate; plan: Plan }) {
   const { month, year, users, modules } = plan;
   const isFree = month?.amount === 0n;
+  // The name of the free plan says it already.
+  const saysFree = nameOf(t, plan) === t('business.plan.free');
   const parts = NAMES.filter((name) => modules.includes(name)).map((name) =>
     t(`business.modules.${name}`),
   );
@@ -37,18 +39,20 @@ function PlanCard({ t, plan }: { t: Translate; plan: Plan }) {
         <h3 className="text-md font-bold">{nameOf(t, plan)}</h3>
         {plan.isCurrent && <Badge>{t('business.plan.yours')}</Badge>}
       </div>
-      <div>
-        <p className="font-medium">
-          {!month && !year && t('business.plan.agreed')}
-          {isFree && t('business.plan.free')}
-          {month && !isFree && <Price t={t} value={month} period="month" />}
-        </p>
-        {year && !isFree && (
-          <p className="text-sm text-secondary">
-            <Price t={t} value={year} period="year" />
+      {!(isFree && saysFree) && (
+        <div>
+          <p className="font-medium">
+            {!month && !year && t('business.plan.agreed')}
+            {isFree && t('business.plan.free')}
+            {month && !isFree && <Price t={t} value={month} period="month" />}
           </p>
-        )}
-      </div>
+          {year && !isFree && (
+            <p className="text-sm text-secondary">
+              <Price t={t} value={year} period="year" />
+            </p>
+          )}
+        </div>
+      )}
       <p className="text-sm">
         {users === null
           ? t('business.plan.noUserLimit')

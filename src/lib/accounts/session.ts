@@ -3,6 +3,7 @@ import { accessOf } from '@/lib/access';
 import type { AccountsScope, Actor, Database, ProofMeans } from '@/lib/db';
 import { Prisma } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { endBegun } from '@/lib/security/begun';
 import { z } from 'zod';
 import { hashToken, isToken, newToken } from './token';
 
@@ -40,6 +41,7 @@ type EndReason =
   | 'left_business'
   | 'new_password'
   | 'new_phone'
+  | 'new_factor'
   | 'factor_removed';
 
 const ago = (seconds: number) =>
@@ -115,6 +117,26 @@ export const endSessionsOf = (
   const others = except ? Prisma.sql`and s."id" <> ${except}::uuid` : Prisma.empty;
   return end(tx, actor, Prisma.sql`s."userId" = ${userId}::uuid ${one} ${others}`, reason);
 };
+
+/** The other sessions of this person must show again who is there before anything sensitive. */
+export const endProofsOf = (tx: Tx, userId: string, { except }: { except: string }) =>
+  tx.$queryRaw`
+    update "Session" set "provedAt" = null, "provedWith" = null
+    where "userId" = ${userId}::uuid and "id" <> ${except}::uuid and "endedAt" is null
+      and "provedAt" is not null`;
+
+/** Was the last proof of this session just now, and more than a code by SMS or a password? */
+export async function hasStrongProof(
+  tx: Tx,
+  { sessionId, userId }: Pick<SignedIn, 'sessionId' | 'userId'>,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<unknown[]>`
+    select 1 as one from "Session" s
+    where s."id" = ${sessionId}::uuid and s."userId" = ${userId}::uuid and ${IS_LIVE}
+      and s."provedAt" > ${ago(PROOF_SECONDS)}
+      and s."provedWith" in ('passkey', 'authenticator', 'recovery_code')`;
+  return rows.length > 0;
+}
 
 export type LiveSession = {
   sessionId: string;
@@ -286,9 +308,10 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
 
   /** Ends every session of a person, or all but one. Returns how many. */
   const signOutEverywhere = (userId: string, actor: Actor, exceptSessionId?: string) =>
-    db.withAccounts(({ tx }) =>
-      endSessionsOf(tx, actor, userId, 'sign_out_everywhere', { except: exceptSessionId }),
-    );
+    db.withAccounts(async ({ tx }) => {
+      await endBegun(tx, userId);
+      return endSessionsOf(tx, actor, userId, 'sign_out_everywhere', { except: exceptSessionId });
+    });
 
   /**
    * After somebody lost the place in a business: ends the sessions that work there. Those in other

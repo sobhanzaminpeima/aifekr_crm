@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatNumber, localDigits, toLatinDigits, toPersianDigits } from '@/lib/text/digits';
 import { partsWithCodes } from '@/lib/text/codes';
+import { isolateLtr } from '@/lib/text/direction';
 import { cleanLine, cleanText, fewMarks, searchText } from '@/lib/text/normalize';
 
 const Z = '\u200c';
@@ -19,6 +20,10 @@ describe('digits', () => {
     expect(formatNumber(1_234_567, 'fa')).toBe('۱٬۲۳۴٬۵۶۷');
     expect(formatNumber(2n ** 70n, 'en')).toBe('1,180,591,620,717,411,303,424');
   });
+});
+
+it('a number in a sentence is isolated from left to right', () => {
+  expect(isolateLtr('۰۹۱۲•••••۶۷')).toBe('\u2066۰۹۱۲•••••۶۷\u2069');
 });
 
 describe('codes in a sentence', () => {

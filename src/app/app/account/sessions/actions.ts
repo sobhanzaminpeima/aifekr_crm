@@ -19,7 +19,14 @@ export async function nameDevice(id: string, data: FormData): Promise<FormResult
 }
 
 export async function endDevice(id: string): Promise<FormResult> {
-  return change(PAGE, (person) => security().account.endSession(person, id));
+  return change(PAGE, (person) =>
+    // Only for another device: signing out here is always possible.
+    security().account.endSession(
+      person,
+      id,
+      id === person.sessionId ? undefined : requireProof(person),
+    ),
+  );
 }
 
 export async function endOtherDevices(): Promise<FormResult> {

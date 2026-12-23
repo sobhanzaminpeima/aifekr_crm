@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { forgetDevices } from '@/lib/accounts/finish';
+import { forgetDevices, hasSecondFactor } from '@/lib/accounts/finish';
 import { checkProof, type Proof } from '@/lib/accounts/proof';
-import { endSessionsOf, liveSessionsOf, type SignedIn } from '@/lib/accounts/session';
+import { endProofsOf, endSessionsOf, liveSessionsOf, type SignedIn } from '@/lib/accounts/session';
 import { raiseAlert } from '@/lib/alerts';
 import { writePlatformAudit, type AuditEntry } from '@/lib/audit';
 import {
@@ -15,6 +15,7 @@ import {
 import type { AccountsScope, Actor, PersonClient } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { cleanLine } from '@/lib/text/normalize';
+import { endBegun } from './begun';
 import { lockPerson, secretPlace } from './factors';
 import { newChallenge } from './passkeys';
 import type { SecurityTools } from './sign-in';
@@ -106,6 +107,7 @@ export function createAccount(tools: SecurityTools) {
     await asPerson(person, async (all) => {
       const { scope, own, actor } = all;
       await lockPerson(scope.tx, userId);
+      await endBegun(scope.tx, userId);
       const had = (await own.userPassword.count({ where: { userId } })) > 0;
       const data = { hash: made.stored, fullyChecked: made.leakCheck === 'full' };
       const changedAt = new Date();
@@ -125,13 +127,17 @@ export function createAccount(tools: SecurityTools) {
 
   const removePassword = async (person: Person, proof: Proof): Promise<void> => {
     check(person, proof);
-    const { userId } = person;
+    const { userId, sessionId } = person;
     await asPerson(person, async (all) => {
+      const { tx } = all.scope;
+      await lockPerson(tx, userId);
+      await endBegun(tx, userId);
       const { count } = await all.own.userPassword.deleteMany({ where: { userId } });
       if (count === 0) return;
       const target = { targetType: 'User', targetId: userId };
       await write(all, { action: 'credential.remove', ...target, before: { kind: 'password' } });
       await raiseAlert(all.scope, userId, 'password_removed', {});
+      await endProofsOf(tx, userId, { except: sessionId });
     });
   };
 
@@ -154,7 +160,7 @@ export function createAccount(tools: SecurityTools) {
 
   /** The older ones stop here, also the used ones. */
   async function saveCodes(all: Own, userId: string, { stored }: MadeCodes) {
-    await all.own.recoveryCode.deleteMany({ where: { userId } });
+    const { count } = await all.own.recoveryCode.deleteMany({ where: { userId } });
     await all.own.recoveryCode.createMany({ data: stored.map((hash) => ({ userId, hash })) });
     await write(all, {
       action: 'recovery_codes.create',
@@ -162,7 +168,12 @@ export function createAccount(tools: SecurityTools) {
       targetId: userId,
       after: { count: stored.length },
     });
-    await raiseAlert(all.scope, userId, 'recovery_codes_made', {});
+    await raiseAlert(
+      all.scope,
+      userId,
+      count > 0 ? 'recovery_codes_made' : 'recovery_codes_first',
+      {},
+    );
   }
 
   /** Shown once: only the hashes are kept. */
@@ -174,8 +185,12 @@ export function createAccount(tools: SecurityTools) {
     const made = await makeCodes();
     if (!made) return { kind: 'busy' };
     await asPerson(person, async (all) => {
-      await lockPerson(all.scope.tx, person.userId);
-      await saveCodes(all, person.userId, made);
+      const { userId, sessionId } = person;
+      const { tx } = all.scope;
+      await lockPerson(tx, userId);
+      await endBegun(tx, userId);
+      await saveCodes(all, userId, made);
+      await endProofsOf(tx, userId, { except: sessionId });
     });
     return { kind: 'made', codes: made.shown };
   }
@@ -192,6 +207,18 @@ export function createAccount(tools: SecurityTools) {
     }
     await saveCodes(all, userId, made);
     return made.shown;
+  }
+
+  /**
+   * The first authenticator or passkey ends all other sessions, as a new password does: they began
+   * with one proof only, and one of them may belong to somebody else. Call it before the new one is
+   * saved. Every other one ends what was begun and proved with the older ways.
+   */
+  async function beforeNewFactor({ scope, own, actor }: Own, { userId, sessionId }: Person) {
+    const { tx } = scope;
+    await endBegun(tx, userId);
+    if (await hasSecondFactor(own, userId)) await endProofsOf(tx, userId, { except: sessionId });
+    else await endSessionsOf(tx, actor, userId, 'new_factor', { except: sessionId });
   }
 
   // ---------------------------------------------------------------- authenticator app
@@ -263,6 +290,7 @@ export function createAccount(tools: SecurityTools) {
       const result = checkAuthenticatorCode(secret, typed);
       if (result.kind === 'not_a_code') return { kind: 'not_a_code' };
       if (result.kind !== 'right') return { kind: 'wrong' };
+      await beforeNewFactor(all, person);
       await own.authenticator.update({
         where: { id: row.id },
         data: { confirmedAt: new Date(), lastUsedStep: BigInt(result.step) },
@@ -280,6 +308,7 @@ export function createAccount(tools: SecurityTools) {
     await asPerson(person, async (all) => {
       const { scope, own, actor } = all;
       await lockPerson(scope.tx, userId);
+      await endBegun(scope.tx, userId);
       const row = await own.authenticator.findFirst({
         where: { userId, confirmedAt: { not: null } },
         select: { id: true },
@@ -363,6 +392,7 @@ export function createAccount(tools: SecurityTools) {
         select: { webauthnUserId: true },
       });
       if (before.length >= MOST_PASSKEYS) return { kind: 'failed' };
+      await beforeNewFactor(all, person);
       const id = await scope.tx.$queryRaw<{ id: string }[]>`select uuidv7()::text as id`;
       const { count } = await own.passkey.createMany({
         data: [
@@ -417,6 +447,7 @@ export function createAccount(tools: SecurityTools) {
       await lockPerson(scope.tx, userId);
       const row = await own.passkey.findFirst({ where: { id, userId }, select: { name: true } });
       if (!row) throw new AppError('not_found');
+      await endBegun(scope.tx, userId);
       await own.passkey.deleteMany({ where: { id, userId } });
       const target = { targetType: 'Passkey', targetId: id };
       await write(all, { action: 'passkey.remove', ...target, before: { userId, ...row } });
@@ -461,12 +492,19 @@ export function createAccount(tools: SecurityTools) {
     return true;
   };
 
-  /** Signs out another browser and forgets it: if it comes back, that is a new device again. */
-  const endSession = (person: Person, id: string): Promise<void> =>
+  /**
+   * Signs out one browser and forgets it: if it comes back, that is a new device again. For another
+   * one than this it needs a fresh proof, or a thief could keep all real devices out one by one.
+   */
+  const endSession = (person: Person, id: string, proof?: Proof): Promise<void> =>
     asPerson(person, async (all) => {
-      const { userId } = person;
+      const { userId, sessionId } = person;
       const { scope, own, actor } = all;
       const row = await sessionOf(all, person, id);
+      if (id !== sessionId) {
+        if (!proof) throw new AppError('proof.needed');
+        check(person, proof);
+      }
       await endSessionsOf(scope.tx, actor, userId, 'sign_out', { only: id });
       if (row.deviceId) await forgetDevices(scope.tx, own, userId, [row.deviceId]);
     });
@@ -477,6 +515,8 @@ export function createAccount(tools: SecurityTools) {
     return asPerson(person, async ({ scope, own, actor }) => {
       const { userId, sessionId } = person;
       const { tx } = scope;
+      await lockPerson(tx, userId);
+      await endBegun(tx, userId);
       const all = await liveSessionsOf(tx, userId);
       const here = all.find((one) => one.sessionId === sessionId)?.deviceId;
       const count = await endSessionsOf(tx, actor, userId, 'sign_out_everywhere', {

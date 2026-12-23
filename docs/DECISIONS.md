@@ -121,3 +121,12 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · A passkey whose counter does not grow is refused, with an alert. · It may be a copy. · `use` in `src/lib/security/passkeys.ts`.
 - 2026-12-23 · Recovery needs a recovery or authenticator code and waits 72 hours; without either there is no automatic way. · Otherwise anybody who knows a number could start a takeover. · `src/lib/security/recovery.ts`.
 - 2026-12-23 · The first authenticator or passkey also makes 10 recovery codes; at most 10 passkeys. · A lost phone must not lock people out. · `saveIfNone`, `MOST_PASSKEYS` in `src/lib/security/account.ts`.
+- 2026-12-23 · Account recovery accepts only a recovery code. · A 6-digit app code with only a phone number can be guessed over time. · `src/lib/security/recovery.ts` begin().
+- 2026-12-23 · An owner's number change waits 72 hours, needs the second factor if there is one, and the other owners are told. · This account opens a whole business. · `OWNER_HOURS`, `requireStrongProof`, `tellOwners` in `src/lib/security/phone-change.ts`.
+- 2026-12-23 · The first second factor ends all other sessions; a change of password, codes or factors ends begun steps, recoveries and proofs elsewhere. · Older sessions showed less. · `beforeNewFactor` in `src/lib/security/account.ts`, `begun.ts`.
+- 2026-12-23 · Signing out another device needs a fresh proof. · A stolen session must not push out its owner. · `endSession` in `src/lib/security/account.ts`.
+- 2026-12-23 · A known browser counts only while its UserDevice row exists. · A removed device must lose its own limit. · `src/lib/accounts/known-device.ts`.
+- 2026-12-23 · The own account needs no business; ways between the two frames load a new document. · A removed member must be able to stop a number change. · `memberForFrame`, `FrameLink`.
+- 2026-12-23 · The QR code is drawn on the server with `qr` 0.7.2. · No outside service sees the key. · `src/components/ui/qr-picture.tsx`.
+- 2026-12-23 · A branch manager cannot reuse an old invitation of another branch. · It would show or overwrite foreign data. · `src/lib/staff/invitations.ts`.
+- 2026-12-23 · Marking alerts read is not audited. · It changes only the person's own view. · `src/lib/alerts/index.ts`.

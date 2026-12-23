@@ -17,6 +17,7 @@ export type {
   Actor,
   Database,
   EventRef,
+  OwnClient,
   PersonClient,
   TenantClient,
   TenantContext,

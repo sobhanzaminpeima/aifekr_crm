@@ -16,6 +16,8 @@ const LINKS = {
   phone_change_started: ['/app/account/phone', 'security.phone.see'],
   password_leaked: ['/app/account/password', 'security.password.change'],
   second_factor_failed: ['/app/account/password', 'security.password.title'],
+  recovery_failed: ['/app/account/codes', 'security.codes.title'],
+  proof_failed: ['/app/account/sessions', 'security.news.devices'],
   passkey_suspicious: ['/app/account/passkeys', 'security.passkeys.title'],
 } as const;
 const linkOf = (kind: string) =>

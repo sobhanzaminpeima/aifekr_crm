@@ -1,7 +1,9 @@
+import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
 import type { Database, MemberRole } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { requireRoomForMembers } from '@/lib/plans/limits';
+import { businessName } from './members';
 import { openBranches, PLACE } from './place';
 import { lockStaff } from './work';
 
@@ -27,6 +29,8 @@ export async function acceptInvitation(
   return db.withTenant({ businessId, actor }, async (scope) => {
     // Before the row of the invitation, in the same order as everything else that changes staff.
     await lockStaff(scope);
+    const isFormer =
+      (await scope.tx.membership.count({ where: { userId, status: 'inactive' } })) > 0;
     const [row] = await scope.tx.$queryRaw<{ membershipId: string; joined: boolean }[]>`
       select "membershipId"::text, "joined"
       from accept_invitation(${invitationId}::uuid, ${userId}::uuid)`;
@@ -39,6 +43,10 @@ export async function acceptInvitation(
       targetId: invitationId,
       after: { membershipId, joined },
     });
+    // The same news as when a manager opens the access again.
+    if (joined && isFormer) {
+      await raiseAlert(scope, userId, 'access_opened', { business: await businessName(scope) });
+    }
     return { businessId, membershipId };
   });
 }

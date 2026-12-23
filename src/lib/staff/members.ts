@@ -22,7 +22,7 @@ import {
 import { giveRecords, TRANSFER_KINDS } from './transfer';
 import { startWork } from './work';
 
-async function businessName({ tx, businessId }: TenantScope): Promise<string> {
+export async function businessName({ tx, businessId }: TenantScope): Promise<string> {
   const { name } = await tx.business.findUniqueOrThrow({
     where: { id: businessId },
     select: { name: true },

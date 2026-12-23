@@ -19,7 +19,7 @@ export const createSecurity = (tools: SecurityTools) => ({
   signIn: createSignIn(tools),
   prove: createProve(tools),
   account: createAccount(tools),
-  phoneChanges: createPhoneChanges(tools.db),
+  phoneChanges: createPhoneChanges(tools),
   recovery: createRecovery(tools),
   alerts: createAlerts(tools.db),
   passkeysPossible: tools.passkeys.isPossible,

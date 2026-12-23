@@ -62,7 +62,7 @@ function Permissions({ label, hint, groups, chosen }: PermissionsProps) {
     <div className="grid gap-4">
       <h2 className="text-lg">{label}</h2>
       {notes}
-      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-6 sm:grid-cols-2">
         {groups.map((group) => (
           <Boxes
             key={group.label}

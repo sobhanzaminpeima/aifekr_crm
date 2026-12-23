@@ -26,6 +26,7 @@ const PROBLEMS: Record<string, { text: MessageKey; field?: string }> = {
   'staff.landline': { text: 'staff.problems.landline', field: 'phone' },
   'staff.already_member': { text: 'staff.problems.already_member', field: 'phone' },
   'staff.already_invited': { text: 'staff.problems.already_invited', field: 'phone' },
+  'staff.invited_elsewhere': { text: 'staff.problems.invited_elsewhere', field: 'phone' },
   'staff.role': { text: 'staff.problems.role', field: 'role' },
   'staff.branches': { text: 'staff.problems.branches', field: 'branches' },
   'staff.too_many_invitations': { text: 'staff.problems.too_many_invitations' },

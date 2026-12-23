@@ -29,6 +29,7 @@ const form = z.strictObject({ phone: z.string().max(100) });
 export async function askNewPhone(data: FormData): Promise<FormResult> {
   return change(PAGE, async (person) => {
     requireProof(person);
+    await security().phoneChanges.requireProofFor(person);
     const phone = await readPhone(readForm(form, data).phone);
     if ('problem' in phone) return { errors: { phone: phone.problem } };
     if (await security().phoneChanges.waiting(person.userId)) {

@@ -17,6 +17,7 @@ import type { Logger } from '@/lib/log';
 import {
   burnRecoveryCode,
   kindOfCode,
+  lockPerson,
   matchRecoveryCode,
   NOBODY,
   recoveryCodesOf,
@@ -36,7 +37,7 @@ import {
 const VISITOR: Actor = { type: 'system', id: 'sign-in' };
 
 export type SecurityTools = {
-  db: Pick<Database, 'withAccounts' | 'newId'>;
+  db: Pick<Database, 'withAccounts' | 'withTenant' | 'newId'>;
   hash: KeyedHash;
   secrets: PersonSecrets;
   passkeys: Passkeys;
@@ -101,11 +102,12 @@ export function createSignIn(tools: SecurityTools) {
     browser: Browser;
   }): Promise<PasswordResult> {
     const { phone, password, address, browser } = input;
-    const known = devices.idOf(browser.device, phone);
     // Counted and saved before the comparison, so parallel guesses are never more than allowed.
-    const refused = await db.withAccounts(({ tx }) =>
-      countAll(tx, guessCounts(hash, 'password', { phone, address, known }), limits),
-    );
+    const refused = await db.withAccounts(async (scope) => {
+      const known = await devices.knownId(scope, browser.device, phone);
+      const counts = guessCounts(hash, 'password', { phone, address, known });
+      return countAll(scope.tx, counts, limits);
+    });
     if (refused.waitSeconds > 0) {
       log.warn({ limit: refused.refusedBy }, 'a password was refused by a limit');
       return { kind: 'wait', seconds: refused.waitSeconds };
@@ -136,6 +138,7 @@ export function createSignIn(tools: SecurityTools) {
     }
     const result = await db.withAccounts(async (scope): Promise<PasswordResult> => {
       const own = await scope.actAs(userId);
+      await lockPerson(scope.tx, userId);
       // Removed, changed, or the number moved on, while the hash was calculated.
       const same = await own.userPassword.count({ where: { userId, hash: stored } });
       const person = await own.user.findUnique({ where: { id: userId }, select: { phone: true } });
@@ -288,7 +291,9 @@ export function createSignIn(tools: SecurityTools) {
       const { userId } = found;
       const own = await scope.actAs(userId);
       const person = await own.user.findUnique({ where: { id: userId }, select: { phone: true } });
-      const known = person?.phone ? devices.idOf(browser.device, person.phone) : null;
+      const known = person?.phone
+        ? await devices.knownId(scope, browser.device, person.phone)
+        : null;
       const refused = await countAll(scope.tx, secondCounts(hash, userId, known), limits);
       if (refused.waitSeconds > 0) return { kind: 'wait', seconds: refused.waitSeconds };
       const step = await countAttempt(scope.tx, input.step, 'second_factor');

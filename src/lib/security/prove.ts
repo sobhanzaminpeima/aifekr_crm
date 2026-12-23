@@ -10,6 +10,7 @@ import type { AccountsScope, ProofMeans } from '@/lib/db';
 import {
   burnRecoveryCode,
   kindOfCode,
+  lockPerson,
   matchRecoveryCode,
   recoveryCodesOf,
   useAuthenticatorCode,
@@ -65,12 +66,17 @@ export function createProve(tools: SecurityTools) {
       };
     });
 
-  /** Every attempt counts for this session, before anything is compared. */
-  const refused = async ({ sessionId }: Person): Promise<ProveResult | null> => {
-    const { waitSeconds } = await db.withAccounts(({ tx }) =>
+  /**
+   * Every attempt counts for this session, before anything is compared. `isLast`: when this one is
+   * wrong too, the limit is reached and the person hears about it, once.
+   */
+  const count = async ({ sessionId }: Person) => {
+    const { waitSeconds, reached } = await db.withAccounts(({ tx }) =>
       countAll(tx, proofCounts(hash, sessionId), limits),
     );
-    return waitSeconds > 0 ? { kind: 'wait', seconds: waitSeconds } : null;
+    const late: ProveResult | null =
+      waitSeconds > 0 ? { kind: 'wait', seconds: waitSeconds } : null;
+    return { late, isLast: reached.length > 0 };
   };
 
   async function done(
@@ -86,7 +92,9 @@ export function createProve(tools: SecurityTools) {
     scope: AccountsScope,
     { userId, sessionId }: Person,
     means: ProofMeans,
+    isLast = false,
   ): Promise<ProveResult> {
+    if (isLast) await raiseAlert(scope, userId, 'proof_failed', {});
     await writePlatformAudit(
       { tx: scope.tx, actor: { type: 'user', id: userId } },
       {
@@ -104,13 +112,13 @@ export function createProve(tools: SecurityTools) {
     const { userId } = person;
     const means = kindOfCode(typed);
     if (!means) return { kind: 'not_a_code' };
-    const late = await refused(person);
+    const { late, isLast } = await count(person);
     if (late) return late;
     if (means === 'authenticator') {
       return db.withAccounts(async (scope) => {
         const own = await scope.actAs(userId);
         const isRight = await useAuthenticatorCode(scope, own, secrets, userId, typed);
-        return isRight ? done(scope, person, means) : wrong(scope, person, means);
+        return isRight ? done(scope, person, means) : wrong(scope, person, means, isLast);
       });
     }
     const codes = await db.withAccounts(async ({ actAs }) =>
@@ -122,7 +130,7 @@ export function createProve(tools: SecurityTools) {
     return db.withAccounts(async (scope) => {
       const own = await scope.actAs(userId);
       if (match.kind !== 'match' || !(await burnRecoveryCode(own, userId, match.id))) {
-        return wrong(scope, person, means);
+        return wrong(scope, person, means, isLast);
       }
       await raiseAlert(scope, userId, 'recovery_code_used', {});
       return done(scope, person, means);
@@ -131,7 +139,7 @@ export function createProve(tools: SecurityTools) {
 
   async function withPassword(person: Person, password: string): Promise<ProveResult> {
     const { userId } = person;
-    const late = await refused(person);
+    const { late, isLast } = await count(person);
     if (late) return late;
     const stored = await db.withAccounts(async ({ actAs }) => {
       const own = await actAs(userId);
@@ -141,8 +149,12 @@ export function createProve(tools: SecurityTools) {
     if (check.kind === 'busy') return { kind: 'busy' };
     return db.withAccounts(async (scope) => {
       const own = await scope.actAs(userId);
-      const isRight = check.kind === 'right' && !(await hasSecondFactor(own, userId));
-      return isRight ? done(scope, person, 'password') : wrong(scope, person, 'password');
+      await lockPerson(scope.tx, userId);
+      // Removed or changed while the hash was calculated.
+      const isSame =
+        stored !== null && (await own.userPassword.count({ where: { userId, hash: stored } })) > 0;
+      const isRight = check.kind === 'right' && isSame && !(await hasSecondFactor(own, userId));
+      return isRight ? done(scope, person, 'password') : wrong(scope, person, 'password', isLast);
     });
   }
 

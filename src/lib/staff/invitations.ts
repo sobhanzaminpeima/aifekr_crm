@@ -85,11 +85,16 @@ export async function invite(scope: TenantScope, wanted: NewInvitation): Promise
   if (colleague > 0) throw new AppError('staff.already_member');
   const old = await tx.invitation.findUnique({
     where: { businessId_phone: { businessId, phone } },
-    select: { id: true, status: true, expiresAt: true },
+    select: { id: true, name: true, status: true, expiresAt: true, ...PLACE },
   });
   if (old?.status === 'waiting' && old.expiresAt > new Date()) {
     throw new AppError('staff.already_invited');
   }
+  // The database keeps one invitation for each number. One of other branches is not for this person:
+  // neither to change nor to see. Nothing more is said, only who can help.
+  const isSeen =
+    !old || (await tx.invitation.count({ where: { AND: [seenWith(grant), { id: old.id }] } })) > 0;
+  if (!isSeen) throw new AppError('staff.invited_elsewhere');
 
   const data = { name, ...columnsOf(place), ...waitingFrom(actor) };
   const { id } = old
@@ -109,7 +114,8 @@ export async function invite(scope: TenantScope, wanted: NewInvitation): Promise
     action: SENT,
     targetType: 'Invitation',
     targetId: id,
-    after: auditOf(phone, name, place),
+    ...(old && { before: { status: old.status, ...auditOf(phone, old.name, placeOf(old)) } }),
+    after: { status: 'waiting', ...auditOf(phone, name, place) },
   });
   return { id };
 }

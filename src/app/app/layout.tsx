@@ -1,7 +1,11 @@
 import { Mail } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { SignOutButton } from '@/app/signin/sign-out-button';
+import { StartFrame } from '@/components/shell/start-frame';
 import { WorkFrame } from '@/components/shell/work-frame';
-import { requireMember } from '@/lib/accounts/server';
+import { FrameLink } from '@/components/ui/button';
+import { ToastProvider } from '@/components/ui/toast';
+import { memberForFrame } from '@/lib/accounts/server';
 import { INVITE } from '@/lib/accounts/redirect';
 import { getT } from '@/lib/i18n/server';
 import { readPreferences } from '@/lib/preferences/server';
@@ -12,7 +16,8 @@ import { PersonMenu } from './person-menu';
 
 /** The business area. Every page inside also calls requireMember(): a layout is not a guard. */
 export default async function BusinessAreaLayout({ children }: { children: ReactNode }) {
-  const member = await requireMember();
+  const member = await memberForFrame();
+  if (!member) return <AccountFrame>{children}</AccountFrame>;
   const [t, preferences, { unread, invitations }] = await Promise.all([
     getT(),
     readPreferences(),
@@ -51,5 +56,23 @@ export default async function BusinessAreaLayout({ children }: { children: React
     >
       {children}
     </WorkFrame>
+  );
+}
+
+/** The own account of somebody who is in no business now: the frame of the sign-in, and no menu. */
+async function AccountFrame({ children }: { children: ReactNode }) {
+  const [t, { theme }] = await Promise.all([getT(), readPreferences()]);
+  return (
+    <ToastProvider>
+      <StartFrame brand={t('app.name')} theme={theme}>
+        <div className="grid gap-10">
+          {children}
+          <div className="flex flex-wrap gap-3">
+            <FrameLink href="/signin/business">{t('staff.mine.businesses')}</FrameLink>
+            <SignOutButton label={t('signin.signOut')} />
+          </div>
+        </div>
+      </StartFrame>
+    </ToastProvider>
   );
 }

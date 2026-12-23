@@ -17,6 +17,8 @@ const persian = (digits: string) => digits.replace(/\d/g, (d) => '۰۱۲۳۴۵۶
 const RUN = String(Date.now() % 100).padStart(2, '0');
 const INVITED = `+130555501${RUN}`;
 const NAME = `نگار ${persian(RUN)}`;
+/** The number that this person asks for and then does not want. */
+const NEXT = `+180855501${RUN}`;
 
 test.use({ baseURL: APP, viewport: PHONE });
 test.describe.configure({ mode: 'serial' });
@@ -120,6 +122,16 @@ test('invite, accept, change the role, close the access', async ({ browser }) =>
   await expect(heading(guest, 'اجازه‌ی دیدن این بخش را ندارید')).toBeVisible();
   await expectGood(guest);
 
+  // A change of the number that still waits when the access is closed.
+  await guest.goto('/app/account/phone');
+  const before = codes().length;
+  await guest.getByRole('textbox', { name: 'شماره‌ی تازه' }).fill(NEXT);
+  await guest.getByRole('button', { name: 'فرستادن کد' }).click();
+  await expect.poll(() => codes().length).toBe(before + 1);
+  await guest.getByRole('textbox', { name: 'کد ۶ رقمی' }).fill(codes().at(-1)!);
+  await guest.getByRole('button', { name: 'ثبت شماره' }).click();
+  await expect(heading(guest, 'شماره در حال عوض شدن است')).toBeVisible();
+
   await boss.goto('/app/staff');
   const people = boss.getByRole('table', { name: 'همکاران این کسب‌وکار' });
   await people.getByRole('link', { name: NAME }).click();
@@ -145,6 +157,42 @@ test('invite, accept, change the role, close the access', async ({ browser }) =>
   await guest.goto('/app');
   await expect(guest).toHaveURL('/signin');
   await guest.context().close();
+});
+
+test('somebody who was removed still sees a change of the own number, and stops it', async ({
+  browser,
+}) => {
+  const person = await visitor(browser);
+  await signIn(person, INVITED);
+  await expect(person).toHaveURL('/signin/new-business');
+  await expectGood(person);
+  await person.getByRole('link', { name: 'حساب شما' }).click();
+  await expect(person).toHaveURL('/app/account');
+  await expect(person.getByRole('navigation')).toHaveCount(0);
+  await expectGood(person);
+  for (const page of ['password', 'authenticator', 'passkeys', 'codes', 'sessions']) {
+    await person.goto(`/app/account/${page}`);
+    await expect(person).toHaveURL(`/app/account/${page}`);
+    await expect(person.getByRole('heading', { level: 1 })).toBeVisible();
+  }
+  await person.goto('/app/account/alerts');
+  await expect(person.getByText(`«${BUSINESS}»`).first()).toBeVisible();
+  await expectGood(person);
+
+  await person.goto('/app/account/phone');
+  const waiting = heading(person, 'شماره در حال عوض شدن است');
+  await expect(waiting).toBeVisible();
+  await expectGood(person);
+  await person.getByRole('button', { name: 'لغو درخواست' }).click();
+  await person.getByRole('alertdialog').getByRole('button', { name: 'لغو درخواست' }).click();
+  await expect(waiting).toHaveCount(0);
+
+  // Everything of a business stays closed.
+  for (const page of ['', '/staff', '/roles', '/settings/business', '/settings/plan']) {
+    await person.goto(`/app${page}`);
+    await expect(person).toHaveURL(/\/signin\/(new-)?business$/);
+  }
+  await person.context().close();
 });
 
 test('the only owner is told why nothing can be closed here', async () => {
