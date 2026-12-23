@@ -45,6 +45,10 @@ This file overrides one sentence only: when a stage prompt or CLAUDE.md says "st
 3. When the batch is in, one new checker, who has not seen the building, reviews its diff, runs typecheck, lint, unit, integration and the browser tests that belong to it, tries to break it, and reports. It changes nothing. It is the only one who runs heavy commands, because this computer has little memory.
 4. Critical and high findings go back to a builder, starting with a failing test. Then the conductor commits.
 
+**What gets a checker** (owner, 23 December 2026): only a batch that touches sign-in, permissions, tenant isolation, money, customer data that leaves the product (export, files, outgoing messages), what agents may do, or a database change. Screens and other low-risk work get the automatic tests and the conductor's look at the diff; their independent review comes once, after stage 07. If in doubt, it is sensitive.
+
+Small faults of appearance do not stop a batch: collect them in `docs/PROGRESS.md` and fix them together at the end of the stage. A failing test is never such a small fault.
+
 The checker replaces neither the gate nor the review at the end of the phase.
 
 ## 5. When to stop for the user

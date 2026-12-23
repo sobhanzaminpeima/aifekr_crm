@@ -94,3 +94,4 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · The limits of the sign-in are counted in PostgreSQL. · Exact, and in one transaction with the code. · Replace `countAll()`.
 - 2026-12-23 · The business area is at `/app`; `/` stays public. · The address of a shop or a page about the product can take `/`. · Move the folder and `HOME` in `redirect.ts`.
 - 2026-12-23 · `CRM_SMS` knows only `log`, which is refused in production and at a public address; `CRM_PROXY_HOPS` is 1 to 5. · There is no real SMS before stage 04. · Remove the variables.
+- 2026-12-23 · Until stage 07 only sensitive batches get an independent checker; screens and low-risk work get the automatic tests, and one review after stage 07. Small faults of appearance are collected. · The owner agreed, to go faster; some faults of screens are found later. · Give every batch a checker again in `docs/MASTER.md`.
