@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatNumber, localDigits, toLatinDigits, toPersianDigits } from '@/lib/text/digits';
+import { partsWithCodes } from '@/lib/text/codes';
 import { cleanLine, cleanText, searchText } from '@/lib/text/normalize';
 
 const Z = '\u200c';
@@ -17,6 +18,36 @@ describe('digits', () => {
     expect(localDigits('۱۴۰۵', 'en')).toBe('1405');
     expect(formatNumber(1_234_567, 'fa')).toBe('۱٬۲۳۴٬۵۶۷');
     expect(formatNumber(2n ** 70n, 'en')).toBe('1,180,591,620,717,411,303,424');
+  });
+});
+
+describe('codes in a sentence', () => {
+  const codesIn = (text: string) =>
+    partsWithCodes(text)
+      .filter(({ code }) => code)
+      .map((part) => part.text);
+
+  it('finds what must stay in one piece', () => {
+    expect(codesIn('هودی مدل HD-207، کد TERMEH15 و سفارش SH-1204.')).toEqual([
+      'HD-207',
+      'TERMEH15',
+      'SH-1204',
+    ]);
+    expect(codesIn('به ۰۹۱۲ ۱۲۳ ۴۵۶۷ یا a@b.com پیام بدهید.')).toEqual([
+      '۰۹۱۲ ۱۲۳ ۴۵۶۷',
+      'a@b.com',
+    ]);
+  });
+  it('takes a Latin word before a number, which would change places with it', () => {
+    expect(codesIn('مشکی، L، ۱۲ عدد')).toEqual(['L']);
+  });
+  it('leaves names, amounts and times alone, and loses nothing', () => {
+    for (const text of ['بوتیک Nova Style، تجریش', '۴٬۸۵۰٬۰۰۰ تومان تا ۱۶:۰۰', '']) {
+      expect(codesIn(text)).toEqual([]);
+    }
+    const text = 'HD-207 مشکی، L، ۱۲ عدد';
+    const whole = partsWithCodes(text).map((part) => part.text);
+    expect(whole.join('')).toBe(text);
   });
 });
 

@@ -1,14 +1,15 @@
 import { parseMoney, type Money } from '@/lib/money';
 import { toLatinDigits } from '@/lib/text/digits';
 
-export type VariantCell = { stock: number; price: Money };
+/** `count`: how many pieces are wanted, for example in an order. Never more than the stock. */
+export type VariantCell = { stock: number; price: Money; count?: number };
 export type VariantField = keyof VariantCell;
 /** Row (colour) → column (size) → what is known. A missing cell is a variant that is not made. */
 export type VariantCells = Readonly<
   Record<string, Readonly<Record<string, VariantCell | undefined>>>
 >;
 export type VariantChange = { row: string; column: string } & (
-  { field: 'stock'; value: number } | { field: 'price'; value: Money }
+  { field: 'stock' | 'count'; value: number } | { field: 'price'; value: Money }
 );
 
 /** What people typed, by address. Only cells that were touched. */
@@ -25,14 +26,20 @@ export function readCount(text: string): number | null {
 
 type Read = { ok: true; change: VariantChange } | { ok: false; reason: string };
 
-function read(field: VariantField, row: string, column: string, text: string, old: Money): Read {
-  if (field === 'stock') {
+function read(
+  field: VariantField,
+  row: string,
+  column: string,
+  text: string,
+  old: VariantCell,
+): Read {
+  if (field !== 'price') {
     const value = readCount(text);
-    return value === null
-      ? { ok: false, reason: 'count' }
-      : { ok: true, change: { row, column, field, value } };
+    if (value === null) return { ok: false, reason: 'count' };
+    if (field === 'count' && value > old.stock) return { ok: false, reason: 'tooMany' };
+    return { ok: true, change: { row, column, field, value } };
   }
-  const result = parseMoney(text, old.currency);
+  const result = parseMoney(text, old.price.currency);
   return result.ok
     ? { ok: true, change: { row, column, field, value: result.money } }
     : { ok: false, reason: result.reason };
@@ -46,14 +53,14 @@ export function changesOf(cells: VariantCells, typed: Typed) {
     const [field, row, column] = JSON.parse(address) as [VariantField, string, string];
     const cell = cells[row]?.[column];
     if (!cell) continue;
-    const result = read(field, row, column, text, cell.price);
+    const result = read(field, row, column, text, cell);
     if (!result.ok) wrong.push({ address, field, reason: result.reason });
     else {
       const { change } = result;
       const same =
-        change.field === 'stock'
-          ? change.value === cell.stock
-          : change.value.amount === cell.price.amount;
+        change.field === 'price'
+          ? change.value.amount === cell.price.amount
+          : change.value === (cell[change.field] ?? 0);
       if (!same) changes.push(change);
     }
   }

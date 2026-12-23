@@ -13,6 +13,10 @@ export const codes = {
   tracking: 'RX 4821 0937 55 IR',
   coupon: 'TERMEH15',
   model: 'HD-207',
+  orderTwo: 'SH-1206',
+  file: 'MA-1187',
+  fileTwo: 'MA-1202',
+  fileOld: 'MA-1093',
 } as const;
 
 const toman = (amount: bigint) => money(amount * 10n, 'IRR');

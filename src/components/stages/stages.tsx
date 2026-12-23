@@ -18,7 +18,7 @@ import { Menu } from '@/components/ui/menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs } from '@/components/ui/tabs';
 import { useAct, type Answer } from '@/components/ui/use-act';
-import { MoneyText } from '@/components/ui/values';
+import { mixed, MixedText, MoneyText } from '@/components/ui/values';
 import { WithState, type LoadState } from '@/components/ui/with-state';
 import { useT } from '@/lib/i18n/client';
 import { directionOf } from '@/lib/i18n/locale';
@@ -281,6 +281,11 @@ function Card({ card, stages, hintId, move, compact }: CardProps) {
     event.preventDefault();
     if (to) move!(card, to);
   }
+  const badge = (
+    <span className="shrink-0">
+      <Badge tone="warning">{t('ui.stages.late')}</Badge>
+    </span>
+  );
   return (
     <article className="grid grid-cols-1 gap-2 rounded-md border border-border bg-surface-1 p-3">
       <div className="flex items-start gap-2">
@@ -288,21 +293,19 @@ function Card({ card, stages, hintId, move, compact }: CardProps) {
           <Title className="font-medium">
             {href ? (
               <NextLink href={href} draggable={false} className="hover:text-accent hover:underline">
-                {title}
+                <MixedText>{title}</MixedText>
               </NextLink>
             ) : (
-              title
+              <MixedText>{title}</MixedText>
             )}
           </Title>
           {customer && <p className="text-sm text-secondary">{customer}</p>}
         </div>
-        {late && (
-          <span className="shrink-0">
-            <Badge tone="warning">{t('ui.stages.late')}</Badge>
-          </span>
-        )}
+        {/* In the narrow column of the board the name needs the whole line. */}
+        {late && !compact && badge}
       </div>
-      {next && <p className="text-sm">{next}</p>}
+      {next && <p className="text-sm">{mixed(next)}</p>}
+      {late && compact && badge}
       <div className="flex flex-wrap items-end gap-x-1">
         <p className="grid min-w-0 text-sm text-secondary">
           {amount && (

@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
 import { Segments } from '@/components/shell/segments';
-import { compare, words } from '@/messages/preview';
+import { business, compare, words } from '@/messages/preview';
 import { BrandTry } from './brand';
+import { hrefOf as businessHref } from './business/names';
 import { Mock } from './prototype';
 import { ThemeButton } from './theme';
 import { DIRECTIONS, hrefOf, SCREENS, type Direction, type Screen, type View } from './view';
@@ -25,6 +26,13 @@ export function Compare() {
           <h1 className="text-xl lg:text-2xl">{compare.title}</h1>
           <ThemeButton className="grid size-control shrink-0 place-items-center rounded-md border border-field-border" />
         </div>
+        <section className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-md bg-surface-2 p-4">
+          <div className="grid gap-1">
+            <h2 className="text-lg">{business.title}</h2>
+            <p className="max-w-2xl text-secondary">{business.intro}</p>
+          </div>
+          <ButtonLink href={businessHref({ screen: 'home' })}>{business.open}</ButtonLink>
+        </section>
         <p className="max-w-2xl text-secondary">{compare.text}</p>
         <div className="flex flex-wrap gap-3">
           <Segments

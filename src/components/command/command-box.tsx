@@ -10,6 +10,7 @@ import { cx } from '@/components/ui/cx';
 import { backdropClass } from '@/components/ui/overlay';
 import { itemClass } from '@/components/ui/popup';
 import { useAct, type Answer } from '@/components/ui/use-act';
+import { MixedText } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 import { cleanLine } from '@/lib/text/normalize';
 
@@ -31,6 +32,8 @@ type CommandBoxProps = {
   /** Gives the words to the Team lead as an order. It stays open and shows a problem. */
   onAsk?: (text: string) => Answer;
   className?: string;
+  /** Says what it is also on a phone, where it is only an icon in the bar of a frame. */
+  labelled?: boolean;
 };
 
 type Found = { text: string; groups: readonly CommandGroup[] } | { text: string; failed: true };
@@ -43,7 +46,7 @@ const ASK = 'ask';
  * «چه کاری انجام بدهم؟»: finds a customer, an order or a page, or gives the words to the Team lead.
  * It opens with its button, or with Ctrl+K (Cmd+K) from everywhere. Put it once in a frame.
  */
-export function CommandBox({ start, onSearch, onAsk, className }: CommandBoxProps) {
+export function CommandBox({ start, onSearch, onAsk, className, labelled }: CommandBoxProps) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -123,7 +126,9 @@ export function CommandBox({ start, onSearch, onAsk, className }: CommandBoxProp
             className={cx('justify-start font-normal', className)}
           >
             <Search aria-hidden />
-            <span className="grow text-start max-lg:sr-only">{t('ui.command.label')}</span>
+            <span className={cx('grow text-start', !labelled && 'max-lg:sr-only')}>
+              {t('ui.command.label')}
+            </span>
             <kbd
               aria-hidden
               dir="ltr"
@@ -202,7 +207,9 @@ export function CommandBox({ start, onSearch, onAsk, className }: CommandBoxProp
                       >
                         {entry.item?.icon}
                         <span className="min-w-0 grow">
-                          <span className="block">{entry.label}</span>
+                          <span className="block">
+                            <MixedText>{entry.label}</MixedText>
+                          </span>
                           {entry.item?.detail && (
                             <span className="block text-xs text-secondary">
                               <bdi>{entry.item.detail}</bdi>

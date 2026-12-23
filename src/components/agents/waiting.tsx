@@ -22,7 +22,7 @@ export function WaitingCount({ count, className }: { count: number; className?: 
   return (
     <span
       className={cx(
-        'inline-grid h-5 min-w-5 place-items-center rounded-lg bg-waiting px-1.5 text-xs leading-none font-medium text-on-waiting',
+        'inline-grid h-5 min-w-5 place-items-center rounded-lg bg-waiting px-1.5 text-xs leading-none font-medium whitespace-nowrap text-on-waiting',
         className,
       )}
     >

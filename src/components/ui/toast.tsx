@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useT } from '@/lib/i18n/client';
 import { Button } from './button';
+import { MixedText } from './values';
 
 type Toast = {
   text: string;
@@ -83,7 +84,9 @@ function ToastCard({
         aria-hidden
         className={`size-5 shrink-0 ${tone === 'problem' ? 'text-danger' : 'text-success'}`}
       />
-      <p className="grow py-2">{toast.text}</p>
+      <p className="grow py-2">
+        <MixedText>{toast.text}</MixedText>
+      </p>
       {action && (
         <Button
           variant="quiet"

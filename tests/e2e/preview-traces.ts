@@ -25,6 +25,7 @@ const texts = textsOf(preview)
 export const TRACES: readonly string[] = [
   ...texts,
   ...Object.values(codes),
+  '/preview/business/',
   'app/preview',
   'src/preview',
   'preview.tsx',

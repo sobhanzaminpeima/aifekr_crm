@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { IconButton } from '@/components/ui/icon-button';
 import { Menu, type MenuItem } from '@/components/ui/menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { MixedText } from '@/components/ui/values';
 import { WithState, type LoadState } from '@/components/ui/with-state';
 import { useT } from '@/lib/i18n/client';
 
@@ -83,7 +84,9 @@ export function CustomerHeader(props: CustomerHeaderProps) {
               <p className="text-sm text-secondary">{t('ui.customer.next')}</p>
               {next ? (
                 <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <strong className="font-medium">{next.text}</strong>
+                  <strong className="font-medium">
+                    <MixedText>{next.text}</MixedText>
+                  </strong>
                   {next.when && <span className="text-sm text-secondary">{next.when}</span>}
                   {next.late && <Badge tone="warning">{t('ui.customer.late')}</Badge>}
                 </p>

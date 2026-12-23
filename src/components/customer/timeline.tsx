@@ -16,6 +16,7 @@ import { Seal, type AgentInfo } from '@/components/agents/seal';
 import { Button, TextLink } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAct, type Answer } from '@/components/ui/use-act';
+import { mixed } from '@/components/ui/values';
 import { WithState, type LoadState } from '@/components/ui/with-state';
 import { useT } from '@/lib/i18n/client';
 import { dayIn, formatTime, type Day } from '@/lib/time';
@@ -134,8 +135,8 @@ function Entry({ entry, zone }: { entry: TimelineEntry; zone: string }) {
         <span className="sr-only">{t(`ui.timeline.kinds.${kind}`)}</span>
       </span>
       <div className="grid min-w-0 grow gap-1 pt-1">
-        <p className="font-medium">{title}</p>
-        {text && <div className="text-sm text-secondary">{text}</div>}
+        <p className="font-medium">{mixed(title)}</p>
+        {text && <div className="text-sm text-secondary">{mixed(text)}</div>}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary">
           <time dateTime={at.toISOString()}>
             <bdi>{formatTime(at, t.locale, zone)}</bdi>

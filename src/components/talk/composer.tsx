@@ -6,6 +6,7 @@ import { Seal, type AgentInfo } from '@/components/agents/seal';
 import { waitingEdge, waitingSurface, WaitingText } from '@/components/agents/waiting';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
+import { mixed } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 
 type AnsweringProps = {
@@ -13,8 +14,8 @@ type AnsweringProps = {
   /** `draft`: the agent has written, a person decides. */
   who: 'you' | 'agent' | 'draft';
   busy?: boolean;
-  /** True: the person takes over. False: the agent answers again. */
-  onChange: (mine: boolean) => void;
+  /** True: the person takes over. False: the agent answers again. Without it there is no choice. */
+  onChange?: (mine: boolean) => void;
   className?: string;
 };
 
@@ -31,9 +32,11 @@ export function Answering({ agent, who, busy, onChange, className }: AnsweringPr
         {who === 'agent' && t('ui.talk.answering', name)}
         {who === 'draft' && t('ui.talk.draftFor', name)}
       </p>
-      <Button busy={busy} onClick={() => onChange(!mine)}>
-        {mine ? t('ui.talk.giveBack', name) : t('ui.talk.takeOver')}
-      </Button>
+      {onChange && (
+        <Button busy={busy} onClick={() => onChange(!mine)}>
+          {mine ? t('ui.talk.giveBack', name) : t('ui.talk.takeOver')}
+        </Button>
+      )}
     </div>
   );
 }
@@ -90,7 +93,7 @@ export function Composer(props: ComposerProps) {
         <div className="flex items-start gap-2.5 text-sm">
           <Seal agent={unsure.agent.seal} size="sm" />
           <p>
-            {t('ui.talk.unsure')} <span className="text-secondary">{unsure.why}</span>
+            {t('ui.talk.unsure')} <span className="text-secondary">{mixed(unsure.why)}</span>
           </p>
         </div>
       )}
@@ -143,7 +146,8 @@ export function Composer(props: ComposerProps) {
       )}
       {draft?.why && (
         <p className="text-sm text-secondary">
-          <strong className="font-medium text-primary">{t('ui.slip.why')}</strong> {draft.why}
+          <strong className="font-medium text-primary">{t('ui.slip.why')}</strong>{' '}
+          {mixed(draft.why)}
         </p>
       )}
       <div

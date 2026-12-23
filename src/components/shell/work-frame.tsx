@@ -25,6 +25,8 @@ type WorkFrameProps = {
   banner?: ReactNode;
   /** The page fills the window and scrolls inside its own columns, as messages do. */
   fill?: boolean;
+  /** The page takes the whole width of the frame, as a board with many columns does. */
+  wide?: boolean;
   children: ReactNode;
 };
 
@@ -39,7 +41,10 @@ const bars: Record<Exclude<Area, 'business'>, string> = {
  * are. The bar of the partner has the colour of the reseller, see <BrandStyle>.
  */
 export function WorkFrame(props: WorkFrameProps) {
-  const { t, area, place, groups, preferences, command, tools, banner, fill, children } = props;
+  const { t, area, place, groups, preferences, command, tools, banner, fill, wide, children } =
+    props;
+  const width = !fill && !wide && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl');
+  const side = wide ? 'lg:px-6' : 'lg:px-12';
   return (
     <ToastProvider>
       <div
@@ -78,8 +83,9 @@ export function WorkFrame(props: WorkFrameProps) {
               {banner}
               <div
                 className={cx(
-                  'mx-auto flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-1 lg:border-b-0 lg:px-12 lg:pt-4',
-                  !fill && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl'),
+                  'mx-auto flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-1 lg:border-b-0 lg:pt-4',
+                  side,
+                  width,
                   !command && !tools && 'lg:hidden',
                 )}
               >
@@ -100,8 +106,8 @@ export function WorkFrame(props: WorkFrameProps) {
                 'w-full min-w-0 outline-none',
                 fill
                   ? 'flex min-h-0 grow flex-col [--frame-bottom:0px]'
-                  : 'mx-auto px-4 pt-6 pb-[calc(var(--frame-bottom)+3rem)] lg:px-12 lg:pt-8',
-                !fill && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl'),
+                  : cx('mx-auto px-4 pt-6 pb-[calc(var(--frame-bottom)+3rem)] lg:pt-8', side),
+                width,
               )}
             >
               {children}

@@ -20,6 +20,9 @@ export const placeClass = (look: NavLook, current = false): string =>
     current && look !== 'words' && 'bg-accent-soft',
   );
 
+/** An address may carry a choice, such as a saved view. The place is only its path. */
+const pathOf = (href: string): string => href.split('?')[0]!;
+
 type NavLinksProps = {
   items: readonly NavItem[];
   look: NavLook;
@@ -30,8 +33,10 @@ type NavLinksProps = {
 
 export function NavLinks({ items, look, home, onGo }: NavLinksProps) {
   const path = usePathname();
+  const first = pathOf(home);
   return items.map(({ href, label, icon, waiting = 0 }) => {
-    const current = path === href || (href !== home && path.startsWith(`${href}/`));
+    const place = pathOf(href);
+    const current = path === place || (place !== first && path.startsWith(`${place}/`));
     return (
       <li key={href}>
         <NextLink

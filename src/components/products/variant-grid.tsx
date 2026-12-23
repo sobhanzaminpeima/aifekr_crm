@@ -1,6 +1,13 @@
 'use client';
 
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Segments } from '@/components/shell/segments';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
@@ -32,6 +39,11 @@ type VariantGridProps = {
   fields?: readonly VariantField[];
   /** Without it the grid is only for reading. Gets only what is really different. */
   onSave?: (changes: VariantChange[]) => Answer;
+  /** What stands in the cells before the person writes, for example what a customer has asked for. */
+  initial?: Typed;
+  /** The button and the line beside it, when they are not about saving: «ثبت سفارش», «۳ عدد». */
+  saveLabel?: string;
+  summary?: (changes: readonly VariantChange[]) => ReactNode;
   state?: LoadState;
   emptyAction?: ReactNode;
 };
@@ -49,17 +61,22 @@ const KEYS: Record<string, [row: number, column: number]> = {
  */
 export function VariantGrid(props: VariantGridProps) {
   const { rows, columns, cells, fields = ['stock', 'price'], onSave, state, emptyAction } = props;
+  const { initial = {}, saveLabel, summary } = props;
   const t = useT();
+  const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const [field, setField] = useState<VariantField>(fields[0] ?? 'stock');
-  const [typed, setTyped] = useState<Typed>({});
+  const [typed, setTyped] = useState<Typed>(initial);
   const [fill, setFill] = useState('');
   const [saved, setSaved] = useState(false);
   const { act, busy, problem, setProblem } = useAct();
   const { changes, wrong } = changesOf(cells, typed);
 
   const shown = (cell: VariantCell) =>
-    field === 'stock' ? formatNumber(cell.stock, t.locale) : formatAmount(cell.price, t.locale);
+    field === 'price'
+      ? formatAmount(cell.price, t.locale)
+      : formatNumber(cell[field] ?? 0, t.locale);
+  const wanted = field === 'count';
   function write(more: Record<string, string>) {
     setSaved(false);
     setProblem(undefined);
@@ -144,12 +161,12 @@ export function VariantGrid(props: VariantGridProps) {
   }
   const wrongHere = wrong.find((one) => one.field === field);
   const reasonText = (reason: string) =>
-    reason === 'count'
-      ? t('ui.variants.countProblem')
+    reason === 'count' || reason === 'tooMany'
+      ? t(`ui.variants.${reason === 'count' ? 'countProblem' : 'tooMany'}`)
       : t(
           `ui.amount.problems.${reason === 'empty' ? 'format' : (reason as 'format' | 'negative')}`,
         );
-  const cellClass = field === 'stock' ? '@2xl:min-w-20' : '@2xl:min-w-32';
+  const cellClass = field === 'price' ? '@2xl:min-w-32' : '@2xl:min-w-20';
   return (
     <WithState
       t={t}
@@ -180,7 +197,7 @@ export function VariantGrid(props: VariantGridProps) {
               onChange={setField}
             />
           )}
-          {onSave && (
+          {onSave && !wanted && (
             <form
               className="flex min-w-0 flex-wrap items-center gap-2"
               onSubmit={(event) => {
@@ -280,18 +297,24 @@ export function VariantGrid(props: VariantGridProps) {
                             {t('ui.variants.missing')}
                           </span>
                         )}
+                        {cell && wanted && cell.stock === 0 && (
+                          <span className="flex min-h-control items-center justify-center rounded-sm bg-surface-2 px-1 text-xs text-secondary">
+                            {t('ui.variants.none')}
+                          </span>
+                        )}
                         {cell && !onSave && (
                           <span className="flex min-h-control items-center justify-center">
                             {shown(cell)}
                           </span>
                         )}
-                        {cell && onSave && (
+                        {cell && onSave && !(wanted && cell.stock === 0) && (
                           <input
                             data-cell={`${r},${c}`}
                             aria-label={t('ui.variants.cell', {
                               row: row.name,
                               column: column.name,
                             })}
+                            aria-describedby={wanted ? `${id}-${r}-${c}` : undefined}
                             aria-invalid={isWrong || undefined}
                             inputMode="numeric"
                             autoComplete="off"
@@ -307,6 +330,14 @@ export function VariantGrid(props: VariantGridProps) {
                             )}
                           />
                         )}
+                        {cell && wanted && cell.stock > 0 && (
+                          <span
+                            id={`${id}-${r}-${c}`}
+                            className="block pt-0.5 text-center text-xs text-secondary"
+                          >
+                            {t('ui.variants.inStock', { count: cell.stock })}
+                          </span>
+                        )}
                       </td>
                     );
                   })}
@@ -317,9 +348,11 @@ export function VariantGrid(props: VariantGridProps) {
         </div>
         {onSave && (
           <div className="grid gap-2">
-            <p className="hidden text-sm text-secondary pointer-fine:block">
-              {t('ui.variants.paste')}
-            </p>
+            {!wanted && (
+              <p className="hidden text-sm text-secondary pointer-fine:block">
+                {t('ui.variants.paste')}
+              </p>
+            )}
             {(problem ?? wrongHere) && (
               <p role="alert" className="text-sm text-danger">
                 {problem ?? reasonText(wrongHere!.reason)}
@@ -332,7 +365,7 @@ export function VariantGrid(props: VariantGridProps) {
                 disabled={changes.length + wrong.length === 0}
                 onClick={save}
               >
-                {t('ui.variants.save')}
+                {saveLabel ?? t('ui.variants.save')}
               </Button>
               {Object.keys(typed).length > 0 && (
                 <Button
@@ -348,7 +381,10 @@ export function VariantGrid(props: VariantGridProps) {
               )}
               <p role="status" className="text-sm text-secondary">
                 {wrong.length > 0 && `${t('ui.variants.wrong', { count: wrong.length })} `}
-                {changes.length > 0 && t('ui.variants.changed', { count: changes.length })}
+                {summary?.(changes)}
+                {!summary &&
+                  changes.length > 0 &&
+                  t('ui.variants.changed', { count: changes.length })}
                 {saved && t('ui.variants.saved')}
               </p>
             </div>

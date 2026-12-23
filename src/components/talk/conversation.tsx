@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAct, type Answer } from '@/components/ui/use-act';
+import { mixed } from '@/components/ui/values';
 import { WithState, type LoadState } from '@/components/ui/with-state';
 import { useT } from '@/lib/i18n/client';
 import { directionOfText } from '@/lib/text/direction';
@@ -142,7 +143,7 @@ function Said({ message, zone, onUndo, onRetry }: ConversationProps & { message:
           dir={directionOfText(text)}
           className={cx('whitespace-pre-line', theirs ? theirBubble : ourBubble)}
         >
-          {shown ?? text}
+          {mixed(shown ?? text)}
         </p>
         <div className="flex flex-wrap items-center gap-x-2 text-xs text-secondary">
           <p>

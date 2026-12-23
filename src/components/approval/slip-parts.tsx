@@ -5,6 +5,7 @@ import { useEffect, useRef, type ComponentProps, type ReactNode } from 'react';
 import { Seal, type AgentInfo } from '@/components/agents/seal';
 import { Button } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
+import { mixed, MixedText } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 
 /*
@@ -74,14 +75,14 @@ export function SlipWhy({ why, source }: { why: ReactNode; source?: ReactNode })
   return (
     <div className="text-sm text-secondary">
       <p>
-        <strong className="font-medium text-primary">{t('ui.slip.why')}</strong> {why}
+        <strong className="font-medium text-primary">{t('ui.slip.why')}</strong> {mixed(why)}
       </p>
       {source && (
         <details>
           <summary className="flex min-h-control w-fit items-center underline underline-offset-4">
             {t('ui.slip.source')}
           </summary>
-          <div>{source}</div>
+          <div>{mixed(source)}</div>
         </details>
       )}
     </div>
@@ -207,12 +208,12 @@ export function SlipResult(props: SlipResultProps) {
       <Icon aria-hidden className={cx('size-5 shrink-0', yes ? 'text-success' : 'text-muted')} />
       <div className="min-w-0 grow">
         <p className="font-medium">
-          {topic}
+          <MixedText>{topic}</MixedText>
           {yes && changed && (
             <span className="font-normal text-secondary"> ({t('ui.slip.changed')})</span>
           )}
         </p>
-        <p className="text-sm text-secondary">{text}</p>
+        <p className="text-sm text-secondary">{mixed(text)}</p>
         <p role="alert" className="text-sm text-danger empty:hidden">
           {problem}
         </p>

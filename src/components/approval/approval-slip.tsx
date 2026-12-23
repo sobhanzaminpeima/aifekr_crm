@@ -7,6 +7,7 @@ import { cx } from '@/components/ui/cx';
 import { Skeleton } from '@/components/ui/skeleton';
 import { TextArea, TextField } from '@/components/ui/text-field';
 import { useAct, type Answer } from '@/components/ui/use-act';
+import { mixed, MixedText } from '@/components/ui/values';
 import { useT } from '@/lib/i18n/client';
 import {
   BeforeAfter,
@@ -160,14 +161,14 @@ export function ApprovalSlip(props: ApprovalSlipProps) {
             level={level}
             className={large ? 'text-xl @4xl:text-2xl' : 'text-lg @4xl:text-xl'}
           >
-            {props.ask}
+            <MixedText>{props.ask}</MixedText>
           </SlipAsk>
         </div>
         {props.facts && (
           <SlipFacts facts={props.facts} note={again ? t('ui.slip.noUndo') : undefined} />
         )}
         <div className="grid gap-2">
-          {props.to && <p className="text-sm text-secondary">{props.to}</p>}
+          {props.to && <p className="text-sm text-secondary">{mixed(props.to)}</p>}
           {content.kind === 'change' && (
             <BeforeAfter
               before={content.before}
@@ -176,8 +177,7 @@ export function ApprovalSlip(props: ApprovalSlipProps) {
           )}
           {content.kind === 'message' && !editing && (
             <p className="text-md leading-body whitespace-pre-line">
-              {/* The owner's own words are shown as written. */}
-              {changed ? value : (content.shown ?? content.text)}
+              {mixed(changed ? value : (content.shown ?? content.text))}
             </p>
           )}
           {editing && field && edit?.kind === 'text' && <TextArea {...field} rows={5} />}

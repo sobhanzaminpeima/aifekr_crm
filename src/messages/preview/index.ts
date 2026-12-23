@@ -3,7 +3,10 @@
  * are not part of messagesOf, so the production build does not have them. Only src/preview may
  * import this folder.
  */
+export { business } from './business';
+export { clinic } from './clinic';
 export { compare } from './compare';
 export { groups } from './groups';
+export { law } from './law';
 export { shop } from './shop';
 export { words } from './words';

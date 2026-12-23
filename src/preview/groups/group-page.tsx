@@ -4,6 +4,7 @@ import { LayoutGrid } from 'lucide-react';
 import NextLink from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { ComponentType } from 'react';
+import { cx } from '@/components/ui/cx';
 import type { LoadState } from '@/components/ui/with-state';
 import { groups as text } from '@/messages/preview';
 import { ThemeButton } from '../theme';
@@ -80,7 +81,14 @@ export function GroupPage({ group }: { group: Group }) {
         </select>
         <ThemeButton className={place} />
       </nav>
-      <main id="content" className="mx-auto grid max-w-6xl gap-8 px-4 pt-6 pb-16 lg:px-10 lg:pt-10">
+      <main
+        id="content"
+        className={cx(
+          'mx-auto grid gap-8 px-4 pt-6 pb-16 lg:pt-10',
+          // A board uses the whole width, as in the wide frame.
+          group === 'stages' ? 'lg:px-6' : 'max-w-6xl lg:px-10',
+        )}
+      >
         <h1 className="sr-only">{text.names[group]}</h1>
         <Page key={state} state={state} load={load} />
       </main>

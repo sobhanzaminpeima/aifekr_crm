@@ -164,6 +164,17 @@ describe('variant grid', () => {
     expect(bad.changes).toEqual([]);
     expect(bad.wrong).toMatchObject([{ field: 'price', reason: 'negative' }]);
   });
+  it('an order starts at zero and never takes more than there is', () => {
+    const stock = cells.red!.s!.stock;
+    const at = addressOf('count', 'red', 's');
+    expect(changesOf(cells, { [at]: '0' })).toEqual({ changes: [], wrong: [] });
+    expect(changesOf(cells, { [at]: String(stock) }).changes).toEqual([
+      { row: 'red', column: 's', field: 'count', value: stock },
+    ]);
+    expect(changesOf(cells, { [at]: String(stock + 1) }).wrong).toMatchObject([
+      { field: 'count', reason: 'tooMany' },
+    ]);
+  });
   it('reads cells of Excel', () => {
     expect(readSheet('1\t2\r\n3\t \r\n')).toEqual([
       ['1', '2'],

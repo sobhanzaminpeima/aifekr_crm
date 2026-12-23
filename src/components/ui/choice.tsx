@@ -54,10 +54,12 @@ type RadioGroupProps = FieldInfo & {
   options: readonly { value: string; label: string; disabled?: boolean }[];
   defaultValue?: string;
   required?: boolean;
+  /** For a choice that works at once, without a form. */
+  onChange?: (value: string) => void;
 };
 
 export function RadioGroup(props: RadioGroupProps) {
-  const { name, label, hint, error, options, defaultValue, required } = props;
+  const { name, label, hint, error, options, defaultValue, required, onChange } = props;
   const { control, notes } = useField({ name, hint, error }, required);
   return (
     <fieldset
@@ -77,6 +79,7 @@ export function RadioGroup(props: RadioGroupProps) {
             defaultChecked={option.value === defaultValue}
             disabled={option.disabled}
             required={required}
+            onChange={() => onChange?.(option.value)}
             className={box}
           />
           {option.label}
