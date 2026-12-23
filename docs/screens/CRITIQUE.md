@@ -26,7 +26,7 @@ The pictures in this folder are the main screens after the fixes. In the pairs b
 | 16 | **Text at 200%:** more than ten pages scrolled sideways or lost text at 360 px, and the fixed bars covered most of a low window. | Grids, tables, the cart and the bars now wrap or get simpler. In a window lower than 32 rem the bars scroll away with the page. | every page test |
 | 17 | **Slow phone, touch:** opening the sizes at the till took up to 216 ms, more than the limit of 200. | The touched button changes at once and the drawer follows (about 100 ms to the first answer). | `speed.spec.ts` |
 | 18 | **Keyboard, phone:** a field that got the focus could stand behind the fixed save button. | Everything that gets the focus keeps a distance from the bars. | `tasks.spec.ts` |
-| 19 | **Slow phone:** home jumped when the font came (layout shift 0.20, limit 0.1). | The font shown until then has the measured width and height of Vazirmatn (0.07). | `speed.spec.ts` |
+| 19 | **Slow phone:** home jumped when the font came (layout shift 0.20, limit 0.1). | The font shown until then has the measured width and height of Vazirmatn (0.07). | `speed.spec.ts`, `fonts.spec.ts` |
 
 ![Home, phone](critique/home-360.webp)
 ![Product page, phone](critique/product-360.webp)
@@ -50,7 +50,7 @@ The pictures in this folder are the main screens after the fixes. In the pairs b
 - On a dark page, black clothes in the till are only an outline.
 - A list of only a few products has much empty space at 1440 px.
 - After somebody approves a slip or sends a message, the next one takes its place, and what is below moves. The speed test prints this but does not judge it, because the person asked for it.
-- The fitted font until Vazirmatn comes exists for Windows and Linux. Android has neither of the two fonts, so the first visit there can still jump. This needs a real phone.
+- The font shown until Vazirmatn comes is fitted for Windows, Linux and the fonts of Android itself, measured with their real files on a computer. A maker of phones may use another Persian font, which is not fitted, so the first visit there can still jump. This needs real phones.
 
 ## What is checked, and where
 

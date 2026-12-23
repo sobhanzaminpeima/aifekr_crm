@@ -5,7 +5,12 @@
  * Persian text in the size of Vazirmatn until Vazirmatn has come, or lines would break in other
  * places and the page would jump. `size-adjust` is the measured width of our own texts in the two
  * fonts, and the other two are the ascent (102.5%) and descent (53.7%) of Vazirmatn divided by it.
- * next/font does this only for Latin letters. Android has neither font.
+ * next/font does this only for Latin letters, and only for Arial. tests/e2e-preview/fonts.spec.ts
+ * measures every font here that the computer has.
+ *
+ * Windows has Tahoma. Android 10 to 17 has Noto Naskh Arabic and its UI variant, with the same
+ * widths. UI stands first because Android 17 also holds a newer Noto Naskh Arabic with other widths,
+ * for later. Linux has DejaVu Sans or FreeSerif. Bold has a face of its own where its widths differ.
  */
 @font-face {
   font-family: 'Tahoma like Vazirmatn';
@@ -17,12 +22,74 @@
   line-gap-override: 0%;
 }
 @font-face {
+  font-family: 'Naskh like Vazirmatn';
+  src: local('Noto Naskh Arabic UI'), local('Noto Naskh Arabic');
+  font-weight: 400;
+  unicode-range: U+0600-06FF, U+200C-200E;
+  size-adjust: 111.7%;
+  ascent-override: 91.8%;
+  descent-override: 48.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Naskh like Vazirmatn';
+  src: local('Noto Naskh Arabic UI Bold'), local('Noto Naskh Arabic Bold');
+  font-weight: 700;
+  unicode-range: U+0600-06FF, U+200C-200E;
+  size-adjust: 107.6%;
+  ascent-override: 95.3%;
+  descent-override: 49.9%;
+  line-gap-override: 0%;
+}
+@font-face {
   font-family: 'DejaVu like Vazirmatn';
   src: local('DejaVu Sans');
   unicode-range: U+0600-06FF, U+200C-200E;
   size-adjust: 92.7%;
   ascent-override: 110.6%;
   descent-override: 57.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'FreeSerif like Vazirmatn';
+  src: local('FreeSerif');
+  font-weight: 400;
+  unicode-range: U+0600-06FF, U+200C-200E;
+  size-adjust: 117%;
+  ascent-override: 87.6%;
+  descent-override: 45.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'FreeSerif like Vazirmatn';
+  src: local('FreeSerif Bold');
+  font-weight: 700;
+  unicode-range: U+0600-06FF, U+200C-200E;
+  size-adjust: 112.4%;
+  ascent-override: 91.2%;
+  descent-override: 47.8%;
+  line-gap-override: 0%;
+}
+/*
+ * The same for Latin letters and for the spaces between Persian words, where Arial is missing:
+ * Roboto of Android and Liberation Sans of Linux.
+ */
+@font-face {
+  font-family: 'Roboto like Vazirmatn';
+  src: local('Roboto');
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2026;
+  size-adjust: 107%;
+  ascent-override: 95.8%;
+  descent-override: 50.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Liberation like Vazirmatn';
+  src: local('Liberation Sans');
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2026;
+  size-adjust: 96%;
+  ascent-override: 106.8%;
+  descent-override: 55.9%;
   line-gap-override: 0%;
 }
 

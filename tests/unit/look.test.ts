@@ -72,6 +72,40 @@ it('has the lapis colours of DESIGN section 2', () => {
   expect(tokens).not.toContain('glass');
 });
 
+/**
+ * The fonts that are shown until Vazirmatn has come. No computer has all of them, so this checks the
+ * sums for each; tests/e2e-preview/fonts.spec.ts measures those that the computer has.
+ */
+describe('fonts fitted to Vazirmatn', () => {
+  const faces = [
+    ...readFileSync('src/styles/theme.css', 'utf8').matchAll(/@font-face \{([^}]*)\}/g),
+  ].map(([, body]) => {
+    const value = (name: string) => new RegExp(`${name}: ([^;]+);`).exec(body!)?.[1] ?? '';
+    return { family: value('font-family'), value };
+  });
+  const stack = /--font-body:([^;]*);/.exec(tokens)![1]!;
+
+  it.each(faces)('$family is as high as Vazirmatn and in use', ({ family, value }) => {
+    const size = parseFloat(value('size-adjust')) / 100;
+    expect(Math.abs(parseFloat(value('ascent-override')) * size - 102.5)).toBeLessThan(0.2);
+    expect(Math.abs(parseFloat(value('descent-override')) * size - 53.7)).toBeLessThan(0.2);
+    // The Latin file of Vazirmatn comes before any font for Latin letters, and after all others.
+    const latin = value('unicode-range').startsWith('U+0020');
+    expect(stack).toContain(family);
+    expect(stack.indexOf(family) > stack.indexOf('var(--font-latin)')).toBe(latin);
+  });
+
+  it('are there for Windows, Android and Linux', () => {
+    const sources = faces.map(({ value }) => value('src')).join();
+    for (const font of ['Tahoma', 'Noto Naskh Arabic UI', 'Noto Naskh Arabic UI Bold', 'Roboto']) {
+      expect(sources).toContain(`local('${font}')`);
+    }
+    for (const font of ['DejaVu Sans', 'FreeSerif', 'FreeSerif Bold', 'Liberation Sans']) {
+      expect(sources).toContain(`local('${font}')`);
+    }
+  });
+});
+
 const AGENTS = ['teal', 'olive', 'ochre', 'plum', 'rose', 'stone'];
 
 it.each(AGENTS)('the seal colour %s is readable, and so are texts on it', (name) => {
