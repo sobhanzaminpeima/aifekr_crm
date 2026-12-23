@@ -391,6 +391,7 @@ describe('a session', () => {
     expect(await sessions.open(token)).toEqual({
       sessionId: expect.any(String),
       userId,
+      provedNow: true,
       name: null,
       businessId: null,
     });
@@ -551,7 +552,7 @@ describe('a session', () => {
     await status('active');
     for (const { token } of [one, two, over]) expect(await sessions.open(token)).toBeNull();
     const ended = (reason: string) => [
-      { action: 'sign_in.success', actorType: 'user', after: null },
+      { action: 'sign_in.success', actorType: 'user', after: { provedWith: 'phone_code' } },
       {
         action: 'session.end',
         actorType: reason === 'sign_out' ? 'user' : 'system',

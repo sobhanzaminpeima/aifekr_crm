@@ -163,19 +163,33 @@ describe('the database refuses', () => {
     }
   });
 
-  it('the application to change a member or a role', async () => {
+  it('the application to change more of a member, a role or a person than it needs', async () => {
     const app = await connect('app');
     try {
       await rolledBack(app, async () => {
         await setTenant(app, a);
         for (const sql of [
-          `update "Membership" set "role" = 'owner'`,
-          `update "CustomRole" set "actions" = '{}'`,
+          'update "Membership" set "userId" = "userId"',
+          'update "Membership" set "businessId" = "businessId"',
+          'delete from "Membership"',
+          `insert into "Membership" ("businessId", "userId", "role") values ('${a}', '${a}', 'owner')`,
+          `insert into "Business" ("id", "name", "region") values ('${a}', 'x', 'iran')`,
+          `update "Business" set "status" = 'active'`,
+          'update "CustomRole" set "businessId" = "businessId"',
+          'delete from "CustomRole"',
+          'update "Branch" set "createdById" = null',
+          'delete from "Branch"',
+          'update "Invitation" set "phone" = null',
+          'delete from "Invitation"',
           `update "User" set "phone" = null`,
-          'delete from "MembershipBranch"',
+          `update "User" set "status" = 'active'`,
+          'delete from "User"',
+          'update "MembershipBranch" set "branchId" = "branchId"',
         ]) {
           expect(await attempt(app, sql), sql).toEqual({ code: '42501' });
         }
+        // The name belongs to the person: a business cannot change it.
+        expect(await attempt(app, `update "User" set "name" = 'x'`)).toEqual({ rows: 0 });
       });
     } finally {
       await app.end();

@@ -3,6 +3,7 @@ import { attempt, setTenant } from './database';
 import {
   EXTRA_POLICIES,
   FIXTURES,
+  ONLY_FOR_PERSON,
   ONLY_WITHOUT_BUSINESS,
   OTHER_INDEXES,
   WITHOUT_BUSINESS_ID,
@@ -49,10 +50,10 @@ export async function catalogProblems(client: Client): Promise<string[]> {
       if (!WITHOUT_BUSINESS_ID[name]) {
         problems.push(`${name}: has no businessId and is not on the list`);
       }
-      if (ONLY_WITHOUT_BUSINESS.tables.includes(name)) {
+      for (const { tables, policy, condition } of [ONLY_WITHOUT_BUSINESS, ONLY_FOR_PERSON]) {
+        if (!tables.includes(name)) continue;
         if (!enabled) problems.push(`${name}: row-level security is off`);
         if (!forced) problems.push(`${name}: row-level security is not forced`);
-        const { policy, condition } = ONLY_WITHOUT_BUSINESS;
         problems.push(...(await policyProblems(client, oid, name, policy, condition)));
       }
       continue;

@@ -1,7 +1,7 @@
 // Fills the local database with invented data. Safe to run again. Never for production.
 import { existsSync } from 'node:fs';
 import { Client } from 'pg';
-import { writeAudit } from '@/lib/audit';
+import { createBusiness } from '@/lib/business/create';
 import { closeDatabase, openPlatform, withTenant, type Actor } from '@/lib/db';
 import { parseEnv, parseSetupEnv } from '@/lib/env';
 import { addSolarHolidays } from '@/lib/holidays/platform';
@@ -18,16 +18,19 @@ const BUSINESSES = [
     name: 'فروشگاه نمونه بهار',
     region: 'iran',
     branch: 'شعبه‌ی مرکزی',
-    members: { [BOTH]: 'owner' },
+    owner: BOTH,
+    members: {},
   },
   {
     id: '01900000-0000-7000-8000-00000000000b',
     name: 'Example Studio',
     region: 'international',
     branch: 'Main branch',
-    members: { [BOTH]: 'manager', [SECOND]: 'owner' },
+    owner: SECOND,
+    members: { [BOTH]: 'manager' },
   },
 ] as const;
+const INDUSTRY = 'online_business';
 const actor: Actor = { type: 'system', id: 'seed' };
 
 /** Works as the owner of the tables, because the application may not change people and members. */
@@ -61,6 +64,12 @@ async function seedUsers(owner: Client) {
 async function seedMembers(owner: Client) {
   for (const { id, members } of BUSINESSES) {
     await owner.query("select set_config('app.tenant_id', $1, true)", [id]);
+    // More than the free plan, because the modules and more than one person must be seen.
+    await owner.query(
+      `update "Subscription" s set "planId" = p."id", "updatedAt" = now()
+       from "Plan" p where s."businessId" = $1 and p."code" = 'professional'`,
+      [id],
+    );
     for (const [userId, role] of Object.entries(members)) {
       const sql = `insert into "Membership" ("businessId", "userId", "role") values ($1, $2, $3)
         on conflict ("businessId", "userId") do update
@@ -89,28 +98,11 @@ async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   await asOwner(seedUsers);
   await seedHolidays();
-  for (const { id, name, region, branch } of BUSINESSES) {
-    await withTenant({ businessId: id, actor }, async (scope) => {
-      const { count } = await scope.tx.business.createMany({
-        data: [{ id, name, region }],
-        skipDuplicates: true,
-      });
-      // Its id is that of the business, so that a second run finds it.
-      await scope.tx.branch.createMany({
-        data: [
-          { id, businessId: id, name: branch, createdByType: actor.type, createdById: actor.id },
-        ],
-        skipDuplicates: true,
-      });
-      if (count === 1) {
-        await writeAudit(scope, {
-          action: 'business.create',
-          targetType: 'Business',
-          targetId: id,
-          after: { name, region },
-        });
-      }
-    });
+  for (const { id, name, region, branch, owner } of BUSINESSES) {
+    const exists = await withTenant({ businessId: id, actor }, ({ tx }) => tx.business.count());
+    if (exists) continue;
+    const db = { withTenant, newId: async () => id };
+    await createBusiness(db, { userId: owner, name, region, industry: INDUSTRY, branch });
   }
   await asOwner(seedMembers);
   console.log(`Seed is ready: ${BUSINESSES.length} businesses.`);

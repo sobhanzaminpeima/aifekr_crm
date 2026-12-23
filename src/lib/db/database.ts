@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { z } from 'zod';
-import type { ActorType } from './generated/enums';
+import type { ActorType, PhoneChangeStatus } from './generated/enums';
 import { Prisma, type PrismaClient } from './generated/client';
 
 /** Who acts. The audit log records it with every write. */
@@ -8,21 +8,44 @@ export type Actor = { type: ActorType; id: string };
 export type TenantContext = { businessId: string; actor: Actor };
 
 /** The tables of the sign-in. They belong to no business: only withAccounts() reaches them. */
-const SIGN_IN_TABLES = ['session', 'sessionToken', 'signInCode', 'rateCount'] as const;
+const SIGN_IN_TABLES = [
+  'session',
+  'sessionToken',
+  'signInCode',
+  'rateCount',
+  'securityStep',
+  'platformDataKey',
+] as const;
+/** What belongs to one person. Only actAs() of withAccounts() reaches it, for that one person. */
+const PERSON_TABLES = [
+  'userPassword',
+  'authenticator',
+  'recoveryCode',
+  'passkey',
+  'userDevice',
+  'alert',
+  'phoneChange',
+] as const;
+type PersonTable = (typeof PERSON_TABLES)[number];
+const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES];
 
 /**
  * Cannot connect, start another transaction or run SQL that is put together from text, and has no
- * tables of the sign-in. For raw SQL and relations the database refuses those as well.
+ * tables of the sign-in or of a person. For raw SQL and relations the database refuses those as well.
  */
 export type TenantClient = Omit<
   Prisma.TransactionClient,
-  '$transaction' | '$queryRawUnsafe' | '$executeRawUnsafe' | (typeof SIGN_IN_TABLES)[number]
+  | '$transaction'
+  | '$queryRawUnsafe'
+  | '$executeRawUnsafe'
+  | (typeof SIGN_IN_TABLES)[number]
+  | PersonTable
 >;
 
 const nameInClient = (model: string) => model[0]!.toLowerCase() + model.slice(1);
 const TENANT_TABLES = Object.values(Prisma.ModelName)
   .map(nameInClient)
-  .filter((name) => !(SIGN_IN_TABLES as readonly string[]).includes(name));
+  .filter((name) => !HIDDEN.includes(name));
 
 /** Holds only what the type shows, so that a cast finds nothing more. */
 function tenantClient(tx: Prisma.TransactionClient): TenantClient {
@@ -51,14 +74,28 @@ export type UserClient = {
  */
 export type AccountsClient = Pick<
   Prisma.TransactionClient,
-  'session' | 'sessionToken' | 'signInCode' | 'rateCount' | 'platformAuditLog' | '$queryRaw'
+  (typeof SIGN_IN_TABLES)[number] | 'platformAuditLog' | '$queryRaw'
 >;
 export type AccountsScope = Readonly<{
   tx: AccountsClient;
   /** Finds the person with this number, or adds one. Only after the code was right. */
   userOfPhone: (phone: string) => Promise<{ id: string; isActive: boolean; isNew: boolean }>;
+  /** Who has this number, without adding anybody. Tell the visitor nothing about the result. */
+  userWithPhone: (phone: string) => Promise<{ id: string; isActive: boolean } | null>;
+  /** Whose passkey this is. It proves nothing before the signature is checked. */
+  userWithPasskey: (credentialId: string) => Promise<string | null>;
   /** From here on this transaction may read the row and the memberships of this one person. */
   readAs: (userId: string) => Promise<OwnClient>;
+  /**
+   * The same, with everything that belongs to this person: password, passkeys, devices, alerts. Call
+   * it only when it is known who is there, or to check a proof. One transaction serves one person.
+   */
+  actAs: (userId: string) => Promise<PersonClient>;
+  /**
+   * Gives the person the number that has waited long enough. null: it does not wait, or not yet.
+   * Audit, alert and the end of the sessions belong into the same transaction.
+   */
+  applyPhoneChange: (changeId: string) => Promise<PhoneChangeStatus | null>;
 }>;
 /** What a person can read before a business is chosen: only what is the own. */
 export type OwnClient = UserClient & {
@@ -66,6 +103,11 @@ export type OwnClient = UserClient & {
   /** Of active memberships only. */
   business: Pick<Prisma.TransactionClient['business'], 'findMany'>;
 };
+export type PersonClient = Omit<OwnClient, 'user'> &
+  Pick<Prisma.TransactionClient, PersonTable> & {
+    /** Only the name can change here. The database refuses every other column. */
+    user: Pick<Prisma.TransactionClient['user'], 'findUnique' | 'update'>;
+  };
 
 const uuid = z.uuid({ error: 'must be a uuid' });
 const contextSchema = z.object({
@@ -142,20 +184,57 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
 
     /** For src/lib/accounts: codes, limits and sessions. Sees no business data. */
     async withAccounts<T>(fn: (scope: AccountsScope) => Promise<T>): Promise<T> {
-      return inContext({ tenantId: '', userId: '' }, (tx) =>
-        fn({
+      return inContext({ tenantId: '', userId: '' }, (tx) => {
+        let known: string | undefined;
+        async function become(userId: string) {
+          if (known && known !== userId) throw new Error('This transaction serves another person.');
+          known = uuid.parse(userId);
+          await tx.$queryRaw`select set_config('app.user_id', ${known}, true)`;
+          const { user, membership, business } = tx;
+          return { user, membership, business };
+        }
+        return fn({
           tx,
           userOfPhone: async (phone) => {
             const [row] = await tx.$queryRaw<{ id: string; status: string; isNew: boolean }[]>`
               select "userId"::text as id, "status"::text, "isNew" from sign_in_user(${phone})`;
             return { id: row!.id, isActive: row!.status === 'active', isNew: row!.isNew };
           },
-          readAs: async (userId) => {
-            await tx.$queryRaw`select set_config('app.user_id', ${uuid.parse(userId)}, true)`;
-            return { user: tx.user, membership: tx.membership, business: tx.business };
+          userWithPhone: async (phone) => {
+            const [row] = await tx.$queryRaw<{ id: string; status: string }[]>`
+              select "userId"::text as id, "status"::text from user_with_phone(${phone})`;
+            return row ? { id: row.id, isActive: row.status === 'active' } : null;
           },
-        }),
-      );
+          userWithPasskey: async (credentialId) => {
+            const [row] = await tx.$queryRaw<{ id: string | null }[]>`
+              select user_with_passkey(${credentialId})::text as id`;
+            return row!.id;
+          },
+          readAs: become,
+          actAs: async (userId) => {
+            const own = await become(userId);
+            const tables = PERSON_TABLES.map((name) => [name, tx[name]]);
+            return { ...own, ...(Object.fromEntries(tables) as Pick<typeof tx, PersonTable>) };
+          },
+          applyPhoneChange: async (changeId) => {
+            const [row] = await tx.$queryRaw<{ status: PhoneChangeStatus | null }[]>`
+              select apply_phone_change(${changeId}::uuid)::text as status`;
+            return row!.status;
+          },
+        });
+      });
+    },
+
+    /** The invitations that wait for this person, newest first. Read them inside withTenant(). */
+    invitationsOf(userId: string) {
+      return prisma.$queryRaw<{ invitationId: string; businessId: string }[]>`
+        select "invitationId"::text, "businessId"::text from invitations_of(${userId}::uuid)`;
+    },
+
+    /** For the worker: changes of a phone number whose time has come. See applyPhoneChange(). */
+    duePhoneChanges(limit: number) {
+      return prisma.$queryRaw<{ changeId: string; userId: string }[]>`
+        select "changeId"::text, "userId"::text from due_phone_changes(${limit}::int)`;
     },
 
     /**
@@ -197,6 +276,13 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
     async deleteOldSignInRows(limit: number): Promise<number> {
       const [row] = await prisma.$queryRaw<{ count: number }[]>`
         select delete_old_sign_in_rows(${limit}::int) as count`;
+      return row!.count;
+    },
+
+    /** Removes one batch each of old steps, changes of a number and alerts. The largest number. */
+    async deleteOldSecurityRows(limit: number): Promise<number> {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        select delete_old_security_rows(${limit}::int) as count`;
       return row!.count;
     },
 

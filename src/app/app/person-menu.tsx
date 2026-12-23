@@ -7,11 +7,17 @@ import { Menu } from '@/components/ui/menu';
 import { useToast } from '@/components/ui/toast';
 import { useT } from '@/lib/i18n/client';
 import { unstable_rethrow } from 'next/navigation';
-import { useTransition } from 'react';
+import { useTransition, type ReactNode } from 'react';
 
-type PersonMenuProps = { label: string; change: string; leave: string };
+type PersonMenuProps = {
+  label: string;
+  /** The places of the own account. */
+  account: { href: string; label: string; icon: ReactNode }[];
+  change: string;
+  leave: string;
+};
 
-export function PersonMenu({ label, change, leave }: PersonMenuProps) {
+export function PersonMenu({ label, account, change, leave }: PersonMenuProps) {
   const t = useT();
   const toast = useToast();
   const [busy, start] = useTransition();
@@ -28,6 +34,7 @@ export function PersonMenu({ label, change, leave }: PersonMenuProps) {
     <Menu
       trigger={<IconButton label={label} icon={<CircleUserRound aria-hidden />} busy={busy} />}
       items={[
+        ...account,
         { label: change, icon: <ArrowLeftRight aria-hidden />, href: '/signin/business' },
         {
           label: leave,

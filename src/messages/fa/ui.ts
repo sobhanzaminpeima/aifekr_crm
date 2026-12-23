@@ -11,6 +11,8 @@ export const ui = {
     skip: 'رفتن به محتوای صفحه',
     main: 'منوی اصلی',
     today: 'امروز',
+    team: 'تیم',
+    settings: 'تنظیمات',
     more: 'بیشتر',
     collapse: 'جمع کردن منو',
     expand: 'باز کردن منو',

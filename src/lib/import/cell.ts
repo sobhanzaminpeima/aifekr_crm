@@ -1,19 +1,10 @@
-import { cleanLine } from '@/lib/text/normalize';
+import { cleanLine, fewMarks } from '@/lib/text/normalize';
 import type { Cell } from './types';
 import { NOTHING, wordKey } from './words';
 
 /** Programs write numbers as ="0912…" or '0912… so that Excel keeps the zero. */
 const WRAPPED = /^="([^"]*)"$/;
 const GUARD = /^'(?=[=+\-@\d\uff1d\uff0b\uff0d\uff20])/;
-
-const MARKS =
-  /([\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]{30})[\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+/gu;
-
-/**
- * At most 30 marks and invisible signs on one letter, the limit of Unicode for safe streams; no
- * language needs more. Sorting thousands of them on one letter would take the processor seconds.
- */
-export const fewMarks = (text: string): string => text.replace(MARKS, '$1');
 
 /** The text of a cell without what a spreadsheet put around it. */
 export function cellText(cell: Cell | undefined): string {

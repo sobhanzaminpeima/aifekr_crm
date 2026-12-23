@@ -4,12 +4,20 @@ import { createDatabase, type Database } from './database';
 
 export { Prisma } from './generated/client';
 export { openPlatform, type PlatformScope } from './platform';
-export type { MemberRole } from './generated/enums';
+export type {
+  CodePurpose,
+  MemberRole,
+  PhoneChangeStatus,
+  ProofMeans,
+  Region,
+  StepPurpose,
+} from './generated/enums';
 export type {
   AccountsScope,
   Actor,
   Database,
   EventRef,
+  PersonClient,
   TenantClient,
   TenantContext,
   TenantScope,

@@ -1,6 +1,5 @@
 import type { CountryCode } from 'libphonenumber-js/max';
-import { cleanLine, cleanText } from '@/lib/text/normalize';
-import { fewMarks } from './cell';
+import { cleanLine, cleanText, fewMarks } from '@/lib/text/normalize';
 import { readDate, type DateRules } from './dates';
 import { decodeText, type Encoding } from './decode';
 import type { Day, Problem, Reason, Source, Stopped } from './types';

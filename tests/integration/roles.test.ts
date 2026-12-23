@@ -76,13 +76,22 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
       and (p.prosecdef or p.proowner = 'crm_definer'::regrole)
     order by 1`);
   const names = [
+    'accept_invitation',
+    'apply_phone_change',
     'businesses_to_rewrap',
     'claim_outbox_events',
+    'create_business',
     'dead_outbox_events',
     'delete_expired_idempotency_keys',
     'delete_finished_outbox_events',
+    'delete_old_security_rows',
     'delete_old_sign_in_rows',
+    'due_phone_changes',
+    'invitations_of',
+    'raise_alert',
     'sign_in_user',
+    'user_with_passkey',
+    'user_with_phone',
   ];
   expect(rows).toEqual(
     names.map((name) => ({
@@ -108,20 +117,82 @@ const rightsOf = (role: string) =>
 
 it('crm_definer has only the table rights its functions need', async () => {
   expect((await rightsOf('crm_definer')).toSorted()).toEqual([
+    'Alert DELETE',
+    'Alert.createdAt SELECT',
+    'Alert.data INSERT',
+    'Alert.id SELECT',
+    'Alert.kind INSERT',
+    'Alert.userId INSERT',
+    'Branch.businessId INSERT',
+    'Branch.businessId SELECT',
+    'Branch.createdById INSERT',
+    'Branch.createdByType INSERT',
+    'Branch.deletedAt SELECT',
+    'Branch.id SELECT',
+    'Branch.name INSERT',
+    'Business.id INSERT',
+    'Business.id SELECT',
+    'Business.industry INSERT',
+    'Business.name INSERT',
+    'Business.region INSERT',
+    'Business.status SELECT',
+    'CustomRole.businessId SELECT',
+    'CustomRole.deletedAt SELECT',
+    'CustomRole.id SELECT',
     'DataKey.businessId SELECT',
     'DataKey.masterKeyId SELECT',
     'IdempotencyKey DELETE',
     'IdempotencyKey.expiresAt SELECT',
     'IdempotencyKey.id SELECT',
+    'Invitation SELECT',
+    'Invitation.endedAt UPDATE',
+    'Invitation.status UPDATE',
+    'Invitation.updatedAt UPDATE',
+    'InvitationBranch SELECT',
+    'Membership.branchScope INSERT',
+    'Membership.branchScope UPDATE',
+    'Membership.businessId INSERT',
+    'Membership.businessId SELECT',
+    'Membership.customRoleId INSERT',
+    'Membership.customRoleId UPDATE',
+    'Membership.deactivatedAt UPDATE',
+    'Membership.id SELECT',
+    'Membership.recordScope INSERT',
+    'Membership.recordScope UPDATE',
+    'Membership.recordsToId UPDATE',
+    'Membership.role INSERT',
+    'Membership.role UPDATE',
+    'Membership.status SELECT',
+    'Membership.status UPDATE',
+    'Membership.updatedAt UPDATE',
+    'Membership.userId INSERT',
+    'Membership.userId SELECT',
+    'MembershipBranch DELETE',
+    'MembershipBranch.branchId INSERT',
+    'MembershipBranch.businessId INSERT',
+    'MembershipBranch.businessId SELECT',
+    'MembershipBranch.membershipId INSERT',
+    'MembershipBranch.membershipId SELECT',
     'OutboxEvent DELETE',
     'OutboxEvent SELECT',
     'OutboxEvent.attempts UPDATE',
     'OutboxEvent.nextAttemptAt UPDATE',
     'OutboxEvent.status UPDATE',
     'OutboxEvent.updatedAt UPDATE',
+    'Passkey.credentialId SELECT',
+    'Passkey.userId SELECT',
+    'PhoneChange DELETE',
+    'PhoneChange SELECT',
+    'PhoneChange.endedAt UPDATE',
+    'PhoneChange.status UPDATE',
+    'Plan.id SELECT',
+    'Plan.isDefault SELECT',
     'RateCount DELETE',
     'RateCount.expiresAt SELECT',
     'RateCount.key SELECT',
+    'SecurityStep DELETE',
+    'SecurityStep.expiresAt SELECT',
+    'SecurityStep.id SELECT',
     'Session DELETE',
     'Session.endedAt SELECT',
     'Session.expiresAt SELECT',
@@ -129,15 +200,38 @@ it('crm_definer has only the table rights its functions need', async () => {
     'SignInCode DELETE',
     'SignInCode.expiresAt SELECT',
     'SignInCode.id SELECT',
+    'Subscription.businessId INSERT',
+    'Subscription.planId INSERT',
     'User.id SELECT',
+    'User.name SELECT',
+    'User.name UPDATE',
     'User.phone INSERT',
     'User.phone SELECT',
+    'User.phone UPDATE',
     'User.status SELECT',
+    'User.updatedAt UPDATE',
   ]);
 });
 
 it('crm_platform reaches only platform tables', async () => {
   expect((await rightsOf('crm_platform')).toSorted()).toEqual([
+    'Plan INSERT',
+    'Plan SELECT',
+    'Plan.isDefault UPDATE',
+    'Plan.nameEn UPDATE',
+    'Plan.nameFa UPDATE',
+    'Plan.position UPDATE',
+    'Plan.retiredAt UPDATE',
+    'Plan.updatedAt UPDATE',
+    'PlanLimit DELETE',
+    'PlanLimit INSERT',
+    'PlanLimit SELECT',
+    'PlanLimit.value UPDATE',
+    'PlanModule DELETE',
+    'PlanModule INSERT',
+    'PlanModule SELECT',
+    'PlanPrice INSERT',
+    'PlanPrice SELECT',
     'PlatformAuditLog INSERT',
     'PlatformAuditLog SELECT',
     'PublicHoliday DELETE',
@@ -164,6 +258,20 @@ it('crm_platform reaches only platform tables', async () => {
       'RateCount',
       'Session',
       'SessionToken',
+      'Subscription',
+      'SubscriptionLimit',
+      'ModuleSwitch',
+      'Invitation',
+      'InvitationBranch',
+      'SecurityStep',
+      'PlatformDataKey',
+      'UserPassword',
+      'Authenticator',
+      'RecoveryCode',
+      'Passkey',
+      'UserDevice',
+      'Alert',
+      'PhoneChange',
     ]) {
       expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
     }
@@ -175,6 +283,15 @@ it('crm_platform reaches only platform tables', async () => {
       'delete_expired_idempotency_keys(1)',
       'delete_old_sign_in_rows(1)',
       "sign_in_user('+12025550100')",
+      "create_business(uuidv7(), 'x', 'iran', null, 'x')",
+      'invitations_of(uuidv7())',
+      'accept_invitation(uuidv7(), uuidv7())',
+      "user_with_phone('+12025550100')",
+      "user_with_passkey('x')",
+      "raise_alert(uuidv7(), 'x', '{}')",
+      'due_phone_changes(1)',
+      'apply_phone_change(uuidv7())',
+      'delete_old_security_rows(1)',
     ]) {
       expect(await attempt(platform, `select ${call}`)).toEqual({ code: '42501' });
     }
@@ -197,6 +314,72 @@ it.each(['AuditLog', 'PlatformAuditLog'])(
     }
   },
 );
+
+it('plans are read by everybody and written only by the platform', async () => {
+  const plan = `"Plan" where "code" = 'basic'`;
+  await rolledBack(app, async () => {
+    for (const table of ['Plan', 'PlanPrice', 'PlanLimit', 'PlanModule']) {
+      const found = await attempt(app, `select from "${table}"`);
+      expect('rows' in found && found.rows, table).toBeGreaterThan(0);
+      expect(await attempt(app, `delete from "${table}"`), table).toEqual({ code: '42501' });
+      expect(await attempt(app, `insert into "${table}" default values`), table).toEqual({
+        code: '42501',
+      });
+    }
+    expect(await attempt(app, `update "Plan" set "nameEn" = 'x'`)).toEqual({ code: '42501' });
+    // A business does not give itself a plan or more of something.
+    const [business] = await newBusinesses(owner, 1);
+    await setTenant(app, business!);
+    for (const sql of [
+      `insert into "Subscription" ("businessId", "planId") select '${business}', "id" from ${plan}`,
+      `update "Subscription" set "status" = 'active'`,
+      `insert into "SubscriptionLimit" ("businessId", "name") values ('${business}', 'users')`,
+      `update "SubscriptionLimit" set "value" = null`,
+    ]) {
+      expect(await attempt(app, sql), sql).toEqual({ code: '42501' });
+    }
+  });
+  await rolledBack(platform, async () => {
+    expect(await attempt(platform, `update "Plan" set "nameEn" = 'x'`)).toEqual({ rows: 4 });
+    const price = (region: string, amount: number, currency: string) =>
+      attempt(
+        platform,
+        `insert into "PlanPrice" ("planId", "region", "period", "amount", "currency", "validFrom")
+         select "id", '${region}', 'month', ${amount}, '${currency}', now() from ${plan}`,
+      );
+    expect(await price('iran', 1, 'IRR')).toEqual({ rows: 1 });
+    expect(await price('iran', 1, 'USD')).toEqual({ code: '23514' });
+    expect(await price('international', 1, 'IRR')).toEqual({ code: '23514' });
+    expect(await price('iran', -1, 'IRR')).toEqual({ code: '23514' });
+  });
+  // The history of prices stays, also for the owner of the table.
+  for (const client of [owner, platform]) {
+    await rolledBack(client, async () => {
+      for (const sql of ['update "PlanPrice" set "amount" = 1', 'delete from "PlanPrice"']) {
+        expect(await attempt(client, sql)).toEqual({ code: '42501' });
+      }
+    });
+  }
+});
+
+it('the four plans start with the values of SPEC section 7', async () => {
+  const { rows } = await owner.query(`
+    select p."code", l."value" as users, array_agg(x."amount"::text || ' ' || x."currency"
+      order by x."region", x."period") filter (where x."id" is not null) as prices
+    from "Plan" p join "PlanLimit" l on l."planId" = p."id" and l."name" = 'users'
+    left join "PlanPrice" x on x."planId" = p."id"
+    group by p."id", l."value" order by p."position"`);
+  expect(rows).toEqual([
+    { code: 'free', users: 1, prices: ['0 IRR', '0 IRR', '0 USD', '0 USD'] },
+    { code: 'basic', users: 3, prices: ['9900000 IRR', '99000000 IRR', '2900 USD', '29000 USD'] },
+    {
+      code: 'professional',
+      users: 10,
+      prices: ['24900000 IRR', '249000000 IRR', '7900 USD', '79000 USD'],
+    },
+    { code: 'enterprise', users: null, prices: null },
+  ]);
+});
 
 it('crm_app adds to the platform log but cannot read it', async () => {
   await rolledBack(app, async () => {

@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { accessOf, type Access } from '@/lib/access';
+import { modulesOn, type ModuleName } from '@/lib/business/modules';
 import { withTenant } from '@/lib/db';
 import { sentCookie } from '@/lib/http/cookies';
 import { accounts } from '.';
@@ -24,6 +25,8 @@ export type Member = Readonly<{
   businessId: string;
   businessName: string;
   access: Access;
+  /** The optional modules that are on. */
+  modules: ReadonlySet<ModuleName>;
 }>;
 
 /**
@@ -43,7 +46,7 @@ export const requireMember = cache(async (): Promise<Member> => {
         where: { id: businessId },
         select: { name: true },
       });
-      return { access, businessName: name };
+      return { access, businessName: name, modules: await modulesOn(scope) };
     },
   );
   // Left, deactivated or suspended since the last page.

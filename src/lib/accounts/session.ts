@@ -1,6 +1,6 @@
 import { writeAudit, writePlatformAudit } from '@/lib/audit';
 import { accessOf } from '@/lib/access';
-import type { AccountsScope, Actor, Database } from '@/lib/db';
+import type { AccountsScope, Actor, Database, ProofMeans } from '@/lib/db';
 import { Prisma } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { z } from 'zod';
@@ -15,6 +15,8 @@ export const IDLE_SECONDS = 7 * 24 * HOUR;
 export const ROTATE_SECONDS = HOUR;
 /** Requests that were on their way with the older token still count for this long. */
 export const GRACE_SECONDS = 60;
+/** For this long after a proof a person may do sensitive things. See ./proof.ts. */
+export const PROOF_SECONDS = 10 * 60;
 /** Not every request writes that the person was here. */
 const SEEN_SECONDS = 5 * 60;
 
@@ -24,10 +26,13 @@ export type SignedIn = Readonly<{
   name: string | null;
   /** The business where the person works now. It gives no right: accessOf() decides that. */
   businessId: string | null;
+  /** Showed who it is within the last minutes. Ask requireProof(), which also gives the pass. */
+  provedNow: boolean;
 }>;
 
 type Tx = AccountsScope['tx'];
-type EndReason = 'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse' | 'account_closed';
+type EndReason =
+  'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse' | 'account_closed' | 'left_business';
 
 const ago = (seconds: number) =>
   Prisma.sql`clock_timestamp() - make_interval(secs => ${seconds}::int)`;
@@ -44,6 +49,7 @@ type Found = {
   stale: boolean;
   unused: boolean;
   quiet: boolean;
+  proved: boolean;
 };
 
 async function find(tx: Tx, token: string): Promise<Found | undefined> {
@@ -52,7 +58,8 @@ async function find(tx: Tx, token: string): Promise<Found | undefined> {
       ${IS_LIVE} as live,
       coalesce(t."replacedAt" <= ${ago(GRACE_SECONDS)}, false) as stale,
       t."firstUsedAt" is null as unused,
-      s."lastSeenAt" < ${ago(SEEN_SECONDS)} as quiet
+      s."lastSeenAt" < ${ago(SEEN_SECONDS)} as quiet,
+      coalesce(s."provedAt" > ${ago(PROOF_SECONDS)}, false) as proved
     from "SessionToken" t join "Session" s on s."id" = t."sessionId"
     where t."tokenHash" = ${hashToken(token)}`;
   return row;
@@ -85,28 +92,66 @@ async function end(tx: Tx, actor: Actor, which: Prisma.Sql, reason: EndReason): 
 const SYSTEM: Actor = { type: 'system', id: 'session' };
 const byId = (id: string) => Prisma.sql`s."id" = ${id}::uuid`;
 
-/** After the right code. Always a new session with a new token, also when there was one before. */
+/** After a right proof. Always a new session with a new token, also when there was one before. */
 export async function startSession(
   tx: Tx,
-  { userId, oldToken }: { userId: string; oldToken?: string },
+  input: {
+    userId: string;
+    oldToken?: string;
+    /** The strongest proof of this sign-in. */
+    provedWith: ProofMeans;
+  },
 ): Promise<string> {
+  const { userId, oldToken, provedWith } = input;
   const actor: Actor = { type: 'user', id: userId };
   const old = isToken(oldToken) ? await find(tx, oldToken) : undefined;
   if (old) await end(tx, actor, byId(old.sessionId), 'new_sign_in');
 
   const token = newToken();
   const [row] = await tx.$queryRaw<{ id: string }[]>`
-    insert into "Session" ("userId", "expiresAt")
-    values (${userId}::uuid, clock_timestamp() + make_interval(secs => ${SESSION_SECONDS}::int))
+    insert into "Session" ("userId", "expiresAt", "provedAt", "provedWith")
+    values (${userId}::uuid, clock_timestamp() + make_interval(secs => ${SESSION_SECONDS}::int),
+      clock_timestamp(), ${provedWith}::"ProofMeans")
     returning "id"::text`;
   await tx.$queryRaw`
     insert into "SessionToken" ("tokenHash", "sessionId")
     values (${hashToken(token)}, ${row!.id}::uuid)`;
   await writePlatformAudit(
     { tx, actor },
-    { action: 'sign_in.success', targetType: 'Session', targetId: row!.id },
+    {
+      action: 'sign_in.success',
+      targetType: 'Session',
+      targetId: row!.id,
+      after: { provedWith },
+    },
   );
   return token;
+}
+
+/**
+ * The person of this session has just shown again who it is. Call it in the transaction that checked
+ * the proof. False: the session has ended in the meantime.
+ */
+export async function markProved(
+  tx: Tx,
+  { sessionId, userId }: Pick<SignedIn, 'sessionId' | 'userId'>,
+  provedWith: ProofMeans,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<unknown[]>`
+    update "Session" s set "provedAt" = clock_timestamp(), "provedWith" = ${provedWith}::"ProofMeans"
+    where s."id" = ${sessionId}::uuid and s."userId" = ${userId}::uuid and ${IS_LIVE}
+    returning 1 as one`;
+  if (rows.length === 0) return false;
+  await writePlatformAudit(
+    { tx, actor: { type: 'user', id: userId } },
+    {
+      action: 'session.proved_again',
+      targetType: 'Session',
+      targetId: sessionId,
+      after: { provedWith },
+    },
+  );
+  return true;
 }
 
 /**
@@ -158,7 +203,13 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
         await tx.$queryRaw`
           update "Session" set "lastSeenAt" = clock_timestamp() where "id" = ${sessionId}::uuid`;
       }
-      return Object.freeze({ sessionId, userId, name: person.name, businessId });
+      return Object.freeze({
+        sessionId,
+        userId,
+        name: person.name,
+        businessId,
+        provedNow: found.proved,
+      });
     });
   }
 
@@ -200,6 +251,18 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
         : Prisma.empty;
       const which = Prisma.sql`s."userId" = ${userId}::uuid ${others}`;
       return end(tx, actor, which, 'sign_out_everywhere');
+    });
+
+  /**
+   * After somebody lost the place in a business: ends the sessions that work there. Those in other
+   * businesses go on, because this business has no say about them. The access itself is gone at once
+   * without this, see accessOf().
+   */
+  const signOutOf = (businessId: string, userId: string, actor: Actor) =>
+    db.withAccounts(({ tx }) => {
+      const which = Prisma.sql`s."userId" = ${userId}::uuid
+        and s."currentBusinessId" = ${businessId}::uuid`;
+      return end(tx, actor, which, 'left_business');
     });
 
   /** The businesses in which this person is an active member, by name. */
@@ -246,7 +309,7 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
     );
   }
 
-  return { open, rotate, signOut, signOutEverywhere, businessesOf, enter };
+  return { open, rotate, signOut, signOutEverywhere, signOutOf, businessesOf, enter };
 }
 
 export type Sessions = ReturnType<typeof createSessions>;

@@ -1,5 +1,6 @@
 import type { Actor, Database } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import type { PersonSecrets } from './person-secrets';
 import type { Secrets } from './secrets';
 
 const actor: Actor = { type: 'system', id: 'rotate-master-key' };
@@ -9,6 +10,12 @@ export type RewrapResult = {
   keys: number;
   failed: { businessId: string; code: string }[];
 };
+
+/** The same for the data keys that belong to no business, in one transaction. Returns how many. */
+export const rewrapPersonSecrets = (
+  db: Pick<Database, 'withAccounts'>,
+  secrets: Pick<PersonSecrets, 'rewrap'>,
+): Promise<number> => db.withAccounts((scope) => secrets.rewrap(scope, actor));
 
 /**
  * After a change of the master key: goes through the businesses that still have a data key of

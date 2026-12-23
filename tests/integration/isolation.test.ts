@@ -17,7 +17,9 @@ import {
 import {
   addSignInRows,
   FIXTURES,
+  ONLY_FOR_PERSON,
   ONLY_WITHOUT_BUSINESS,
+  PERSON_ROWS,
   WITHOUT_BUSINESS_ID,
 } from '../support/isolation-registry';
 
@@ -90,11 +92,16 @@ describe('tenant isolation', () => {
           expect('rows' in all && all.rows, table).toBeGreaterThan(0);
           await setTenant(client, a.businessId);
           expect(await attempt(client, `select from "${table}"`), table).toEqual({ rows: 0 });
-          const column = { RateCount: 'count', SignInCode: 'attempts' }[table];
-          const change = column
-            ? `update "${table}" set "${column}" = 0`
-            : `update "${table}" set ${table === 'Session' ? '"endedAt"' : '"replacedAt"'} = now()`;
-          expect(await attempt(client, change), table).toEqual({ rows: 0 });
+          const change = {
+            PlatformDataKey: `"wrappedKey" = 'x'`,
+            RateCount: '"count" = 0',
+            SecurityStep: '"attempts" = 0',
+            Session: '"endedAt" = now()',
+            SessionToken: '"replacedAt" = now()',
+            SignInCode: '"attempts" = 0',
+          }[table];
+          const update = `update "${table}" set ${change}`;
+          expect(await attempt(client, update), table).toEqual({ rows: 0 });
           expect(await attempt(client, `delete from "${table}"`), table).toEqual(
             role === 'app' ? refused : { rows: 0 },
           );
@@ -108,9 +115,61 @@ describe('tenant isolation', () => {
           ['RateCount', '"key", "count", "expiresAt"', `'x', 1, now()`],
           ['Session', '"userId", "expiresAt"', `'${a.userId}', now()`],
           ['SessionToken', '"tokenHash", "sessionId"', `'x', '${a.userId}'`],
+          ['SecurityStep', '"tokenHash", "purpose", "expiresAt"', `'x', 'passkey_add', now()`],
+          ['PlatformDataKey', '"version", "wrappedKey", "masterKeyId"', `1, 'x', 'x'`],
         ]) {
           const add = `insert into "${table}" (${columns}) values (${values})`;
           expect(await attempt(client, add), table).toEqual(refused);
+        }
+      });
+    },
+  );
+
+  it.each(['app', 'owner'] as const)(
+    'crm_%s reaches what belongs to a person only for that person, and never inside a business',
+    async (role) => {
+      const client = role === 'app' ? app : owner;
+      const be = (userId: string) =>
+        client.query("select set_config('app.user_id', $1, true)", [userId]);
+      expect(Object.keys(PERSON_ROWS).toSorted()).toEqual(ONLY_FOR_PERSON.tables);
+      await rolledBack(client, async () => {
+        for (const [table, add] of Object.entries(PERSON_ROWS)) {
+          const refused = { code: '42501' };
+          const mayAdd = role === 'owner' || table !== 'Alert';
+          await setTenant(client, '');
+          await be(a.userId);
+          // Only raise_alert() adds an alert.
+          if (mayAdd) await client.query(add, [a.userId]);
+          else {
+            expect(await attempt(client, add, [a.userId]), table).toEqual(refused);
+            await client.query(`select raise_alert($1, 'test', '{}')`, [a.userId]);
+          }
+          const sees = async () => attempt(client, `select from "${table}"`);
+          /** Refused for a missing right, or no row was found. */
+          const cannotTouch = async () => {
+            for (const sql of [
+              `update "${table}" set "userId" = "userId"`,
+              `delete from "${table}"`,
+            ]) {
+              expect([refused, { rows: 0 }], sql).toContainEqual(await attempt(client, sql));
+            }
+          };
+          expect(await sees(), table).toEqual({ rows: 1 });
+          // For somebody else, for the own person too.
+          expect(await attempt(client, add, [b.userId]), table).toEqual(refused);
+
+          await be(b.userId);
+          expect(await sees(), table).toEqual({ rows: 0 });
+          await cannotTouch();
+          expect(await attempt(client, add, [a.userId]), table).toEqual(refused);
+          await be('');
+          expect(await sees(), table).toEqual({ rows: 0 });
+          await cannotTouch();
+          await be(a.userId);
+          await setTenant(client, a.businessId);
+          expect(await sees(), table).toEqual({ rows: 0 });
+          await cannotTouch();
+          expect(await attempt(client, add, [a.userId]), table).toEqual(refused);
         }
       });
     },
@@ -190,6 +249,11 @@ describe('the check finds a weakness', () => {
       'the tables of the sign-in open while a business is set',
       'alter policy no_tenant on "Session" using (true)',
       ['Session: policy no_tenant is not the standard one'],
+    ],
+    [
+      'a person sees what belongs to others',
+      'alter policy own_rows on "Passkey" using (true)',
+      ['Passkey: policy own_rows is not the standard one'],
     ],
     [
       'the security of the sign-in is removed',

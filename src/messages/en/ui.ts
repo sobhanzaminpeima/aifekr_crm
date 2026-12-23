@@ -13,6 +13,8 @@ export const ui = {
     skip: 'Skip to content',
     main: 'Main menu',
     today: 'Today',
+    team: 'Team',
+    settings: 'Settings',
     more: 'More',
     collapse: 'Collapse menu',
     expand: 'Expand menu',

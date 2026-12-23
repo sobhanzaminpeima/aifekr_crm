@@ -11,6 +11,19 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   RateCount: { reason: 'Counters of the sign-in. The key is a keyed hash.' },
   Session: { reason: 'Belongs to a person, who can be in several businesses.' },
   SessionToken: { reason: 'Hashes of tokens, found before anybody is known.' },
+  SecurityStep: { reason: 'Steps of a sign-in or a proof, found before anybody is known.' },
+  PlatformDataKey: { reason: 'Wrapped keys for secrets that belong to no business.' },
+  Plan: { reason: 'The same for every business. crm_app can only read it.' },
+  PlanPrice: { reason: 'The same for every business. crm_app can only read it.' },
+  PlanLimit: { reason: 'The same for every business. crm_app can only read it.' },
+  PlanModule: { reason: 'The same for every business. crm_app can only read it.' },
+  UserPassword: { reason: 'Belongs to a person, who can be in several businesses.' },
+  Authenticator: { reason: 'Belongs to a person, who can be in several businesses.' },
+  RecoveryCode: { reason: 'Belongs to a person, who can be in several businesses.' },
+  Passkey: { reason: 'Belongs to a person, who can be in several businesses.' },
+  UserDevice: { reason: 'Belongs to a person, who can be in several businesses.' },
+  Alert: { reason: 'Belongs to a person, who can be in several businesses.' },
+  PhoneChange: { reason: 'Belongs to a person, who can be in several businesses.' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
@@ -43,12 +56,48 @@ export const EXTRA_POLICIES = [
  * changes them. Each has exactly this one policy, for every role and every command.
  */
 export const ONLY_WITHOUT_BUSINESS = {
-  tables: ['RateCount', 'Session', 'SessionToken', 'SignInCode'],
+  tables: ['PlatformDataKey', 'RateCount', 'SecurityStep', 'Session', 'SessionToken', 'SignInCode'],
   policy: 'no_tenant',
   condition: `(NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL)`,
 };
 
-/** Adds one row to each of them. The person must exist. */
+/**
+ * What belongs to one person. Everybody else sees nothing, and while a business is set the person
+ * neither. Each has exactly this one policy, for every role and every command.
+ */
+export const ONLY_FOR_PERSON = {
+  tables: [
+    'Alert',
+    'Authenticator',
+    'Passkey',
+    'PhoneChange',
+    'RecoveryCode',
+    'UserDevice',
+    'UserPassword',
+  ],
+  policy: 'own_rows',
+  condition:
+    `(("userId" = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid) AND ` +
+    `(NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL))`,
+};
+
+/** For each of them: the statement that adds one row of the person $1. */
+export const PERSON_ROWS: Record<string, string> = {
+  Alert: `insert into "Alert" ("userId", "kind", "data") values ($1, 'test', '{}')`,
+  Authenticator: `insert into "Authenticator" ("userId", "secret") values ($1, 'x')`,
+  Passkey: `insert into "Passkey" ("userId", "credentialId", "publicKey", "webauthnUserId",
+      "counter", "deviceType", "backedUp", "name")
+    values ($1, gen_random_uuid(), 'x', 'x', 0, 'singleDevice', false, 'x')`,
+  PhoneChange: `insert into "PhoneChange" ("userId", "reason", "newPhone", "readyAt")
+    values ($1, 'change', '+12025550100', now() + interval '3 days')`,
+  RecoveryCode: `insert into "RecoveryCode" ("userId", "hash") values ($1, 'x')`,
+  UserDevice: `insert into "UserDevice" ("userId", "deviceHash", "name")
+    values ($1, gen_random_uuid(), 'x')`,
+  UserPassword: `insert into "UserPassword" ("userId", "hash", "fullyChecked")
+    values ($1, 'x', true)`,
+};
+
+/** Adds one row to each table of ONLY_WITHOUT_BUSINESS. The person must exist. */
 export async function addSignInRows(client: Client, userId: string) {
   await client.query(
     `insert into "SignInCode" ("challengeHash", "phone", "codeHash", "expiresAt")
@@ -56,6 +105,14 @@ export async function addSignInRows(client: Client, userId: string) {
   );
   await client.query(
     `insert into "RateCount" ("key", "count", "expiresAt") values (gen_random_uuid(), 1, now())`,
+  );
+  await client.query(
+    `insert into "SecurityStep" ("tokenHash", "purpose", "expiresAt")
+     values (gen_random_uuid(), 'passkey_sign_in', now())`,
+  );
+  await client.query(
+    `insert into "PlatformDataKey" ("version", "wrappedKey", "masterKeyId")
+     values (1 + floor(random() * 1000000000)::int, 'not a key', 'test')`,
   );
   await client.query(
     `with s as (insert into "Session" ("userId", "expiresAt") values ($1, now()) returning "id")
@@ -67,6 +124,7 @@ export async function addSignInRows(client: Client, userId: string) {
 /** Indexes of tenant tables that do not start with businessId. Primary keys need no entry. */
 export const OTHER_INDEXES = [
   'Membership_userId_idx', // own memberships, before a business is chosen
+  'Invitation_phone_idx', // invitations_of looks over all businesses
   'OutboxEvent_status_nextAttemptAt_idx', // claim_outbox_events looks over all businesses
   'IdempotencyKey_expiresAt_idx', // delete_expired_idempotency_keys looks over all businesses
 ];
@@ -103,6 +161,35 @@ export const FIXTURES: Record<string, Fixture> = {
     client.query(
       `insert into "CustomRole" ("businessId", "name", "actions", "createdByType", "createdById")
        values ($1, 'Test', '{}', 'system', 'test')`,
+      [businessId],
+    ),
+  Invitation: (client, businessId) =>
+    client.query(
+      `insert into "Invitation" ("id", "businessId", "phone", "name", "role", "expiresAt",
+         "createdByType", "createdById")
+       values ($1, $1, '+12025550100', 'Test', 'manager', now(), 'system', 'test')`,
+      [businessId],
+    ),
+  InvitationBranch: (client, businessId) =>
+    client.query(
+      `insert into "InvitationBranch" ("businessId", "invitationId", "branchId")
+       values ($1, $1, $1)`,
+      [businessId],
+    ),
+  Subscription: (client, businessId) =>
+    client.query(
+      `insert into "Subscription" ("businessId", "planId")
+       values ($1, '01900000-0000-7000-8000-000000000101')`,
+      [businessId],
+    ),
+  SubscriptionLimit: (client, businessId) =>
+    client.query(
+      `insert into "SubscriptionLimit" ("businessId", "name", "value") values ($1, 'users', 5)`,
+      [businessId],
+    ),
+  ModuleSwitch: (client, businessId) =>
+    client.query(
+      `insert into "ModuleSwitch" ("businessId", "module", "isOn") values ($1, 'shop', true)`,
       [businessId],
     ),
   AuditLog: (client, businessId) =>

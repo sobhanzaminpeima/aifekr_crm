@@ -65,6 +65,10 @@ describe('withTenant', () => {
 
   describe('does not reach the sign-in of anybody', () => {
     const NAMES = ['session', 'sessionToken', 'signInCode', 'rateCount'] as const;
+    const MORE = [
+      ...['securityStep', 'platformDataKey', 'userPassword', 'authenticator', 'recoveryCode'],
+      ...['passkey', 'userDevice', 'alert', 'phoneChange'],
+    ];
     let home: string;
     beforeAll(async () => {
       [home] = (await newBusinesses(owner, 1)) as [string];
@@ -83,7 +87,14 @@ describe('withTenant', () => {
       await db.withTenant({ businessId: a, actor }, async ({ tx }) => {
         // The type hides them. This looks behind it.
         const behind = tx as unknown as Record<string, unknown>;
-        for (const name of [...NAMES, '$transaction', '$extends', '$parent', '$queryRawUnsafe']) {
+        for (const name of [
+          ...NAMES,
+          ...MORE,
+          '$transaction',
+          '$extends',
+          '$parent',
+          '$queryRawUnsafe',
+        ]) {
           expect(behind[name], name).toBeUndefined();
           expect(name in behind, name).toBe(false);
         }
@@ -136,11 +147,9 @@ describe('withUser', () => {
   it('reads own memberships of every business, and only those', async () => {
     const [me, other] = [await newUser(owner), await newUser(owner)];
     for (const businessId of [a, b]) {
-      await db.withTenant({ businessId, actor }, ({ tx }) =>
-        tx.membership.createMany({
-          data: [me, other].map((userId) => ({ businessId, userId, role: 'manager' })),
-        }),
-      );
+      for (const userId of [me, other]) {
+        await newMember(owner, businessId, { role: 'manager', userId });
+      }
     }
     const mine = await db.withUser(me, ({ membership }) => membership.findMany());
     expect(mine.map((row) => row.businessId).toSorted()).toEqual([a, b].toSorted());
@@ -162,9 +171,7 @@ describe('withUser', () => {
 
   it('gives nothing when a business is also set', async () => {
     const me = await newUser(owner);
-    await db.withTenant({ businessId: b, actor }, ({ tx }) =>
-      tx.membership.createMany({ data: [{ businessId: b, userId: me, role: 'manager' }] }),
-    );
+    await newMember(owner, b, { role: 'manager', userId: me });
     const seen = await db.withTenant({ businessId: a, actor }, async ({ tx }) => {
       await tx.$queryRaw`select set_config('app.user_id', ${me}, true)`;
       return tx.membership.count({ where: { userId: me } });

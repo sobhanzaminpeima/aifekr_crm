@@ -9,11 +9,19 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g;
 // A half-space means something only between two letters.
 const LOOSE_ZWNJ = /(?<![\p{L}\p{M}\p{N}])\u200c+|\u200c+(?![\p{L}\p{M}\p{N}])/gu;
 
+// Marks and invisible signs. The last two are letters, but become marks in searchText().
+const MARKS =
+  /([\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\uff9e\uff9f]{30})[\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\uff9e\uff9f]+/gu;
+
+/**
+ * At most 30 marks and invisible signs on one letter, the limit of Unicode for safe streams; no
+ * language needs more. normalize() sorts them, and thousands on one letter would take seconds.
+ */
+export const fewMarks = (text: string): string => text.replace(MARKS, '$1');
+
 function clean(text: string): string {
-  return text
-    .toWellFormed()
-    .replace(INVISIBLE, '')
-    .replace(CONTROL, '')
+  const visible = text.toWellFormed().replace(INVISIBLE, '').replace(CONTROL, '');
+  return fewMarks(visible)
     .replace(/\u064a/g, '\u06cc') // Arabic yeh
     .replace(/\u0643/g, '\u06a9') // Arabic kaf
     .normalize('NFC')

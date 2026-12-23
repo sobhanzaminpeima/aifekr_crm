@@ -6,7 +6,10 @@ import type { Prisma } from './generated/client';
 /** What the role crm_platform may touch. It cannot read data of customers. */
 export type PlatformScope = Readonly<{
   actor: Actor;
-  tx: Pick<Prisma.TransactionClient, 'publicHoliday' | 'platformAuditLog'>;
+  tx: Pick<
+    Prisma.TransactionClient,
+    'publicHoliday' | 'platformAuditLog' | 'plan' | 'planPrice' | 'planLimit' | 'planModule'
+  >;
 }>;
 
 const actorSchema = z.object({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatNumber, localDigits, toLatinDigits, toPersianDigits } from '@/lib/text/digits';
 import { partsWithCodes } from '@/lib/text/codes';
-import { cleanLine, cleanText, searchText } from '@/lib/text/normalize';
+import { cleanLine, cleanText, fewMarks, searchText } from '@/lib/text/normalize';
 
 const Z = '\u200c';
 
@@ -118,4 +118,27 @@ it('all three are stable: a second pass changes nothing', () => {
       if (fix(once) !== once) expect(fix(once), JSON.stringify(text)).toBe(once);
     }
   }
+});
+
+describe('thousands of marks on one letter', () => {
+  // Marks of different classes in the wrong order are the worst case for normalize().
+  const pairs = ['\u0301\u0323', '\u064e\u0655', '\uff9e\u0323', '\u0301\u200d\u0323'];
+  it.each(pairs)('take no time (%#)', (pair) => {
+    const text = `a${pair.repeat(50_000)}b`;
+    const start = performance.now();
+    for (const fix of [cleanLine, cleanText, searchText]) {
+      const once = fix(text);
+      expect(once.at(-1)).toBe('b');
+      expect(once.length).toBeLessThan(40);
+      expect(fix(once)).toBe(once);
+    }
+    // Sorting them all would take many seconds.
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
+  it('and up to 30 stay as they are', () => {
+    const text = `a${'\u0301'.repeat(30)}`;
+    expect(cleanLine(text)).toBe(text.normalize('NFC'));
+    expect(fewMarks(`${text}\u0301b`)).toBe(`${text}b`);
+  });
 });
