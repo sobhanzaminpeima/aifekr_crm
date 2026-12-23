@@ -29,6 +29,16 @@ function formatOf(locale: Locale, currency: CurrencyCode): Intl.NumberFormat {
   return format;
 }
 
+/** Only the number, as it stands in a field: ۱۲٬۵۰۰. parseMoney() reads it back exactly. */
+export function formatAmount(value: Money, locale: Locale): string {
+  const decimals = value.currency === 'IRR' ? 0 : shownDecimals(value.currency);
+  const text = toDecimalText(value) as Intl.StringNumericLiteral;
+  return new Intl.NumberFormat(locale, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: shownDecimals(value.currency),
+  }).format(text);
+}
+
 /** For people: ۱۲٬۵۰۰ تومان, USD 12.50. Intl reads the text exactly, also beyond 2^53. */
 export function formatMoney(value: Money, t: UiTranslate): string {
   const text = toDecimalText(value) as Intl.StringNumericLiteral;

@@ -2,11 +2,9 @@
 
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui/cx';
-import { Seal, type SealId } from '../parts/seal';
+import { Seal, type SealId } from '@/components/agents/seal';
 
-const bubble = 'w-fit max-w-full min-w-0 rounded-lg px-3.5 py-2 text-md @4xl:text-sm';
-export const theirs = cx(bubble, 'rounded-ss-sm border border-border bg-surface-1');
-export const ours = cx(bubble, 'rounded-es-sm bg-surface-3');
+export { ourBubble as ours, theirBubble as theirs } from '@/components/talk/bubble';
 
 type SaidProps = { from: SealId; name?: ReactNode; children: ReactNode; wide?: boolean };
 

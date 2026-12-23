@@ -18,7 +18,10 @@ const texts = textsOf(preview)
   .map(longestPart)
   .filter((text) => text.length >= 8 && !production.includes(text));
 
-/** What the prototypes would leave in a build: their texts, data, addresses, files and styles. */
+/**
+ * What the prototypes and the pages of the shared parts would leave in a build: their texts, data,
+ * addresses, files and styles. The parts themselves are in src/components and belong to the product.
+ */
 export const TRACES: readonly string[] = [
   ...texts,
   ...Object.values(codes),
@@ -26,8 +29,9 @@ export const TRACES: readonly string[] = [
   'src/preview',
   'preview.tsx',
   '/preview/',
+  '/preview/parts/',
+  '/preview/frames/',
   'proto-arrive',
-  'bg-agent-',
 ];
 
 /** The traces that are in the files of a folder, each with the first file that has it. */

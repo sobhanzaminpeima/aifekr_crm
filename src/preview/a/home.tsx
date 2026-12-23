@@ -6,7 +6,7 @@ import { shop, words } from '@/messages/preview';
 import { agents } from '../data';
 import { Ask } from '../parts/ask';
 import { Did, Report, Sales, SideTitle, Tasks, Today } from '../parts/home';
-import { WaitingDot } from '../parts/waiting';
+import { WaitingDot } from '@/components/agents/waiting';
 import { useShop } from '../use-shop';
 import { useView } from '../view-context';
 import { ResultA, SlipA } from './slip';

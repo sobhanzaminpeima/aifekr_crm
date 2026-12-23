@@ -7,7 +7,10 @@ import { Button } from './button';
 import { backdropClass, dialogClass } from './overlay';
 
 type ConfirmDialogProps = {
-  trigger: ReactElement;
+  /** Without it, the page opens the question with `open`, for example from a menu. */
+  trigger?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Names the thing: «سفارش ۱۲۰۴» حذف شود؟ */
   title: string;
   /** What happens, and whether it can be undone. */
@@ -22,7 +25,12 @@ type ConfirmDialogProps = {
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const t = useT();
   const cancel = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const open = props.open ?? isOpen;
+  const setOpen = (next: boolean) => {
+    setIsOpen(next);
+    props.onOpenChange?.(next);
+  };
   const [problem, setProblem] = useState<string>();
   const [busy, start] = useTransition();
 
@@ -46,7 +54,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
         setOpen(next);
       }}
     >
-      <AlertDialog.Trigger render={props.trigger} />
+      {props.trigger && <AlertDialog.Trigger render={props.trigger} />}
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={backdropClass} />
         <AlertDialog.Popup initialFocus={cancel} className={`${dialogClass} gap-3 p-5`}>

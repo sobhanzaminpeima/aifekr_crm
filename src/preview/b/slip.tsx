@@ -8,7 +8,7 @@ import type { Slip } from '../data';
 import { SlipActions, SlipAsk, SlipContent, SlipFacts, SlipResult, SlipWhy } from '../parts/slip';
 import { Clock } from '../parts/text';
 import { useSlip, type SlipCard } from '../parts/use-slip';
-import { WaitingText, waitingEdge } from '../parts/waiting';
+import { WaitingText, waitingEdge } from '@/components/agents/waiting';
 import { useView } from '../view-context';
 import { Mine, ours, Said, theirs } from './chat';
 

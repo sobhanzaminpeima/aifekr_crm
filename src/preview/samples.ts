@@ -7,3 +7,6 @@ export const samples = {
   blue: '#2563eb',
 } as const;
 export type SampleName = keyof typeof samples;
+
+/** Colours of an invented product, as its owner would choose them. */
+export const swatches = { cream: '#efe3cb', olive: '#6d7038', navy: '#25324d' } as const;

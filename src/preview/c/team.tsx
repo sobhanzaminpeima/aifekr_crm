@@ -4,8 +4,8 @@ import NextLink from 'next/link';
 import { cx } from '@/components/ui/cx';
 import { shop, words } from '@/messages/preview';
 import { agents, type AgentId } from '../data';
-import { Seal } from '../parts/seal';
-import { WaitingCount, WaitingText } from '../parts/waiting';
+import { Seal } from '@/components/agents/seal';
+import { WaitingCount, WaitingText } from '@/components/agents/waiting';
 import { useShop } from '../use-shop';
 import { useView } from '../view-context';
 

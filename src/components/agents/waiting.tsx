@@ -1,18 +1,23 @@
+'use client';
+
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui/cx';
-import { words } from '@/messages/preview';
+import { useT } from '@/lib/i18n/client';
 import { localDigits } from '@/lib/text/digits';
 
 /*
- * Lapis means "waiting for your decision" and nothing else. All classes with this colour in the
- * prototypes are in this file; tests/unit/look.test.ts refuses them anywhere else.
+ * Lapis means "waiting for your decision" and nothing else. Parts take the
+ * colour from this file (or from Badge); tests/unit/look.test.ts refuses it anywhere else.
  */
 
 /** The edge at the start side of something that waits. It goes away with the decision. */
 export const waitingEdge = 'border-s-4 border-s-waiting';
 
+export const waitingSurface = 'bg-waiting-soft';
+
 /** How many things wait. The text for screen readers says for whom. */
 export function WaitingCount({ count, className }: { count: number; className?: string }) {
+  const t = useT();
   if (count === 0) return null;
   return (
     <span
@@ -21,10 +26,8 @@ export function WaitingCount({ count, className }: { count: number; className?: 
         className,
       )}
     >
-      <span aria-hidden>{localDigits(count, 'fa')}</span>
-      <span className="sr-only">
-        {words.waitingCount.replace('{count}', localDigits(count, 'fa'))}
-      </span>
+      <span aria-hidden>{localDigits(count, t.locale)}</span>
+      <span className="sr-only">{t('ui.waitingCount', { count })}</span>
     </span>
   );
 }
@@ -37,5 +40,3 @@ export const WaitingText = ({ children }: { children: ReactNode }) => (
 export const WaitingDot = () => (
   <span aria-hidden className="size-2.5 shrink-0 rounded-lg bg-waiting" />
 );
-
-export const waitingSurface = 'bg-waiting-soft';

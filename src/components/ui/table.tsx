@@ -9,12 +9,23 @@ export type Column<Row> = {
   numeric?: boolean;
 };
 
+export type RowChoice<Row> = {
+  /** «انتخاب» */
+  header: string;
+  /** The name of the box of one row, for screen readers. */
+  label: (row: Row) => string;
+  isOn: (row: Row) => boolean;
+  onToggle: (row: Row) => void;
+};
+
 type TableProps<Row> = {
   /** What the table shows, for screen readers. */
   caption: string;
   columns: readonly Column<Row>[];
   rows: readonly Row[];
   rowKey: (row: Row) => string;
+  /** Rows can be chosen for work on several, see <BulkBar>. Only inside a client component. */
+  choice?: RowChoice<Row>;
 };
 
 /**
@@ -22,13 +33,18 @@ type TableProps<Row> = {
  * are written out, because browsers drop them when `display` changes. The first column is the name
  * of the row.
  */
-export function Table<Row>({ caption, columns, rows, rowKey }: TableProps<Row>) {
+export function Table<Row>({ caption, columns, rows, rowKey, choice }: TableProps<Row>) {
   return (
     <div className="@container min-w-0">
       <table role="table" className="block w-full text-sm leading-table @xl:table">
         <caption className="sr-only">{caption}</caption>
         <thead role="rowgroup" className="sr-only @xl:not-sr-only @xl:table-header-group">
           <tr role="row" className="@xl:table-row">
+            {choice && (
+              <td role="cell" className="border-b border-field-border @xl:table-cell">
+                <span className="sr-only">{choice.header}</span>
+              </td>
+            )}
             {columns.map((column) => (
               <th
                 key={column.key}
@@ -49,8 +65,24 @@ export function Table<Row>({ caption, columns, rows, rowKey }: TableProps<Row>) 
             <tr
               key={rowKey(row)}
               role="row"
-              className="grid gap-2 rounded-md border border-border bg-surface-1 p-4 @xl:table-row @xl:rounded-none @xl:border-0 @xl:bg-transparent"
+              className="relative grid gap-2 rounded-md border border-border bg-surface-1 p-4 @xl:table-row @xl:rounded-none @xl:border-0 @xl:bg-transparent"
             >
+              {choice && (
+                <td
+                  role="cell"
+                  className="absolute end-1 top-1 @xl:static @xl:table-cell @xl:w-control @xl:border-b @xl:border-border @xl:align-middle"
+                >
+                  <label className="grid size-control place-items-center">
+                    <input
+                      type="checkbox"
+                      aria-label={choice.label(row)}
+                      checked={choice.isOn(row)}
+                      onChange={() => choice.onToggle(row)}
+                      className="size-5 accent-action"
+                    />
+                  </label>
+                </td>
+              )}
               {columns.map((column, index) => {
                 const Cell = index === 0 ? 'th' : 'td';
                 return (
@@ -61,6 +93,7 @@ export function Table<Row>({ caption, columns, rows, rowKey }: TableProps<Row>) 
                     className={cx(
                       'flex min-w-0 justify-between gap-4 font-normal @xl:table-cell @xl:border-b @xl:border-border @xl:px-3 @xl:py-3',
                       index === 0 && 'text-start font-medium',
+                      index === 0 && choice && 'pe-10 @xl:pe-3',
                       column.numeric && '@xl:text-end',
                     )}
                   >

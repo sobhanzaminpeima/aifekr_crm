@@ -1,8 +1,10 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 
+import { ui } from './ui';
+
 export { showcase } from './showcase';
-export { ui } from './ui';
+export { ui };
 
 export const app = {
   name: 'AI Fekr CRM',
@@ -36,10 +38,5 @@ export const validation = {
     not_a_number: 'Write only the number, for example 09121234567.',
     invalid: 'This number is not complete or not correct. Add the area code to a landline.',
   },
-  money: {
-    format: 'Write the amount with digits only, for example 125000.',
-    negative: 'The amount cannot be negative.',
-    too_precise: 'This amount has more decimal digits than the currency allows.',
-    too_large: 'This amount is too large.',
-  },
+  money: ui.amount.problems,
 } as const satisfies Shape<typeof fa.validation>;

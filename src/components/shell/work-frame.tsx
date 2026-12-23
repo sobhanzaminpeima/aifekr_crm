@@ -1,0 +1,115 @@
+import type { ReactNode } from 'react';
+import { ToastProvider } from '@/components/ui/toast';
+import { cx } from '@/components/ui/cx';
+import type { UiTranslate } from '@/lib/i18n/translate';
+import type { Preferences } from '@/lib/preferences';
+import { BottomBar } from './bottom-bar';
+import type { NavGroup } from './navigation';
+import { OfflineLine } from './offline-line';
+import { SideMenu, type Place } from './side-menu';
+import { SkipLink } from './skip-link';
+
+export type Area = 'business' | 'admin' | 'partner';
+
+type WorkFrameProps = {
+  t: UiTranslate;
+  area: Area;
+  place: Place;
+  groups: readonly NavGroup[];
+  preferences: Pick<Preferences, 'menu' | 'theme'>;
+  /** The <CommandBox>. */
+  command?: ReactNode;
+  /** The menu of the person who is signed in. */
+  tools?: ReactNode;
+  /** A line above the content that stays, for example during support access. */
+  banner?: ReactNode;
+  /** The page fills the window and scrolls inside its own columns, as messages do. */
+  fill?: boolean;
+  children: ReactNode;
+};
+
+const bars: Record<Exclude<Area, 'business'>, string> = {
+  admin: 'bg-primary text-surface-1',
+  partner: 'bg-action text-on-action',
+};
+
+/**
+ * The frame of the three areas for work: one white page, much space, a menu of words. `/admin` and
+ * `/partner` have a coloured bar at the top that a business never has, so nobody mistakes where they
+ * are. The bar of the partner has the colour of the reseller, see <BrandStyle>.
+ */
+export function WorkFrame(props: WorkFrameProps) {
+  const { t, area, place, groups, preferences, command, tools, banner, fill, children } = props;
+  return (
+    <ToastProvider>
+      <div
+        className={cx(
+          'min-h-dvh bg-surface-1 max-lg:[--frame-bottom:calc(3.75rem+env(safe-area-inset-bottom))]',
+          area !== 'business' && '[--frame-top:3rem]',
+        )}
+      >
+        <SkipLink />
+        {area !== 'business' && (
+          <section
+            data-area={area}
+            aria-label={t(`ui.frame.${area}`)}
+            className={cx(
+              'sticky top-0 z-30 flex h-12 items-center gap-2 px-4 text-sm lg:px-8',
+              bars[area],
+            )}
+          >
+            <strong className="font-bold">{t(`ui.frame.${area}`)}</strong>
+            <span aria-hidden className="max-lg:hidden">
+              ·
+            </span>
+            <span className="truncate max-lg:hidden">{place.name}</span>
+          </section>
+        )}
+        <div className="lg:flex">
+          <SideMenu place={place} groups={groups} preferences={preferences} />
+          <div
+            className={cx(
+              'flex min-w-0 grow flex-col',
+              fill && 'h-[calc(100dvh-var(--frame-top)-var(--frame-bottom))]',
+            )}
+          >
+            <header className="shrink-0">
+              <OfflineLine />
+              {banner}
+              <div
+                className={cx(
+                  'mx-auto flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-1 lg:border-b-0 lg:px-12 lg:pt-4',
+                  !fill && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl'),
+                  !command && !tools && 'lg:hidden',
+                )}
+              >
+                <p className="min-w-0 grow leading-title lg:hidden">
+                  <strong className="block truncate font-bold">{place.name}</strong>
+                  {place.detail && (
+                    <span className="block truncate text-xs text-secondary">{place.detail}</span>
+                  )}
+                </p>
+                {command && <div className="shrink-0 lg:w-96">{command}</div>}
+                {tools && <div className="flex shrink-0 items-center lg:ms-auto">{tools}</div>}
+              </div>
+            </header>
+            <main
+              id="content"
+              tabIndex={-1}
+              className={cx(
+                'w-full min-w-0 outline-none',
+                fill
+                  ? 'flex min-h-0 grow flex-col [--frame-bottom:0px]'
+                  : 'mx-auto px-4 pt-6 pb-[calc(var(--frame-bottom)+3rem)] lg:px-12 lg:pt-8',
+                !fill && (area === 'business' ? 'max-w-6xl' : 'max-w-7xl'),
+              )}
+            >
+              {children}
+            </main>
+          </div>
+        </div>
+        <BottomBar groups={groups} home={place.href} theme={preferences.theme} />
+      </div>
+    </ToastProvider>
+  );
+}

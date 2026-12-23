@@ -96,6 +96,10 @@
   /* 44 px, the smallest target for a finger. */
   --control-height: 2.75rem;
 
+  /* What a frame keeps for itself at the top, and at the bottom of a phone. Sticky parts stay clear. */
+  --frame-top: 0px;
+  --frame-bottom: 0px;
+
   --duration-fast: 150ms;
   --duration-normal: 200ms;
 }

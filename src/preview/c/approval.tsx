@@ -4,7 +4,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { cx } from '@/components/ui/cx';
 import { shop, words } from '@/messages/preview';
 import { agents, type AgentId } from '../data';
-import { Seal } from '../parts/seal';
+import { Seal } from '@/components/agents/seal';
 import { useChosenSlip } from '../use-chosen';
 import { useShop } from '../use-shop';
 import { isOneOf } from '../view';

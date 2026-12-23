@@ -4,7 +4,7 @@ import { ArrowRight } from 'lucide-react';
 import NextLink from 'next/link';
 import { cx } from '@/components/ui/cx';
 import { shop, words } from '@/messages/preview';
-import { Seal } from '../parts/seal';
+import { Seal } from '@/components/agents/seal';
 import { Clock } from '../parts/text';
 import { useChosenSlip } from '../use-chosen';
 import { useShop } from '../use-shop';

@@ -128,3 +128,14 @@
     visibility: hidden;
   }
 }
+
+/* Shows where something went: an answered slip becomes its result. */
+@utility arrive {
+  animation: arrive var(--duration-normal) ease-out;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}

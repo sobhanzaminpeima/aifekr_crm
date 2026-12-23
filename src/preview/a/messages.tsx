@@ -10,7 +10,7 @@ import { Answering, Composer, ReplyState } from '../parts/composer';
 import { CustomerDrawer, Mood } from '../parts/customer';
 import { Clock, Rich } from '../parts/text';
 import { useTalk } from '../parts/use-talk';
-import { WaitingDot, WaitingText } from '../parts/waiting';
+import { WaitingDot, WaitingText } from '@/components/agents/waiting';
 import { useChosenTalk } from '../use-chosen';
 import { useShop } from '../use-shop';
 import { useView } from '../view-context';

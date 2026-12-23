@@ -1,4 +1,9 @@
-/** The words of the prototypes' interface. The names in {braces} are filled in by the page. */
+import { ui } from '../fa/ui';
+
+/**
+ * The words of the prototypes' interface. The names in {braces} are filled in by the page. What the
+ * parts of the product say comes from their own texts.
+ */
 export const words = {
   title: 'پیش‌نمایش طرح‌ها',
   bar: {
@@ -27,7 +32,7 @@ export const words = {
   screens: { home: 'امروز', messages: 'پیام‌ها', approval: 'تأییدها' },
   menu: 'بخش‌های برنامه',
   content: 'محتوای صفحه',
-  waitingCount: '{count} مورد منتظر شما',
+  waitingCount: ui.waitingCount,
 
   home: {
     hello: 'صبح بخیر، خانم کاظمی',
@@ -64,7 +69,6 @@ export const words = {
   },
 
   slip: {
-    from: 'پیشنهاد {agent}',
     at: 'ساعت {time}',
     message: 'متن پیام',
     change: 'چه تغییری می‌کند؟',
@@ -72,21 +76,16 @@ export const words = {
     after: 'بعد از خرید',
     pieces: '{count} عدد',
     to: 'برای {names}',
-    why: 'چرا؟',
-    source: 'از کجا می‌داند؟',
-    reject: 'نه',
-    edit: 'ویرایش',
-    restore: 'برگشت به متن اول',
-    restoreCount: 'برگشت به پیشنهاد اول',
+    reject: ui.slip.reject,
+    edit: ui.slip.edit,
     editText: 'متن پیام را عوض کنید',
     editCount: 'تعداد خرید',
     countProblem: 'تعداد را از ۱ تا ۹۹۹ بنویسید.',
-    textProblem: 'متن پیام خالی است.',
+    textProblem: ui.slip.empty,
     people: 'نفر پیام می‌گیرند',
     cost: 'هزینه‌ی پیامک',
-    notYet: 'هنوز نه',
-    undo: 'برگرداندن',
-    changed: 'با تغییر شما',
+    notYet: ui.slip.notYet,
+    undo: ui.undo,
     rejected: 'انجام نشد. این پیشنهاد کنار گذاشته شد.',
     soon: 'تا چند ثانیه‌ی دیگر فرستاده می‌شود.',
     position: 'مورد {at} از {count}',
@@ -97,7 +96,6 @@ export const words = {
     emptyTitle: 'کاری منتظر تصمیم شما نیست',
     emptyText: 'هر وقت تیم برای کاری اجازه بخواهد، اینجا می‌بینید.',
     toHome: 'رفتن به امروز',
-    risky: 'بعد از فرستادن برگردانده نمی‌شود.',
   },
 
   talks: {
@@ -109,24 +107,19 @@ export const words = {
     customer: 'درباره‌ی مشتری',
     about: 'مشتری',
     draft: 'پیش‌نویس پاسخگو',
-    draftFor: 'پاسخگو نوشته؛ تا اجازه ندهید فرستاده نمی‌شود.',
-    unsure: 'جواب این سؤال را ندارم. به شما سپردم.',
     unsureWhy: 'قیمت همکاری در دانسته‌های پاسخگو نیست.',
-    answering: 'پاسخگو جواب این مشتری را می‌دهد.',
-    mine: 'خودتان جواب می‌دهید.',
-    takeOver: 'خودم جواب می‌دهم',
+    mine: ui.talk.mine,
+    takeOver: ui.talk.takeOver,
     giveBack: 'بسپار به پاسخگو',
-    write: 'جواب شما',
-    writeHint: 'جواب را بنویسید',
-    send: 'بفرست',
-    discard: 'کنار گذاشتن',
-    edited: 'ویرایش شما',
-    discarded: 'پیش‌نویس کنار گذاشته شد.',
-    sending: 'تا چند ثانیه‌ی دیگر فرستاده می‌شود.',
-    sent: 'فرستاده شد',
-    undo: 'برگرداندن',
+    write: ui.talk.write,
+    send: ui.talk.send,
+    discard: ui.talk.discard,
+    edited: ui.talk.edited,
+    sending: ui.talk.sending,
+    sent: ui.talk.sent,
+    undo: ui.undo,
     now: 'همین حالا',
-    empty: 'جواب خالی است. چیزی بنویسید.',
+    empty: ui.talk.empty,
     emptyTitle: 'هنوز پیامی ندارید',
     emptyText: 'وقتی مشتری در تلگرام یا سایت پیام بدهد، اینجا می‌بینید.',
     order: 'سفارش آخر',

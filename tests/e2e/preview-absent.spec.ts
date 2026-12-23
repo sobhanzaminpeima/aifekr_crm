@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FRAMES, GROUPS } from '../../src/preview/groups/names';
 import { TRACES, tracesIn } from './preview-traces';
 
 /*
@@ -17,7 +18,15 @@ test('nothing of the prototypes is in the production build', () => {
 test('the addresses of the prototypes do not exist, also with CRM_SHOWCASE=on', async ({
   request,
 }) => {
-  for (const path of ['/preview', '/preview/a/home', '/preview/c/approval?slip=coupon']) {
+  const paths = [
+    '/preview',
+    '/preview/a/home',
+    '/preview/c/approval?slip=coupon',
+    '/preview/parts',
+    ...GROUPS.map((group) => `/preview/parts/${group}`),
+    ...FRAMES.map((frame) => `/preview/frames/${frame}`),
+  ];
+  for (const path of paths) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });

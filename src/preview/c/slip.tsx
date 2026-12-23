@@ -2,7 +2,7 @@
 
 import { cx } from '@/components/ui/cx';
 import type { Slip } from '../data';
-import { agentTone } from '../parts/seal';
+import { agentTone } from '@/components/agents/seal';
 import {
   SlipActions,
   SlipAsk,
@@ -13,7 +13,7 @@ import {
   SlipWhy,
 } from '../parts/slip';
 import { useSlip } from '../parts/use-slip';
-import { waitingEdge } from '../parts/waiting';
+import { waitingEdge } from '@/components/agents/waiting';
 
 /** The slip as a sheet that a colleague hands over: the head has the colour of the agent. */
 export function SlipC({ slip }: { slip: Slip }) {
@@ -31,7 +31,7 @@ export function SlipC({ slip }: { slip: Slip }) {
       )}
     >
       <header className={cx('grid gap-2 px-4 py-3 @4xl:px-6', agentTone[slip.agent])}>
-        <SlipWho slip={slip} size="sm" />
+        <SlipWho slip={slip} />
         <SlipAsk card={card} level={2} className="text-lg text-primary @4xl:text-xl" />
       </header>
       <div className="grid gap-4 px-4 py-4 @4xl:px-6">

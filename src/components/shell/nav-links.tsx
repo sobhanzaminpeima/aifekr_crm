@@ -2,34 +2,54 @@
 
 import NextLink from 'next/link';
 import { usePathname } from 'next/navigation';
+import { WaitingCount } from '@/components/agents/waiting';
 import { cx } from '@/components/ui/cx';
-import { useT } from '@/lib/i18n/client';
-import { navigation } from './navigation';
+import type { NavItem } from './navigation';
 
-/** The look of one place in a menu: icon above the name, or beside it in the open side menu. */
-export const placeClass = (row: boolean, current = false): string =>
+/** `words`: the open side menu. `stack`: the icon above its name, collapsed or on a phone. */
+export type NavLook = 'words' | 'stack' | 'row';
+
+/** The look of one place in a menu. */
+export const placeClass = (look: NavLook, current = false): string =>
   cx(
-    'flex min-h-control min-w-16 items-center rounded-md px-3 [&_svg]:size-5 [&_svg]:shrink-0',
-    row ? 'gap-3 text-sm' : 'flex-col justify-center gap-0.5 py-1 text-xs',
-    current
-      ? 'bg-accent-soft font-medium text-accent'
-      : 'text-secondary hover:bg-surface-2 hover:text-primary',
+    'flex min-h-control items-center rounded-md [&_svg]:size-5 [&_svg]:shrink-0',
+    look === 'stack'
+      ? 'min-w-16 flex-col justify-center gap-0.5 px-1.5 py-1 text-center text-xs'
+      : 'gap-3 px-3 text-sm',
+    current ? 'font-bold text-accent' : 'text-secondary hover:bg-surface-2 hover:text-primary',
+    current && look !== 'words' && 'bg-accent-soft',
   );
 
-export function NavLinks({ row }: { row: boolean }) {
-  const t = useT();
+type NavLinksProps = {
+  items: readonly NavItem[];
+  look: NavLook;
+  /** The first page of the area, which is the current place only at exactly its own address. */
+  home: string;
+  onGo?: () => void;
+};
+
+export function NavLinks({ items, look, home, onGo }: NavLinksProps) {
   const path = usePathname();
-  return navigation.map(({ href, label, icon: Icon }) => {
-    const current = href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`);
+  return items.map(({ href, label, icon, waiting = 0 }) => {
+    const current = path === href || (href !== home && path.startsWith(`${href}/`));
     return (
       <li key={href}>
         <NextLink
           href={href}
+          onClick={onGo}
           aria-current={current ? 'page' : undefined}
-          className={placeClass(row, current)}
+          className={placeClass(look, current)}
         >
-          <Icon aria-hidden />
-          {t(label)}
+          {look !== 'words' && (
+            <span className="relative">
+              {icon}
+              {look === 'stack' && (
+                <WaitingCount count={waiting} className="absolute start-4.5 -top-2" />
+              )}
+            </span>
+          )}
+          <span className={look === 'stack' ? undefined : 'grow'}>{label}</span>
+          {look !== 'stack' && <WaitingCount count={waiting} />}
         </NextLink>
       </li>
     );

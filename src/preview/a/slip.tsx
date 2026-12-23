@@ -12,7 +12,7 @@ import {
   SlipWhy,
 } from '../parts/slip';
 import { useSlip } from '../parts/use-slip';
-import { waitingEdge } from '../parts/waiting';
+import { waitingEdge } from '@/components/agents/waiting';
 
 /** The slip as a letter: no box, one lapis line, the question as the title. */
 export function SlipA({ slip, large }: { slip: Slip; large?: boolean }) {
@@ -21,7 +21,7 @@ export function SlipA({ slip, large }: { slip: Slip; large?: boolean }) {
   return (
     <article className={cx('grid gap-5 ps-5 @4xl:ps-8', waitingEdge)}>
       <div className="grid gap-3">
-        <SlipWho slip={slip} size="sm" />
+        <SlipWho slip={slip} />
         <SlipAsk
           card={card}
           level={large ? 2 : 3}

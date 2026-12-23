@@ -1,5 +1,7 @@
+import { ui } from './ui';
+
 export { showcase } from './showcase';
-export { ui } from './ui';
+export { ui };
 
 export const app = {
   name: 'AI فکر CRM',
@@ -35,10 +37,5 @@ export const validation = {
     not_a_number: 'فقط شماره بنویسید، مثل ۰۹۱۲۱۲۳۴۵۶۷.',
     invalid: 'این شماره کامل یا درست نیست. شماره‌ی ثابت را با کد شهر بنویسید.',
   },
-  money: {
-    format: 'مبلغ را فقط با رقم بنویسید، مثل ۱۲۵۰۰۰.',
-    negative: 'مبلغ نمی‌تواند منفی باشد.',
-    too_precise: 'این مبلغ رقم اعشار بیشتری از حد مجاز دارد.',
-    too_large: 'این مبلغ خیلی بزرگ است.',
-  },
+  money: ui.amount.problems,
 } as const;

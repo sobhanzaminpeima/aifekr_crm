@@ -7,7 +7,7 @@ import { shop, words } from '@/messages/preview';
 import { useShop } from '../use-shop';
 import { SCREENS, type Screen } from '../view';
 import { useView } from '../view-context';
-import { WaitingCount } from './waiting';
+import { WaitingCount } from '@/components/agents/waiting';
 
 const icons: Record<Screen, LucideIcon> = {
   home: House,

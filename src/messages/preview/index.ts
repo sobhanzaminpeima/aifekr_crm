@@ -4,5 +4,6 @@
  * import this folder.
  */
 export { compare } from './compare';
+export { groups } from './groups';
 export { shop } from './shop';
 export { words } from './words';

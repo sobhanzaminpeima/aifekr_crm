@@ -8,7 +8,7 @@ import { shop, words } from '@/messages/preview';
 import type { Talk } from '../data';
 import { Mood } from '../parts/customer';
 import { fill } from '../parts/text';
-import { WaitingDot } from '../parts/waiting';
+import { WaitingDot } from '@/components/agents/waiting';
 import { useShop } from '../use-shop';
 import { useView } from '../view-context';
 
