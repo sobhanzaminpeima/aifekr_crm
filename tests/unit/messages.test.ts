@@ -2,6 +2,7 @@ import { expect, expectTypeOf, it } from 'vitest';
 import { createTranslate, type MessageKey, type UiTranslate } from '@/lib/i18n/translate';
 import { cleanLine } from '@/lib/text/normalize';
 import { messagesOf } from '@/messages';
+import * as preview from '@/messages/preview';
 
 const fa = createTranslate<MessageKey>('fa', messagesOf.fa);
 const en = createTranslate<MessageKey>('en', messagesOf.en);
@@ -44,7 +45,7 @@ it('refuses unknown keys and missing parameters, in types and when running', () 
 });
 
 it('Persian texts are written well', () => {
-  for (const [address, text] of texts(messagesOf.fa)) {
+  for (const [address, text] of [...texts(messagesOf.fa), ...texts(preview)]) {
     expect(text, `${address}: Arabic letters, double spaces or loose half-spaces`).toBe(
       cleanLine(text),
     );

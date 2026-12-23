@@ -22,7 +22,10 @@
   --text-secondary: light-dark(#465161, #c0c5cf);
   --text-muted: light-dark(#535c6a, #aeb6c3);
 
-  /* Orange: actions and the current place. */
+  /*
+   * Orange: actions and the current place. A reseller may replace this group and nothing else; the
+   * tones are then computed from one colour, see src/lib/brand.
+   */
   --accent: light-dark(#ae3d09, #ff985c);
   --accent-soft: light-dark(#ffeadc, #342319);
   --action-bg: light-dark(#ae3d09, #ff985c);
@@ -44,6 +47,23 @@
   --on-danger: light-dark(#ffffff, #2b0d10);
   --info: light-dark(#2459a8, #9ac4ff);
   --info-soft: light-dark(#e8f0fc, #1c2d43);
+
+  /*
+   * Six quiet colour families for the seals of the agents, always beside the name. They are never
+   * used for a state, a button or a link.
+   */
+  --agent-teal: light-dark(#17645f, #7fd0c8);
+  --agent-teal-soft: light-dark(#dff1ef, #17322f);
+  --agent-olive: light-dark(#55621b, #c0cf7d);
+  --agent-olive-soft: light-dark(#edf1d9, #2a2f18);
+  --agent-ochre: light-dark(#7a5a10, #e2c274);
+  --agent-ochre-soft: light-dark(#f7ecd0, #352b17);
+  --agent-plum: light-dark(#6b4387, #cfaee6);
+  --agent-plum-soft: light-dark(#f0e7f6, #31253b);
+  --agent-rose: light-dark(#a03a6e, #f0a2c8);
+  --agent-rose-soft: light-dark(#fae4ef, #3b2231);
+  --agent-stone: light-dark(#565049, #cdc5bb);
+  --agent-stone-soft: light-dark(#eeebe6, #302d29);
 
   --overlay: light-dark(#17213099, #080a0dcc);
   /* Only for things that float. */

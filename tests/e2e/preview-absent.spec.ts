@@ -1,0 +1,23 @@
+import { expect, test } from '@playwright/test';
+import { TRACES, tracesIn } from './preview-traces';
+
+/*
+ * The prototypes with invented data are not in the build for customers: no address, code, text, data
+ * or style. tests/e2e-preview/present.spec.ts proves with the same search that it would find them.
+ */
+test('nothing of the prototypes is in the production build', () => {
+  expect(TRACES.length).toBeGreaterThan(150);
+  for (const folder of ['.next', 'dist']) {
+    const { files, found } = tracesIn(folder);
+    expect(files, folder).toBeGreaterThan(folder === 'dist' ? 1 : 100);
+    expect(Object.fromEntries(found), folder).toEqual({});
+  }
+});
+
+test('the addresses of the prototypes do not exist, also with CRM_SHOWCASE=on', async ({
+  request,
+}) => {
+  for (const path of ['/preview', '/preview/a/home', '/preview/c/approval?slip=coupon']) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});

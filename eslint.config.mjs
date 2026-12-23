@@ -61,6 +61,7 @@ export default defineConfig([
   ...nextTypescript,
   globalIgnores([
     '.next/**',
+    '.next-preview/**',
     'dist/**',
     'coverage/**',
     'test-results/**',

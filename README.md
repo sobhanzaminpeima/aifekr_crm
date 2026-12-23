@@ -44,6 +44,8 @@ GitHub runs the same checks for `develop` and every pull request (`.github/workf
 
 The page `/showcase` shows all components with their states. `npm run dev` always has it. A production build has it only with `CRM_SHOWCASE=on`; `npm run e2e` sets this itself and saves pictures of the page in `test-results/look`. Where the showcase is open, the cookie `__Host-crm-pseudo=on` changes all texts into long, marked ones, to find cut and hard-coded texts.
 
+`npm run preview` builds and opens the prototypes with invented data at http://127.0.0.1:3120/preview, for decisions about the look. `npm run dev` has them too, at http://127.0.0.1:3100/preview. The normal build does not contain them: their files end in `.preview.tsx`, which only these two commands know (see `next.config.ts`), and a browser test searches the build for traces. `npm run e2e` therefore makes two builds and tests them one after the other; the pictures are in `test-results/look/directions`.
+
 ## Other commands
 
 | Command | Use |

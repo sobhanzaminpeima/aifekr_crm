@@ -1,0 +1,17 @@
+/*
+ * The classes of the prototypes. Loaded only by the preview area, after globals.css. It holds the
+ * classes of the whole interface, so that their order stays right.
+ */
+@reference '../styles/theme.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source('../');
+
+/* Shows where something went: an answered slip becomes its result. */
+@utility proto-arrive {
+  animation: proto-arrive var(--duration-normal) ease-out;
+}
+@keyframes proto-arrive {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}

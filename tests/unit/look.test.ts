@@ -72,8 +72,22 @@ it('has the lapis colours of DESIGN section 2', () => {
   expect(tokens).not.toContain('glass');
 });
 
+const AGENTS = ['teal', 'olive', 'ochre', 'plum', 'rose', 'stone'];
+
+it.each(AGENTS)('the seal colour %s is readable, and so are texts on it', (name) => {
+  for (const theme of ['light', 'dark'] as const) {
+    const soft = colour(`agent-${name}-soft`, theme);
+    for (const text of [`agent-${name}`, 'text-primary', 'text-secondary']) {
+      expect(contrast(colour(text, theme), soft), `${text}, ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
 const RAW_COLOUR =
   /#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(/i;
+/** Sizes and fonts of text come from the tokens too: no text-[13px], and no style for it. */
+const RAW_TYPE =
+  /(?<![\w-])(?:text|font|leading|tracking)-\[|\b\d*\.?\d+(?:px|rem|em|pt)\b(?=['"`])/;
 /** Tailwind classes with a side of the screen. `-translate-x` and `scale-x` have no logical twin. */
 const SIDE_CLASS =
   /(?<![\w-])-?(?:[mp][lr]|left|right|border-[lr]|rounded-(?:[lr]|[tb][lr])|scroll-[mp][lr])(?=-|\s|['"`]|$)|(?<![\w-])(?:text|float|clear|object|bg|origin)-(?:left|right)\b/;
@@ -91,11 +105,16 @@ function problems(file: string, source: string): string[] {
     const colours = file.endsWith('tokens.css') ? null : RAW_COLOUR.exec(css);
     return [colours, SIDE_PROPERTY.exec(css)].flatMap((match) => (match ? [match[0].trim()] : []));
   }
-  return stringsOf(source).filter((text) => RAW_COLOUR.test(text) || SIDE_CLASS.test(text));
+  return stringsOf(source).filter(
+    (text) => RAW_COLOUR.test(text) || RAW_TYPE.test(text) || SIDE_CLASS.test(text),
+  );
 }
 
 describe('files of the interface', () => {
-  const files = globSync('src/{app,components,styles}/**/*.{css,ts,tsx}');
+  const files = globSync('src/{app,components,preview,styles}/**/*.{css,ts,tsx}').filter(
+    // Input of the reseller colour, not colours of a component.
+    (file) => !file.endsWith('samples.ts'),
+  );
 
   it('use only tokens for colours, and start and end instead of left and right', () => {
     expect(files.length).toBeGreaterThan(30);
@@ -114,6 +133,9 @@ describe('files of the interface', () => {
     ['a.tsx', `<p className="border-l" />`],
     ['a.tsx', `<p className="bg-[#fff]" />`],
     ['a.tsx', `<p style={{ color: 'rgb(0, 0, 0)' }} />`],
+    ['a.tsx', `<p className="text-[13px]" />`],
+    ['a.tsx', `<p className="font-[Arial]" />`],
+    ['a.tsx', `<p style={{ fontSize: '13px' }} />`],
     ['a.css', `p { color: #ff0000; }`],
     ['a.css', `p { margin-left: 1rem; }`],
     ['a.css', `p { text-align: right; }`],
@@ -126,4 +148,48 @@ describe('files of the interface', () => {
     ['src/styles/tokens.css', `:root { --a: #fff; }`],
     ['a.css', `p { margin-inline-start: 1rem; color: var(--accent); }`],
   ])('the check accepts %s: %s', (file, source) => expect(problems(file, source)).toEqual([]));
+});
+
+describe('lapis, only for work that waits for a decision', () => {
+  /** The few files that may use the colour. A new one needs a reason here. */
+  const ALLOWED = new Map([
+    ['src/styles/tokens.css', 'the values'],
+    ['src/styles/theme.css', 'the names of the classes'],
+    ['src/components/ui/badge.tsx', 'the badge "waiting"'],
+    ['src/app/(app)/showcase/page.tsx', 'shows every badge'],
+    ['src/preview/parts/waiting.tsx', 'edge, count and mark of a slip or a draft'],
+  ]);
+  const LAPIS =
+    /(?<![\w-])[a-z-]+-(?:on-)?waiting(?:-soft)?(?![\w-])|--(?:on-)?waiting\b|tone=\W*waiting|\btone:\s*'waiting'/;
+  const uses = (source: string) => LAPIS.test(source.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, ''));
+
+  it('is in no other file of the interface', () => {
+    const found = globSync('src/{app,components,preview,styles}/**/*.{css,ts,tsx}')
+      .map((file) => file.replaceAll('\\', '/'))
+      .filter((file) => !ALLOWED.has(file) && uses(readFileSync(file, 'utf8')));
+    expect(found).toEqual([]);
+  });
+
+  it.each([
+    `<p className="p-2 text-waiting" />`,
+    `<p className="hover:bg-waiting-soft" />`,
+    `<p className="border-s-waiting" />`,
+    `<Badge tone="waiting" />`,
+    `p { color: var(--waiting); }`,
+  ])('the check finds it in %s', (source) => expect(uses(source)).toBe(true));
+
+  it.each([`const waiting = slips.length;`, `<WaitingCount count={1} />`, `t('home.waiting')`])(
+    'the check accepts %s',
+    (source) => expect(uses(source)).toBe(false),
+  );
+});
+
+it('only the preview area knows the texts and parts of the prototypes', () => {
+  const found = globSync('src/**/*.{ts,tsx,css}')
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => !/^src\/(preview|app\/preview|messages\/preview)\//.test(file))
+    .filter((file) =>
+      /(?:from|import)\s*\(?['"][^'"]*\bpreview\b/.test(readFileSync(file, 'utf8')),
+    );
+  expect(found).toEqual([]);
 });

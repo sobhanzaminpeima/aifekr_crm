@@ -1,0 +1,9 @@
+/** Colours that a reseller could give. They are input for brandFrom(), never colours of a component. */
+export const samples = {
+  own: '#ae3d09',
+  green: '#0f766e',
+  purple: '#8b5cf6',
+  yellow: '#ffd400',
+  blue: '#2563eb',
+} as const;
+export type SampleName = keyof typeof samples;
