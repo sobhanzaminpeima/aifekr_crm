@@ -50,10 +50,10 @@ for (const path of [
 }
 
 for (const direction of DIRECTIONS) {
-  test(`${direction}: no side scroll on a phone, in every state`, async ({ page }) => {
-    await page.setViewportSize(PHONE);
-    const main = page.locator('#content');
-    for (const screen of SCREENS) {
+  for (const screen of SCREENS) {
+    test(`${direction} ${screen}: no side scroll on a phone, in every state`, async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      const main = page.locator('#content');
       for (const state of statesOf(screen)) {
         const opened = { home: '', messages: '&talk=maryam', approval: '&slip=coupon' }[screen];
         for (const rest of new Set(['', opened])) {
@@ -73,8 +73,8 @@ for (const direction of DIRECTIONS) {
           expect(outside, `${screen} ${state} ${rest}`).toEqual([]);
         }
       }
-    }
-  });
+    });
+  }
 
   test(`${direction}: change a draft, send it and take it back, by keyboard`, async ({ page }) => {
     await page.clock.install();
