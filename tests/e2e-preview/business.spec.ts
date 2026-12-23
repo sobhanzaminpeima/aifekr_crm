@@ -3,7 +3,7 @@ import { ui } from '../../src/messages/fa/ui';
 import { business, clinic, compare, law, shop } from '../../src/messages/preview';
 import { hrefOf, PAGES, SCREENS, statesOf, type State } from '../../src/preview/business/names';
 import { UNDO_MS } from '../../src/preview/undo';
-import { DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
+import { alive, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from '../e2e/support';
 import { expectWholePage, linksOf, outsideOf } from './support';
 
 const words = business.shop.words;
@@ -151,6 +151,8 @@ for (const viewport of [PHONE, DESKTOP]) {
       const taps = await start(page);
       const talks = business.home.talksLink.replace('{count}', '۳');
       await main(page).getByRole('link', { name: talks, exact: true }).tap();
+      // The first page has a button with the same word, which sends something else.
+      await expect(page).toHaveURL(hrefOf({ screen: 'messages' }));
       if (viewport === PHONE) {
         await page.getByRole('link', { name: new RegExp(maryam.name) }).tap();
       }
@@ -205,25 +207,22 @@ for (const viewport of [PHONE, DESKTOP]) {
   });
 }
 
-/** React has taken over the page from the server. Before that, it would put its own text back. */
-const alive = (place: Locator) =>
-  expect
-    .poll(() => place.evaluate((one) => Object.keys(one).some((key) => key.startsWith('__react'))))
-    .toBe(true);
-
 // ---- One thing changes the others ----------------------------------------------------------------
 
-/** Goes on inside the prototype. A new load would forget everything that was done. */
-const go = async (page: Page, name: string) => {
-  await page
-    .getByRole('navigation', { name: ui.nav.main })
-    .getByRole('link', { name: new RegExp(`^${name}`) })
-    .click();
-};
 const waitingOf = (page: Page, name: string) =>
   page
     .getByRole('navigation', { name: ui.nav.main })
     .getByRole('link', { name: new RegExp(`^${name}`) });
+/**
+ * Goes on inside the prototype. A new load would forget everything that was done. The page before
+ * can have the same links and buttons, so this ends when the new one is there.
+ */
+const go = async (page: Page, name: string) => {
+  const link = waitingOf(page, name);
+  const href = (await link.getAttribute('href'))!;
+  await link.click();
+  await expect(page).toHaveURL(href);
+};
 
 test('an approved message is in the conversation and at the customer, until it is taken back', async ({
   page,

@@ -6,11 +6,20 @@ import { NOTHING, wordKey } from './words';
 const WRAPPED = /^="([^"]*)"$/;
 const GUARD = /^'(?=[=+\-@\d\uff1d\uff0b\uff0d\uff20])/;
 
+const MARKS =
+  /([\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]{30})[\p{M}\p{Cf}\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]+/gu;
+
+/**
+ * At most 30 marks and invisible signs on one letter, the limit of Unicode for safe streams; no
+ * language needs more. Sorting thousands of them on one letter would take the processor seconds.
+ */
+export const fewMarks = (text: string): string => text.replace(MARKS, '$1');
+
 /** The text of a cell without what a spreadsheet put around it. */
 export function cellText(cell: Cell | undefined): string {
   if (cell === null || cell === undefined) return '';
   if (typeof cell !== 'string') return String(cell);
-  return cell.trim().replace(WRAPPED, '$1').replace(GUARD, '');
+  return fewMarks(cell.trim()).replace(WRAPPED, '$1').replace(GUARD, '');
 }
 
 /** What a spreadsheet writes when a formula fails, and "N/A". «Na» and «Nil» are names. */

@@ -1,5 +1,6 @@
 import { toLatinDigits } from '@/lib/text/digits';
 import { cellLine, cellText } from './cell';
+import { CSV_LIMITS } from './csv';
 import type { Cell, SourceItem, SourceRow, Problem } from './types';
 import { fieldOfHeader, headerKey, TOTAL, wordKey } from './words';
 
@@ -7,6 +8,9 @@ import { fieldOfHeader, headerKey, TOTAL, wordKey } from './words';
 export type Merge = { top: number; left: number; bottom: number; right: number };
 /** One sheet as any reader can give it. */
 export type Grid = { rows: readonly (readonly Cell[])[]; merges?: readonly Merge[] };
+
+/** Real merged ranges never overlap, so more at once, or further right, only cost time. */
+const MERGES = CSV_LIMITS.columns;
 
 /**
  * The rows of a sheet with merged ranges filled, for the same functions that read CSV. Cells filled
@@ -20,7 +24,8 @@ export function* gridRows({ rows, merges = [] }: Grid): Generator<SourceRow> {
     active = active.filter(({ merge }) => merge.bottom >= index);
     for (; next < open.length && open[next]!.top <= index; next++) {
       const merge = open[next]!;
-      if (merge.top === index) active.push({ merge, value: given[merge.left] ?? null });
+      if (merge.top === index && merge.left < MERGES && active.length < MERGES)
+        active.push({ merge, value: given[merge.left] ?? null });
     }
     if (active.length === 0) {
       yield { kind: 'row', row: index + 1, cells: given };

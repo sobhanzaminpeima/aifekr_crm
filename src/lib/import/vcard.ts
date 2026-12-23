@@ -1,5 +1,6 @@
 import type { CountryCode } from 'libphonenumber-js/max';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
+import { fewMarks } from './cell';
 import { readDate, type DateRules } from './dates';
 import { decodeText, type Encoding } from './decode';
 import type { Day, Problem, Reason, Source, Stopped } from './types';
@@ -19,6 +20,9 @@ export const CARD_LIMITS: CardLimits = {
   cards: 100_000,
   letters: 200_000,
 };
+
+/** In one card: lines with a phone, an email, tags or a birthday, and problems that are told. */
+const MOST = 100;
 
 export type CardOptions = {
   rules: DateRules;
@@ -62,7 +66,7 @@ function splitValue(text: string): string[] {
 }
 
 const unescape = (text: string) =>
-  text.replace(/\\([\s\S])/g, (_, letter: string) => (/n/i.test(letter) ? '\n' : letter));
+  fewMarks(text.replace(/\\([\s\S])/g, (_, letter: string) => (/n/i.test(letter) ? '\n' : letter)));
 
 /** group.NAME;PARAM=a,b;TYPE="x:y":value. In version 2.1 also NAME;CELL;PREF:value. */
 function readProperty(line: string): Property | null {
@@ -80,7 +84,9 @@ function readProperty(line: string): Property | null {
       .toLowerCase();
     const bare = given === 'quoted-printable' || given === 'base64' ? 'ENCODING' : 'TYPE';
     const key = equals < 0 ? bare : part.slice(0, equals).trim().toUpperCase();
-    params.set(key, [...(params.get(key) ?? []), ...given.split(',').map((one) => one.trim())]);
+    const values = params.get(key) ?? [];
+    for (const one of given.split(',')) values.push(one.trim());
+    params.set(key, values);
   }
   return { name, params, value: line.slice(head.length + 1) };
 }
@@ -96,7 +102,7 @@ function decodeValue({ params, value }: Property): string | null {
   const encoder = new TextEncoder();
   for (const part of value.match(/=[\da-f]{2}|[^=]+|=/gi) ?? []) {
     if (/^=[\da-f]{2}$/i.test(part)) bytes.push(Number.parseInt(part.slice(1), 16));
-    else bytes.push(...encoder.encode(part));
+    else for (const byte of encoder.encode(part)) bytes.push(byte);
   }
   try {
     return new TextDecoder(params.get('CHARSET')?.[0] ?? 'utf-8').decode(Uint8Array.from(bytes));
@@ -123,7 +129,9 @@ function readCard(row: number, lines: readonly string[], options: CardOptions): 
     problems: [],
   };
   const report = (...reasons: Reason[]) => {
-    for (const reason of reasons) card.problems.push({ row, column: null, reason });
+    for (const reason of reasons) {
+      if (card.problems.length < MOST) card.problems.push({ row, column: null, reason });
+    }
   };
   const textOf = (raw: string, limit = TEXT_LIMITS.line): string | null => {
     const text = limit === TEXT_LIMITS.note ? cleanText(unescape(raw)) : cleanLine(unescape(raw));
@@ -133,7 +141,8 @@ function readCard(row: number, lines: readonly string[], options: CardOptions): 
     else return text;
     return null;
   };
-  const preferred: string[] = [];
+  const preferred = new Set<string>();
+  let many = 0;
 
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -144,6 +153,10 @@ function readCard(row: number, lines: readonly string[], options: CardOptions): 
     }
     const { name, params } = property;
     if (!/^(VERSION|FN|N|ORG|TITLE|TEL|EMAIL|CATEGORIES|BDAY|NOTE)$/.test(name)) continue;
+    if (/^(TEL|EMAIL|CATEGORIES|BDAY)$/.test(name) && ++many > MOST) {
+      if (many === MOST + 1) report('too_many_values');
+      continue;
+    }
     const value = decodeValue(property);
     if (value === null) {
       report('card_encoding');
@@ -190,7 +203,7 @@ function readCard(row: number, lines: readonly string[], options: CardOptions): 
         const { phones, reasons } = cleanPhones(number.replace(/;ext=/i, ' ext '), options.country);
         const types = params.get('TYPE') ?? [];
         for (const phone of phones) {
-          if (types.includes('pref') || params.get('PREF')?.[0] === '1') preferred.push(phone.e164);
+          if (types.includes('pref') || params.get('PREF')?.[0] === '1') preferred.add(phone.e164);
           if (card.phones.some(({ e164 }) => e164 === phone.e164)) continue;
           const kept = types.filter((type) => type && type !== 'pref').slice(0, 5);
           card.phones.push({ ...phone, types: kept.map((type) => type.slice(0, 30)) });
@@ -214,9 +227,7 @@ function readCard(row: number, lines: readonly string[], options: CardOptions): 
       }
     }
   }
-  card.phones.sort(
-    (a, b) => Number(preferred.includes(b.e164)) - Number(preferred.includes(a.e164)),
-  );
+  card.phones.sort((a, b) => Number(preferred.has(b.e164)) - Number(preferred.has(a.e164)));
   const named = card.fullName ?? card.firstName ?? card.lastName ?? card.company;
   if (!named && card.phones.length === 0 && card.emails.length === 0) {
     return { kind: 'refused', row, reason: 'no_identity' };
@@ -251,6 +262,54 @@ async function* linesOf(
   if (rest && !full) yield rest.replace(/\r$/, '');
 }
 
+/** Longer than the name and parameters of any real line. */
+const START = 1000;
+
+/** The lines of one card, put together again. Pieces are joined once, at the end of each line. */
+function cardLines() {
+  const lines: string[] = [];
+  let parts: string[] | null = null;
+  let start = '';
+  let quoted = false;
+  const close = () => {
+    const line = parts?.join('');
+    if (line) lines.push(line);
+    parts = null;
+  };
+  const add = (piece: string) => {
+    if (!piece) return;
+    parts!.push(piece);
+    // After the first colon comes the value, which decides nothing any more.
+    if (quoted || start.length >= START || start.includes(':')) return;
+    start = (start + piece).slice(0, START);
+    quoted = isQuotedPrintable(start);
+  };
+  return {
+    open(line: string) {
+      close();
+      parts = [];
+      start = '';
+      quoted = false;
+      add(line);
+    },
+    /** A folded line goes on. Without a line before it, it is lost. */
+    fold(rest: string) {
+      if (parts) add(rest);
+    },
+    /** The = at the end of quoted-printable: the next line belongs to this one. */
+    isSoft: () => quoted && parts !== null && (parts.at(-1)?.endsWith('=') ?? false),
+    goOn(line: string) {
+      const cut = parts!.pop()!.slice(0, -1);
+      if (cut) parts!.push(cut);
+      add(line);
+    },
+    all(): string[] {
+      close();
+      return lines;
+    },
+  };
+}
+
 /**
  * Reads the contacts of a phone: vCard 2.1, 3.0 and 4.0, also mixed in one file. A broken card is
  * refused with its number, and the next one is read.
@@ -261,7 +320,7 @@ export async function* readCards(
 ): AsyncGenerator<CardItem> {
   const limits = { ...CARD_LIMITS, ...options.limits };
   let row = 0;
-  let lines: string[] | null = null;
+  let lines: ReturnType<typeof cardLines> | null = null;
   let letters = 0;
   let dropping = false;
 
@@ -278,7 +337,7 @@ export async function* readCards(
         return;
       }
       row += 1;
-      lines = [];
+      lines = cardLines();
       letters = 0;
       dropping = false;
       continue;
@@ -287,27 +346,23 @@ export async function* readCards(
     if (/^\s*END:VCARD\s*$/i.test(line)) {
       yield letters > limits.letters
         ? { kind: 'refused', row, reason: 'card_too_large' }
-        : readCard(row, lines, options);
+        : readCard(row, lines.all(), options);
       lines = null;
       continue;
     }
-    const last = lines.at(-1);
-    const soft = !dropping && last !== undefined && last.endsWith('=') && isQuotedPrintable(last);
-    if (soft) {
+    if (!dropping && lines.isSoft()) {
       letters += line.length;
-      if (letters <= limits.letters) lines[lines.length - 1] = last.slice(0, -1) + line;
+      if (letters <= limits.letters) lines.goOn(line);
     } else if (/^[ \t]/.test(line)) {
       if (dropping) continue;
       letters += line.length;
-      if (last !== undefined && letters <= limits.letters) {
-        lines[lines.length - 1] = last + line.slice(1);
-      }
+      if (letters <= limits.letters) lines.fold(line.slice(1));
     } else if (DROPPED.test(line)) {
       dropping = true;
     } else {
       dropping = false;
       letters += line.length;
-      if (letters <= limits.letters) lines.push(line);
+      if (letters <= limits.letters) lines.open(line);
     }
   }
   if (lines) yield { kind: 'refused', row, reason: 'card_open' };

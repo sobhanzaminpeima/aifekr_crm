@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { messagesOf } from '../../src/messages';
-import { choose, expectNoSideScroll, PHONE } from './support';
+import { alive, choose, expectNoSideScroll, PHONE } from './support';
 
 // The pseudo-language of src/lib/i18n/pseudo.ts: every text from the message files stands between
 // ⟦ and ⟧ and is longer than the real one.
@@ -162,7 +162,8 @@ test('the check itself finds a hard-coded, a cut and an overlapping text', async
 }) => {
   await choose(context, baseURL, { locale: 'en', pseudo: 'on' });
   await page.setViewportSize(PHONE);
-  await page.goto('/');
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await alive(page.locator('main'));
   await page.evaluate(() => {
     const add = (text: string, change: (style: CSSStyleDeclaration) => void) => {
       const element = document.createElement('p');

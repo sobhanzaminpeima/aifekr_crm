@@ -21,8 +21,12 @@ const REASON_OF = {
 const TIME =
   /(?:^|[T ]| - )\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*([ap]m)?\s*(z|utc|gmt|[+-]\d{2}:?\d{2})?$/i;
 
+/** No date is longer, and the patterns below are slow with thousands of spaces. */
+const LONGEST = 100;
+
 /** Reads what has one meaning. A year of four digits also shows the calendar. */
 function look(input: string): Seen {
+  if (input.length > LONGEST) return refuse('date_format');
   let text = toLatinDigits(input).normalize('NFKC').trim();
   if (/^\d(?:\.\d+)?e\+?\d+$/i.test(text)) return refuse('date_format');
   const time = TIME.exec(text);

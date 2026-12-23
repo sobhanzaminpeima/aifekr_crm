@@ -8,7 +8,9 @@ const DANGER = '=+\\-@\\uff1d\\uff0b\\uff0d\\uff20';
 /** At the start, also behind spaces, tabs, marks and quotes that nobody sees or a program removes. */
 const AT_START = new RegExp(`^(?=[\\s\\p{Cf}\\p{Cc}"]*[\\t\\r\\n${DANGER}])`, 'u');
 /** After a sign that starts a new cell when a program cuts the file at another sign than ours. */
-const INSIDE = new RegExp(`([,;\\t\\r\\n]["\\s\\p{Cf}]*)(?=[${DANGER}])`, 'gu');
+const IS_DANGER = new RegExp(`[${DANGER}]`);
+/** Whole runs, so that a long one is looked at once and not again from each of its signs. */
+const BETWEEN = /[,;"\s\p{Cf}]+/gu;
 /** Digits only: this can never be more than a number. */
 const HARMLESS = /^(?:\+\d[\d ]{6,20}|-\d+(?:\.\d+)?)$/;
 
@@ -18,7 +20,11 @@ const HARMLESS = /^(?:\+\d[\d ]{6,20}|-\d+(?:\.\d+)?)$/;
  */
 export function safeText(text: string): string {
   if (HARMLESS.test(text)) return text;
-  return text.replace(INSIDE, "$1'").replace(AT_START, "'");
+  return text
+    .replace(BETWEEN, (run, at: number) =>
+      IS_DANGER.test(text.charAt(at + run.length)) && /[,;\t\r\n]/.test(run) ? `${run}'` : run,
+    )
+    .replace(AT_START, "'");
 }
 
 /** +98 912 123 4567: with spaces it stays a text, while +989121234567 becomes 9.89E+11 in Excel. */

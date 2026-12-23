@@ -31,8 +31,12 @@ for (const field of FIELDS) {
 PARTS.sort(([a], [b]) => b.length - a.length);
 
 /** The text of a header without «(تومان)» and without the number of «موبایل ۲». */
-export const headerKey = (header: string): string =>
-  wordKey(header.replace(/[([{].*?[)\]}]/g, ' ')).replace(/\d+$/, '') || wordKey(header);
+export function headerKey(header: string): string {
+  // Only up to the last closing bracket, so that every opening one finds its end at once.
+  const end = Math.max(...[')', ']', '}'].map((sign) => header.lastIndexOf(sign))) + 1;
+  const open = header.slice(0, end).replace(/[([{][^)\]}]*[)\]}]/g, ' ') + header.slice(end);
+  return wordKey(open).replace(/(?<!\d)\d+$/, '') || wordKey(header);
+}
 
 /** `something_else` is a word that we know but do not import, such as a national number. */
 export function fieldOfHeader(

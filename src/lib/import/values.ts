@@ -7,6 +7,12 @@ import type { CountryCode } from 'libphonenumber-js/max';
 import type { AmountUnit, Reason } from './types';
 import { EXTENSION, NOTHING, OR, OTHER_CURRENCY, RIAL, SCALES, TOMAN, wordKey } from './words';
 
+/**
+ * What one cell may have. Longer ones are refused before any pattern looks at them, so that a small
+ * file cannot keep the processor busy. `values` counts good values and reasons together.
+ */
+export const CELL_LIMITS = { phones: 500, emails: 5_000, amount: 200, values: 20 };
+
 type Refused = { ok: false; reason: Reason };
 const refuse = (reason: Reason): Refused => ({ ok: false, reason });
 
@@ -33,12 +39,18 @@ function onePhone(text: string, country: CountryCode, cut = 0): CleanPhone[] | R
   const parts = text.split(pattern).filter(Boolean);
   if (parts.length < 2) return onePhone(text, country, cut + 1);
   // Only when every part is a number: otherwise the spaces belong to one wrong number.
-  const all = parts.map((part) => onePhone(part, country, cut + 1));
-  return all.every((one) => Array.isArray(one)) ? all.flat() : onePhone(text, country, cut + 1);
+  const all: CleanPhone[] = [];
+  for (const part of parts) {
+    const one = onePhone(part, country, cut + 1);
+    if (!Array.isArray(one)) return onePhone(text, country, cut + 1);
+    all.push(...one);
+  }
+  return all;
 }
 
 /** Reads all numbers of a cell: «۰۹۱۲… ، 021-… (منزل)». */
 export function cleanPhones(input: string, country: CountryCode = 'IR'): PhonesResult {
+  if (input.length > CELL_LIMITS.phones) return { phones: [], reasons: ['text_too_long'] };
   // 9,121,234,567 and 9121234567.0: a phone that was taken for a quantity.
   const text = plain(input.replace(/[\r\n]+/g, ';'))
     .replace(/^(\d{1,3})([,\u066c]\d{3}){3}$/, (all) => all.replace(/\D/g, ''))
@@ -46,7 +58,9 @@ export function cleanPhones(input: string, country: CountryCode = 'IR'): PhonesR
   const phones: CleanPhone[] = [];
   const reasons: Reason[] = [];
   if (SCIENTIFIC.test(text)) return { phones, reasons: ['phone_scientific'] };
+  const isFull = () => phones.length + reasons.length >= CELL_LIMITS.values;
   for (const part of text.split(/[,;|\u060c\u061b\u066c]+/)) {
+    if (isFull() && /\d/.test(part)) return { phones, reasons: [...reasons, 'too_many_values'] };
     if (SCIENTIFIC.test(part.trim())) {
       reasons.push('phone_scientific');
       continue;
@@ -65,7 +79,9 @@ export function cleanPhones(input: string, country: CountryCode = 'IR'): PhonesR
     }
     const numbers = pieces
       .map((piece) =>
-        piece.replace(/^[^\d+]+(?=[\d+(])|\(\s*\)|[\s:.\-(/]+$|^[\s:.\-)/]+/g, '').trim(),
+        piece
+          .replace(/^[^\d+]+(?=[\d+(])|\(\s*\)|(?<![\s:.\-(/])[\s:.\-(/]+$|^[\s:.\-)/]+/g, '')
+          .trim(),
       )
       .filter((piece) => /\d/.test(piece));
     if (numbers.length === 0) {
@@ -77,7 +93,9 @@ export function cleanPhones(input: string, country: CountryCode = 'IR'): PhonesR
       if (!Array.isArray(result)) reasons.push(result.reason);
       else {
         for (const phone of result) {
-          if (!phones.some(({ e164 }) => e164 === phone.e164)) phones.push(phone);
+          if (phones.some(({ e164 }) => e164 === phone.e164)) continue;
+          if (isFull()) return { phones, reasons: [...reasons, 'too_many_values'] };
+          phones.push(phone);
         }
       }
     }
@@ -89,6 +107,7 @@ const address = z.email().max(254);
 
 /** Small letters, because people write one address in both ways. */
 export function cleanEmails(input: string): { emails: string[]; reasons: Reason[] } {
+  if (input.length > CELL_LIMITS.emails) return { emails: [], reasons: ['text_too_long'] };
   const emails: string[] = [];
   const reasons: Reason[] = [];
   const text = cleanText(input).normalize('NFKC');
@@ -98,6 +117,9 @@ export function cleanEmails(input: string): { emails: string[]; reasons: Reason[
     // Mail programs write: Name <a@b.com>
     const inside = /<([^<>]+)>\s*$/.exec(one)?.[1] ?? one;
     for (const word of inside.trim().split(/\s+(?=\S+@)/)) {
+      if (emails.length + reasons.length >= CELL_LIMITS.values) {
+        return { emails, reasons: [...reasons, 'too_many_values'] };
+      }
       const found = address.safeParse(word.replace(/^mailto:/i, '').toLowerCase());
       if (!found.success) reasons.push('email_invalid');
       else if (!emails.includes(found.data)) emails.push(found.data);
@@ -126,6 +148,7 @@ export function cleanAmount(
   input: string,
   { currency, unit: usual, allowNegative = false }: AmountRules,
 ): { ok: true; money: Money } | Refused {
+  if (input.length > CELL_LIMITS.amount) return refuse('amount_format');
   let text = plain(input);
   if (SCIENTIFIC.test(text)) return refuse('amount_scientific');
   let unit: AmountUnit | null = usual;

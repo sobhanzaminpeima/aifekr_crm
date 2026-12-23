@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 export const PHONE = { width: 360, height: 740 };
 export const DESKTOP = { width: 1280, height: 800 };
@@ -44,6 +44,15 @@ export async function expectAccessible(page: Page, popup?: string) {
   const found = violations.map(({ id, nodes }) => ({ id, where: nodes.map((n) => n.html) }));
   expect(found).toEqual([]);
 }
+
+/**
+ * React has taken over the page from the server. Before that, it would put its own text back
+ * and remove what a test has added. A quiet network does not prove it on a busy computer.
+ */
+export const alive = (place: Locator) =>
+  expect
+    .poll(() => place.evaluate((one) => Object.keys(one).some((key) => key.startsWith('__react'))))
+    .toBe(true);
 
 export async function expectNoSideScroll(page: Page) {
   const extra = await page.evaluate(() => {
