@@ -23,6 +23,28 @@ export type UserClient = {
   membership: Pick<Prisma.TransactionClient['membership'], 'findMany' | 'findFirst' | 'count'>;
 };
 
+/**
+ * For the sign-in, before anybody is known. It reaches only the tables of codes and sessions, which
+ * belong to no business. Raw SQL is bound by the same rights of the role crm_app.
+ */
+export type AccountsClient = Pick<
+  Prisma.TransactionClient,
+  'session' | 'sessionToken' | 'signInCode' | 'rateCount' | 'platformAuditLog' | '$queryRaw'
+>;
+export type AccountsScope = Readonly<{
+  tx: AccountsClient;
+  /** Finds the person with this number, or adds one. Only after the code was right. */
+  userOfPhone: (phone: string) => Promise<{ id: string; isActive: boolean; isNew: boolean }>;
+  /** From here on this transaction may read the row and the memberships of this one person. */
+  readAs: (userId: string) => Promise<OwnClient>;
+}>;
+/** What a person can read before a business is chosen: only what is the own. */
+export type OwnClient = UserClient & {
+  user: Pick<Prisma.TransactionClient['user'], 'findUnique'>;
+  /** Of active memberships only. */
+  business: Pick<Prisma.TransactionClient['business'], 'findMany'>;
+};
+
 const uuid = z.uuid({ error: 'must be a uuid' });
 const contextSchema = z.object({
   businessId: uuid,
@@ -96,6 +118,24 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
       });
     },
 
+    /** For src/lib/accounts: codes, limits and sessions. Sees no business data. */
+    async withAccounts<T>(fn: (scope: AccountsScope) => Promise<T>): Promise<T> {
+      return inContext({ tenantId: '', userId: '' }, (tx) =>
+        fn({
+          tx,
+          userOfPhone: async (phone) => {
+            const [row] = await tx.$queryRaw<{ id: string; status: string; isNew: boolean }[]>`
+              select "userId"::text as id, "status"::text, "isNew" from sign_in_user(${phone})`;
+            return { id: row!.id, isActive: row!.status === 'active', isNew: row!.isNew };
+          },
+          readAs: async (userId) => {
+            await tx.$queryRaw`select set_config('app.user_id', ${uuid.parse(userId)}, true)`;
+            return { user: tx.user, membership: tx.membership, business: tx.business };
+          },
+        }),
+      );
+    },
+
     /**
      * Gives due outbox events of all businesses to this worker for a limited time. Returns ids
      * only: read the event itself inside withTenant(). Businesses take turns.
@@ -128,6 +168,13 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
     async deleteExpiredIdempotencyKeys(limit: number): Promise<number> {
       const [row] = await prisma.$queryRaw<{ count: number }[]>`
         select delete_expired_idempotency_keys(${limit}::int) as count`;
+      return row!.count;
+    },
+
+    /** Removes one batch each of old codes, counters and sessions. Returns the largest number. */
+    async deleteOldSignInRows(limit: number): Promise<number> {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        select delete_old_sign_in_rows(${limit}::int) as count`;
       return row!.count;
     },
 

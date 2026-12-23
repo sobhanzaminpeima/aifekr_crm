@@ -84,6 +84,8 @@ export function Form({ action, onDone, draft, className, children }: FormProps) 
   return (
     <form
       ref={form}
+      // Only for a click before the scripts have come: the fields must never get into the address.
+      method="post"
       noValidate
       onSubmit={submit}
       onInput={() => draft && form.current && saveDraft(draft, form.current)}

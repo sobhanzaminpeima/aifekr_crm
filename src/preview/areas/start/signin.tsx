@@ -15,7 +15,7 @@ import { hrefOf as businessHref } from '../../business/names';
 import { fill, Rich } from '../../parts/text';
 import { hrefOf } from '../names';
 import { usePlace } from '../use-place';
-import { Step } from './step';
+import { Step } from '@/components/shell/step';
 
 const text = start.signin;
 const CODE_LENGTH = 5;

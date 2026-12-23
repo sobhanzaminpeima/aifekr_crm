@@ -1,0 +1,63 @@
+import { createCodes, type Asked } from '@/lib/accounts/codes';
+import { LIMITS, type Limits } from '@/lib/accounts/limits';
+import { createSessions } from '@/lib/accounts/session';
+import { createKeyedHash } from '@/lib/crypto/keyed-hash';
+import type { Database } from '@/lib/db';
+import { EXAMPLE_MASTER_KEY } from '@/lib/env/master-keys';
+import { createLogger } from '@/lib/log';
+import type { SmsMessage } from '@/lib/sms';
+
+let last = 0;
+/** Another number for each test, from the range 555-01xx that is reserved for films. */
+export function newPhone(): string {
+  last += 1;
+  const area = ['202', '212', '213', '305', '312', '415', '503', '617'][Math.floor(last / 100)];
+  if (!area) throw new Error('No more numbers for tests.');
+  return `+1${area}55501${String(last % 100).padStart(2, '0')}`;
+}
+
+let address = 0;
+/** All test files share one database, so each that asks for codes starts somewhere else. */
+export function startAt(count: number) {
+  last = count;
+  address = count;
+}
+
+export const newAddress = () => `198.51.${100 + Math.floor(++address / 250)}.${address % 250}`;
+
+/** The services on the test database. Messages are kept instead of sent. */
+export function signInTools(db: Database, limits: Partial<Limits> = {}) {
+  const sent: SmsMessage[] = [];
+  const lines: string[] = [];
+  const state = { smsWorks: true };
+  const codes = createCodes({
+    db,
+    hash: createKeyedHash([{ id: 'test', key: EXAMPLE_MASTER_KEY }]),
+    log: createLogger('debug', { write: (line: string) => void lines.push(line) }),
+    limits: { ...LIMITS, gap: { max: 1000, seconds: 60 }, ...limits },
+    sms: {
+      async send(message) {
+        if (!state.smsWorks) throw new Error(`No answer for ${message.to}`);
+        sent.push(message);
+      },
+    },
+  });
+  const sessions = createSessions(db);
+
+  /** Asks for a code and returns what the browser and the phone get. */
+  async function ask(phone: string, more: Partial<Asked> = {}) {
+    const result = await codes.ask({ phone, address: newAddress(), locale: 'fa', ...more });
+    if (result.kind !== 'sent') throw new Error(`Not sent: ${JSON.stringify(result)}`);
+    return { challenge: result.challenge, code: sent.at(-1)!.code };
+  }
+  async function signIn(phone = newPhone(), oldToken?: string) {
+    const result = await codes.check({ ...(await ask(phone)), oldToken });
+    if (result.kind !== 'signed_in') throw new Error(`Not signed in: ${result.kind}`);
+    return { phone, ...result };
+  }
+  return { codes, sessions, sent, lines, state, ask, signIn };
+}
+
+/** A code that is not the right one. */
+export const wrongCode = (code: string, step = 1) =>
+  String((Number(code) + step) % 1_000_000).padStart(6, '0');

@@ -8,28 +8,30 @@ import { addSolarHolidays } from '@/lib/holidays/platform';
 import { dayIn, partsOf } from '@/lib/time';
 
 // Fixed ids make a second run find the same rows.
-const USERS = {
-  both: '01900000-0000-7000-8000-000000000001',
-  second: '01900000-0000-7000-8000-000000000002',
-};
+const BOTH = '01900000-0000-7000-8000-000000000001';
+const SECOND = '01900000-0000-7000-8000-000000000002';
+// The usual placeholder, and a number of the range that is reserved for films. Nothing is sent.
+const PHONES = { [BOTH]: '+989121234567', [SECOND]: '+12025550123' };
 const BUSINESSES = [
   {
     id: '01900000-0000-7000-8000-00000000000a',
     name: 'فروشگاه نمونه بهار',
     region: 'iran',
-    members: [USERS.both],
+    branch: 'شعبه‌ی مرکزی',
+    members: { [BOTH]: 'owner' },
   },
   {
     id: '01900000-0000-7000-8000-00000000000b',
     name: 'Example Studio',
     region: 'international',
-    members: [USERS.both, USERS.second],
+    branch: 'Main branch',
+    members: { [BOTH]: 'manager', [SECOND]: 'owner' },
   },
 ] as const;
 const actor: Actor = { type: 'system', id: 'seed' };
 
-/** People are global, and the application may not add them yet. So the owner of the tables does. */
-async function seedUsers() {
+/** Works as the owner of the tables, because the application may not change people and members. */
+async function asOwner(work: (owner: Client) => Promise<void>) {
   const url = parseSetupEnv(process.env).CRM_DATABASE_OWNER_URL;
   const { CRM_DATABASE_PLATFORM_URL: platform = url } = parseSetupEnv(process.env);
   const app = parseEnv(process.env).CRM_DATABASE_URL;
@@ -40,10 +42,31 @@ async function seedUsers() {
   const owner = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
   await owner.connect();
   try {
-    const sql = 'insert into "User" ("id") select unnest($1::uuid[]) on conflict do nothing';
-    await owner.query(sql, [Object.values(USERS)]);
+    await owner.query('begin');
+    await work(owner);
+    await owner.query('commit');
   } finally {
     await owner.end();
+  }
+}
+
+async function seedUsers(owner: Client) {
+  for (const [id, phone] of Object.entries(PHONES)) {
+    const sql = `insert into "User" ("id", "phone") values ($1, $2)
+      on conflict ("id") do update set "phone" = excluded."phone"`;
+    await owner.query(sql, [id, phone]);
+  }
+}
+
+async function seedMembers(owner: Client) {
+  for (const { id, members } of BUSINESSES) {
+    await owner.query("select set_config('app.tenant_id', $1, true)", [id]);
+    for (const [userId, role] of Object.entries(members)) {
+      const sql = `insert into "Membership" ("businessId", "userId", "role") values ($1, $2, $3)
+        on conflict ("businessId", "userId") do update
+        set "role" = excluded."role", "status" = 'active', "recordScope" = 'all'`;
+      await owner.query(sql, [id, userId, role]);
+    }
   }
 }
 
@@ -64,16 +87,19 @@ async function seedHolidays() {
 
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
-  await seedUsers();
+  await asOwner(seedUsers);
   await seedHolidays();
-  for (const { id, members, ...business } of BUSINESSES) {
+  for (const { id, name, region, branch } of BUSINESSES) {
     await withTenant({ businessId: id, actor }, async (scope) => {
       const { count } = await scope.tx.business.createMany({
-        data: [{ id, ...business }],
+        data: [{ id, name, region }],
         skipDuplicates: true,
       });
-      await scope.tx.membership.createMany({
-        data: members.map((userId) => ({ businessId: id, userId })),
+      // Its id is that of the business, so that a second run finds it.
+      await scope.tx.branch.createMany({
+        data: [
+          { id, businessId: id, name: branch, createdByType: actor.type, createdById: actor.id },
+        ],
         skipDuplicates: true,
       });
       if (count === 1) {
@@ -81,11 +107,12 @@ async function main() {
           action: 'business.create',
           targetType: 'Business',
           targetId: id,
-          after: business,
+          after: { name, region },
         });
       }
     });
   }
+  await asOwner(seedMembers);
   console.log(`Seed is ready: ${BUSINESSES.length} businesses.`);
 }
 

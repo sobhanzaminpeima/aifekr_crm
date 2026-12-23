@@ -7,6 +7,10 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   User: { reason: 'A person is global. A policy shows only people of a visible membership.' },
   PlatformAuditLog: { reason: 'Events without a business. crm_app can add rows, not read them.' },
   PublicHoliday: { reason: 'The same for every business. crm_app can only read it.' },
+  SignInCode: { reason: 'Exists before anybody is known. Holds a hash; the number for one day.' },
+  RateCount: { reason: 'Counters of the sign-in. The key is a keyed hash.' },
+  Session: { reason: 'Belongs to a person, who can be in several businesses.' },
+  SessionToken: { reason: 'Hashes of tokens, found before anybody is known.' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
@@ -20,6 +24,17 @@ export const EXTRA_POLICIES = [
     using:
       `(("userId" = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid) AND ` +
       `(NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL))`,
+  },
+  {
+    // Names of the businesses of own active memberships, for the choice after the sign-in.
+    table: 'Business',
+    policy: 'own_businesses',
+    command: 'SELECT',
+    using:
+      `((NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL) AND ` +
+      `(EXISTS ( SELECT 1\n   FROM "Membership" m\n  WHERE ((m."businessId" = "Business".id) AND ` +
+      `(m.status = 'active'::"MemberStatus") AND ` +
+      `(m."userId" = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid)))))`,
   },
 ];
 
@@ -40,11 +55,30 @@ export const FIXTURES: Record<string, Fixture> = {
       'Test',
       'iran',
     ]),
+  // The id of the business is also the id of these two, so that MembershipBranch finds them.
+  Branch: (client, businessId) =>
+    client.query(
+      `insert into "Branch" ("id", "businessId", "name", "createdByType", "createdById")
+       values ($1, $1, 'Test', 'system', 'test')`,
+      [businessId],
+    ),
   Membership: (client, businessId, userId) =>
-    client.query('insert into "Membership" ("businessId", "userId") values ($1, $2)', [
-      businessId,
-      userId,
-    ]),
+    client.query(
+      `insert into "Membership" ("id", "businessId", "userId", "role") values ($1, $1, $2, 'manager')`,
+      [businessId, userId],
+    ),
+  MembershipBranch: (client, businessId) =>
+    client.query(
+      `insert into "MembershipBranch" ("businessId", "membershipId", "branchId")
+       values ($1, $1, $1)`,
+      [businessId],
+    ),
+  CustomRole: (client, businessId) =>
+    client.query(
+      `insert into "CustomRole" ("businessId", "name", "actions", "createdByType", "createdById")
+       values ($1, 'Test', '{}', 'system', 'test')`,
+      [businessId],
+    ),
   AuditLog: (client, businessId) =>
     client.query(
       `insert into "AuditLog"

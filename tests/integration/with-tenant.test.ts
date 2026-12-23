@@ -81,7 +81,9 @@ describe('withUser', () => {
     const [me, other] = [await newUser(owner), await newUser(owner)];
     for (const businessId of [a, b]) {
       await db.withTenant({ businessId, actor }, ({ tx }) =>
-        tx.membership.createMany({ data: [me, other].map((userId) => ({ businessId, userId })) }),
+        tx.membership.createMany({
+          data: [me, other].map((userId) => ({ businessId, userId, role: 'manager' })),
+        }),
       );
     }
     const mine = await db.withUser(me, ({ membership }) => membership.findMany());
@@ -94,7 +96,9 @@ describe('withUser', () => {
     // The type hides everything else. This looks behind it.
     type Behind = { membership: TenantScope['tx']['membership'] };
     const write = db.withUser(me, (client) =>
-      (client as Behind).membership.createMany({ data: [{ businessId: a, userId: me }] }),
+      (client as Behind).membership.createMany({
+        data: [{ businessId: a, userId: me, role: 'owner' }],
+      }),
     );
     await expect(write).rejects.toThrow();
     expect(await db.withUser(me, async (client) => Object.keys(client))).toEqual(['membership']);
@@ -103,7 +107,7 @@ describe('withUser', () => {
   it('gives nothing when a business is also set', async () => {
     const me = await newUser(owner);
     await db.withTenant({ businessId: b, actor }, ({ tx }) =>
-      tx.membership.createMany({ data: [{ businessId: b, userId: me }] }),
+      tx.membership.createMany({ data: [{ businessId: b, userId: me, role: 'manager' }] }),
     );
     const seen = await db.withTenant({ businessId: a, actor }, async ({ tx }) => {
       await tx.$queryRaw`select set_config('app.user_id', ${me}, true)`;

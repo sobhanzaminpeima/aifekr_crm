@@ -25,7 +25,8 @@ export const cleanUp: JobDefinition = {
   run: async ({ db, log, signal }) => {
     const events = await inBatches(db.deleteFinishedOutboxEvents, signal);
     const keys = await inBatches(db.deleteExpiredIdempotencyKeys, signal);
-    log.info({ events, keys }, 'old rows removed');
+    const signIns = await inBatches(db.deleteOldSignInRows, signal);
+    log.info({ events, keys, signIns }, 'old rows removed');
     // Dead events are never removed. Somebody has to look at them.
     const { total } = await db.deadOutboxEvents(1);
     if (total > 0) log.error({ total }, 'dead events are waiting: npm run dead-events');

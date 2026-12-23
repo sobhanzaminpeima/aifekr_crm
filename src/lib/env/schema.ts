@@ -42,6 +42,16 @@ export const envSchema = z
       .enum(['debug', 'info', 'warn', 'error'], { error: 'must be debug, info, warn or error' })
       .optional(),
 
+    // How sign-in codes are sent. Real providers come later. See src/lib/env/development-sms.ts.
+    CRM_SMS: z.enum(['log'], { error: 'must be log or empty' }).optional(),
+
+    // How many of our own proxies stand in front of the application. Default: 1.
+    CRM_PROXY_HOPS: z
+      .string()
+      .regex(/^[1-5]$/, { error: 'must be a number from 1 to 5' })
+      .transform(Number)
+      .optional(),
+
     // The page with all components for developers, see src/lib/developer.ts.
     CRM_SHOWCASE: z.enum(['on'], { error: 'must be on or empty' }).optional(),
 

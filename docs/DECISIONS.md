@@ -86,3 +86,11 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · Exported cells that could start a formula get a leading ', also after a separator inside the text; phones are written as +98 912 123 4567. · CSV injection, and Excel turns a long number into 9.89E+11. Not yet opened in a real Excel. · `src/lib/import/write-csv.ts`.
 - 2026-12-23 · Excel files will be read with `yauzl` and `saxes` through a small reader of our own that fills `Grid`; it refuses zip bombs by size and ratio. · The usual packages are old, or unpack a whole file in memory. · Put another reader behind `Grid`.
 - 2026-12-23 · The ideas for column names and safe cells come from `leadImport.ts` and `accounting/importer.ts` of AIFekr commit `1e55843`, rewritten. · Amounts are floats there. · Nothing to undo.
+- 2026-12-23 · When memberships got roles, the earliest member of each business became its owner and all others inactive sellers. · Nobody gets rights by accident. · Change roles by hand.
+- 2026-12-23 · Beyond SPEC section 1: support sees customers; seller, cashier and storekeeper see products; the seller has tasks. Members limited to branches change nothing for the whole business. · Their work needs it. · `src/lib/access/roles.ts`.
+- 2026-12-23 · `User.phone` may be empty. · Older rows have none. · Make it required before the pilot.
+- 2026-12-23 · Known and unknown numbers take the same way at the sign-in; an account is made after the right code. · Nobody can find out who has an account. · `src/lib/accounts/codes.ts`.
+- 2026-12-23 · A code has 6 digits, 5 minutes and 5 attempts, and belongs to one browser; a known browser has its own limits. A session ends after 7 days without use or after 30 days, and its token changes every hour. · A stranger cannot use up the code of the owner. · `codes.ts`, `limits.ts`, `known-device.ts` and `session.ts`.
+- 2026-12-23 · The limits of the sign-in are counted in PostgreSQL. · Exact, and in one transaction with the code. · Replace `countAll()`.
+- 2026-12-23 · The business area is at `/app`; `/` stays public. · The address of a shop or a page about the product can take `/`. · Move the folder and `HOME` in `redirect.ts`.
+- 2026-12-23 · `CRM_SMS` knows only `log`, which is refused in production and at a public address; `CRM_PROXY_HOPS` is 1 to 5. · There is no real SMS before stage 04. · Remove the variables.

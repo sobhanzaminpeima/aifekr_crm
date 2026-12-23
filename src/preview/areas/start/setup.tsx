@@ -13,7 +13,7 @@ import { fa } from '../../business/data';
 import { fill } from '../../parts/text';
 import { usePlace } from '../use-place';
 import { Ready } from './ready';
-import { Step } from './step';
+import { Step } from '@/components/shell/step';
 
 const text = start.setup;
 export type Channel = keyof typeof text.channels.options;

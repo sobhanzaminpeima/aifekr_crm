@@ -1,4 +1,5 @@
 import { aifekrProblem } from './aifekr-guard';
+import { developmentSmsProblem } from './development-sms';
 import type { z } from 'zod';
 import { envSchema, type Env } from './schema';
 import { setupEnvSchema } from './setup';
@@ -23,7 +24,8 @@ function parse<Shape extends z.ZodRawShape>(schema: z.ZodObject<Shape>, source: 
 
   for (const name of names) {
     const value = values[name];
-    const problem = value && aifekrProblem(name, value, source);
+    const problem =
+      value && (aifekrProblem(name, value, source) ?? developmentSmsProblem(name, value, source));
     if (problem) problems.set(name, problem);
   }
 

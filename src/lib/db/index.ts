@@ -4,7 +4,9 @@ import { createDatabase, type Database } from './database';
 
 export { Prisma } from './generated/client';
 export { openPlatform, type PlatformScope } from './platform';
+export type { MemberRole } from './generated/enums';
 export type {
+  AccountsScope,
   Actor,
   Database,
   EventRef,

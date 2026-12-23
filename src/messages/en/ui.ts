@@ -72,6 +72,14 @@ export const ui = {
     text: 'The problem is on our side, not in your work. Please try again in a moment.',
     code: 'Reference',
   },
+  codeWait: {
+    one: 'If it does not arrive, ask for a new code in {count} second.',
+    other: 'If it does not arrive, ask for a new code in {count} seconds.',
+  },
+  codeWaitBlocked: {
+    one: 'You can ask for a new code in {count} second.',
+    other: 'You can ask for a new code in {count} seconds.',
+  },
   undo: 'Undo',
   save: 'Save',
   waitingCount: '{count} waiting for you',

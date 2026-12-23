@@ -11,7 +11,7 @@ import { fa } from '../../business/data';
 import { hrefOf as businessHref } from '../../business/names';
 import { Clock, fill } from '../../parts/text';
 import type { Answers } from './setup';
-import { Step } from './step';
+import { Step } from '@/components/shell/step';
 
 const text = start.setup.ready;
 const MAX_FILE = 10 * 1024 * 1024;

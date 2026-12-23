@@ -1,0 +1,242 @@
+import { writeAudit, writePlatformAudit } from '@/lib/audit';
+import { accessOf } from '@/lib/access';
+import type { AccountsScope, Actor, Database } from '@/lib/db';
+import { Prisma } from '@/lib/db';
+import { AppError } from '@/lib/errors';
+import { z } from 'zod';
+import { hashToken, isToken, newToken } from './token';
+
+const HOUR = 60 * 60;
+/** The absolute end, whatever the person does. */
+export const SESSION_SECONDS = 30 * 24 * HOUR;
+/** Without any request for this long, the session ends too. */
+export const IDLE_SECONDS = 7 * 24 * HOUR;
+/** A token gets a successor after this time. */
+export const ROTATE_SECONDS = HOUR;
+/** Requests that were on their way with the older token still count for this long. */
+export const GRACE_SECONDS = 60;
+/** Not every request writes that the person was here. */
+const SEEN_SECONDS = 5 * 60;
+
+export type SignedIn = Readonly<{
+  sessionId: string;
+  userId: string;
+  name: string | null;
+  /** The business where the person works now. It gives no right: accessOf() decides that. */
+  businessId: string | null;
+}>;
+
+type Tx = AccountsScope['tx'];
+type EndReason = 'sign_out' | 'sign_out_everywhere' | 'new_sign_in' | 'reuse';
+
+const ago = (seconds: number) =>
+  Prisma.sql`clock_timestamp() - make_interval(secs => ${seconds}::int)`;
+/** For a query with "Session" as s. */
+const IS_LIVE = Prisma.sql`(s."endedAt" is null and s."expiresAt" > clock_timestamp()
+  and s."lastSeenAt" > ${ago(IDLE_SECONDS)})`;
+
+type Found = {
+  sessionId: string;
+  userId: string;
+  businessId: string | null;
+  live: boolean;
+  /** Replaced, and the time for requests on their way is over. */
+  stale: boolean;
+  unused: boolean;
+  quiet: boolean;
+};
+
+async function find(tx: Tx, token: string): Promise<Found | undefined> {
+  const [row] = await tx.$queryRaw<Found[]>`
+    select s."id"::text as "sessionId", s."userId"::text, s."currentBusinessId"::text as "businessId",
+      ${IS_LIVE} as live,
+      coalesce(t."replacedAt" <= ${ago(GRACE_SECONDS)}, false) as stale,
+      t."firstUsedAt" is null as unused,
+      s."lastSeenAt" < ${ago(SEEN_SECONDS)} as quiet
+    from "SessionToken" t join "Session" s on s."id" = t."sessionId"
+    where t."tokenHash" = ${hashToken(token)}`;
+  return row;
+}
+
+/** Ends sessions that are still open, and writes one line for each into the log of the platform. */
+async function end(tx: Tx, actor: Actor, which: Prisma.Sql, reason: EndReason): Promise<number> {
+  const rows = await tx.$queryRaw<{ id: string; userId: string }[]>`
+    update "Session" s set "endedAt" = clock_timestamp(), "endReason" = ${reason}
+    where s."endedAt" is null and ${which}
+    returning s."id"::text, s."userId"::text`;
+  for (const { id, userId } of rows) {
+    await writePlatformAudit(
+      { tx, actor },
+      {
+        action: reason === 'reuse' ? 'session.stolen' : 'session.end',
+        targetType: 'Session',
+        targetId: id,
+        after: { userId, reason },
+      },
+    );
+  }
+  return rows.length;
+}
+
+const byId = (id: string) => Prisma.sql`s."id" = ${id}::uuid`;
+
+/** After the right code. Always a new session with a new token, also when there was one before. */
+export async function startSession(
+  tx: Tx,
+  { userId, oldToken }: { userId: string; oldToken?: string },
+): Promise<string> {
+  const actor: Actor = { type: 'user', id: userId };
+  const old = isToken(oldToken) ? await find(tx, oldToken) : undefined;
+  if (old) await end(tx, actor, byId(old.sessionId), 'new_sign_in');
+
+  const token = newToken();
+  const [row] = await tx.$queryRaw<{ id: string }[]>`
+    insert into "Session" ("userId", "expiresAt")
+    values (${userId}::uuid, clock_timestamp() + make_interval(secs => ${SESSION_SECONDS}::int))
+    returning "id"::text`;
+  await tx.$queryRaw`
+    insert into "SessionToken" ("tokenHash", "sessionId")
+    values (${hashToken(token)}, ${row!.id}::uuid)`;
+  await writePlatformAudit(
+    { tx, actor },
+    { action: 'sign_in.success', targetType: 'Session', targetId: row!.id },
+  );
+  return token;
+}
+
+/**
+ * How a token changes. After an hour the next page brings a successor. The older token stays good
+ * until the successor comes back for the first time, because on a weak line the answer with the new
+ * cookie can be lost. From then on the older one is good for one more minute, for requests that were
+ * on their way. After that, whoever shows it has a copy: either the visitor or a thief. Nobody can
+ * know which, so the session ends for both.
+ */
+export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>) {
+  /** Who has this token, read fresh from the database. null: nobody is signed in. */
+  async function open(token: string | undefined): Promise<SignedIn | null> {
+    if (!isToken(token)) return null;
+    return db.withAccounts(async ({ tx, readAs }) => {
+      const found = await find(tx, token);
+      if (!found?.live) return null;
+      const { sessionId, userId, businessId } = found;
+      if (found.stale) {
+        await end(tx, { type: 'system', id: 'session' }, byId(sessionId), 'reuse');
+        return null;
+      }
+      if (found.unused) {
+        // One after the other, also when a page sends several requests at once.
+        await tx.$queryRaw`
+          select 1 as one from "Session" where "id" = ${sessionId}::uuid for update`;
+        await tx.$queryRaw`
+          update "SessionToken" set
+            "firstUsedAt" = case when "tokenHash" = ${hashToken(token)}
+              then clock_timestamp() else "firstUsedAt" end,
+            "replacedAt" = case when "tokenHash" = ${hashToken(token)}
+              then "replacedAt" else clock_timestamp() end
+          where "sessionId" = ${sessionId}::uuid and "replacedAt" is null
+            and exists (select from "SessionToken" t
+              where t."tokenHash" = ${hashToken(token)}
+                and t."firstUsedAt" is null and t."replacedAt" is null)`;
+      }
+      if (found.quiet) {
+        await tx.$queryRaw`
+          update "Session" set "lastSeenAt" = clock_timestamp() where "id" = ${sessionId}::uuid`;
+      }
+      const { user } = await readAs(userId);
+      const person = await user.findUnique({
+        where: { id: userId },
+        select: { name: true, status: true },
+      });
+      if (person?.status !== 'active') return null;
+      return Object.freeze({ sessionId, userId, name: person.name, businessId });
+    });
+  }
+
+  /** A successor for this token when it is time, otherwise null. At most one in a minute. */
+  async function rotate(token: string | undefined): Promise<string | null> {
+    if (!isToken(token)) return null;
+    return db.withAccounts(async ({ tx }) => {
+      const [session] = await tx.$queryRaw<{ id: string }[]>`
+        update "Session" s set "rotatedAt" = clock_timestamp()
+        from "SessionToken" t
+        where t."tokenHash" = ${hashToken(token)} and t."sessionId" = s."id"
+          and t."replacedAt" is null and t."createdAt" < ${ago(ROTATE_SECONDS)}
+          and s."rotatedAt" < ${ago(GRACE_SECONDS)} and ${IS_LIVE}
+        returning s."id"::text`;
+      if (!session) return null;
+      const next = newToken();
+      await tx.$queryRaw`
+        insert into "SessionToken" ("tokenHash", "sessionId", "createdAt")
+        values (${hashToken(next)}, ${session.id}::uuid, clock_timestamp())`;
+      return next;
+    });
+  }
+
+  async function signOut(token: string | undefined): Promise<void> {
+    if (!isToken(token)) return;
+    await db.withAccounts(async ({ tx }) => {
+      const found = await find(tx, token);
+      if (!found) return;
+      const actor: Actor = { type: 'user', id: found.userId };
+      await end(tx, actor, byId(found.sessionId), 'sign_out');
+    });
+  }
+
+  /** Ends every session of a person, or all but one. Returns how many. */
+  const signOutEverywhere = (userId: string, actor: Actor, exceptSessionId?: string) =>
+    db.withAccounts(({ tx }) => {
+      const others = exceptSessionId
+        ? Prisma.sql`and s."id" <> ${exceptSessionId}::uuid`
+        : Prisma.empty;
+      const which = Prisma.sql`s."userId" = ${userId}::uuid ${others}`;
+      return end(tx, actor, which, 'sign_out_everywhere');
+    });
+
+  /** The businesses in which this person is an active member, by name. */
+  const businessesOf = (userId: string) =>
+    db.withAccounts(async ({ readAs }) => {
+      const own = await readAs(userId);
+      const members = await own.membership.findMany({
+        where: { userId, status: 'active' },
+        select: { businessId: true, role: true },
+      });
+      const businesses = await own.business.findMany({
+        where: { id: { in: members.map(({ businessId }) => businessId) } },
+        select: { id: true, name: true, status: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      return businesses.map(({ id, name, status }) => ({
+        id,
+        name,
+        isOpen: status === 'active',
+        role: members.find(({ businessId }) => businessId === id)!.role,
+      }));
+    });
+
+  /**
+   * Changes the business in which the person works. One where the person has no access gives the same
+   * error as one that does not exist.
+   */
+  async function enter({ sessionId, userId }: SignedIn, businessId: string): Promise<void> {
+    if (!z.uuid().safeParse(businessId).success) throw new AppError('not_found');
+    const actor: Actor = { type: 'user', id: userId };
+    await db.withTenant({ businessId, actor }, async (scope) => {
+      const access = await accessOf(scope);
+      if (!access) throw new AppError('not_found');
+      await writeAudit(scope, {
+        action: 'member.enter',
+        targetType: 'Membership',
+        targetId: access.membershipId,
+      });
+    });
+    await db.withAccounts(
+      ({ tx }) => tx.$queryRaw`
+        update "Session" set "currentBusinessId" = ${businessId}::uuid
+        where "id" = ${sessionId}::uuid and "userId" = ${userId}::uuid and "endedAt" is null`,
+    );
+  }
+
+  return { open, rotate, signOut, signOutEverywhere, businessesOf, enter };
+}
+
+export type Sessions = ReturnType<typeof createSessions>;

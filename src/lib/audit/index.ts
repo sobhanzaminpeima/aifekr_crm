@@ -28,10 +28,13 @@ export async function writeAudit(scope: TenantScope, entry: AuditEntry): Promise
   });
 }
 
-/** The same for work of the platform, which belongs to no business. */
-export async function writePlatformAudit(scope: PlatformScope, entry: AuditEntry): Promise<void> {
-  await scope.tx.platformAuditLog.create({
-    data: rowOf(scope.actor, entry),
-    select: { id: true },
-  });
+type PlatformAuditScope = { actor: Actor; tx: Pick<PlatformScope['tx'], 'platformAuditLog'> };
+
+/** The same for work of the platform and for the sign-in, which belong to no business. */
+export async function writePlatformAudit(
+  scope: PlatformAuditScope,
+  entry: AuditEntry,
+): Promise<void> {
+  // createMany asks for nothing back: the application may add to this log, but not read it.
+  await scope.tx.platformAuditLog.createMany({ data: [rowOf(scope.actor, entry)] });
 }

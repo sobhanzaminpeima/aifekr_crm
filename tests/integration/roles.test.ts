@@ -81,6 +81,8 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
     'dead_outbox_events',
     'delete_expired_idempotency_keys',
     'delete_finished_outbox_events',
+    'delete_old_sign_in_rows',
+    'sign_in_user',
   ];
   expect(rows).toEqual(
     names.map((name) => ({
@@ -117,6 +119,20 @@ it('crm_definer has only the table rights its functions need', async () => {
     'OutboxEvent.nextAttemptAt UPDATE',
     'OutboxEvent.status UPDATE',
     'OutboxEvent.updatedAt UPDATE',
+    'RateCount DELETE',
+    'RateCount.expiresAt SELECT',
+    'RateCount.key SELECT',
+    'Session DELETE',
+    'Session.endedAt SELECT',
+    'Session.expiresAt SELECT',
+    'Session.id SELECT',
+    'SignInCode DELETE',
+    'SignInCode.expiresAt SELECT',
+    'SignInCode.id SELECT',
+    'User.id SELECT',
+    'User.phone INSERT',
+    'User.phone SELECT',
+    'User.status SELECT',
   ]);
 });
 
@@ -141,6 +157,13 @@ it('crm_platform reaches only platform tables', async () => {
       'OutboxEvent',
       'DataKey',
       'ClosedDay',
+      'Branch',
+      'MembershipBranch',
+      'CustomRole',
+      'SignInCode',
+      'RateCount',
+      'Session',
+      'SessionToken',
     ]) {
       expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
     }
@@ -150,6 +173,8 @@ it('crm_platform reaches only platform tables', async () => {
       "businesses_to_rewrap('x', null, 1)",
       'delete_finished_outbox_events(1)',
       'delete_expired_idempotency_keys(1)',
+      'delete_old_sign_in_rows(1)',
+      "sign_in_user('+12025550100')",
     ]) {
       expect(await attempt(platform, `select ${call}`)).toEqual({ code: '42501' });
     }
@@ -202,10 +227,10 @@ it('crm_app sees a person only through a membership it may see', async () => {
   ]) {
     await owner.query('begin');
     await setTenant(owner, businessId!);
-    await owner.query('insert into "Membership" ("businessId", "userId") values ($1, $2)', [
-      businessId,
-      userId,
-    ]);
+    await owner.query(
+      `insert into "Membership" ("businessId", "userId", "role") values ($1, $2, 'manager')`,
+      [businessId, userId],
+    );
     await owner.query('commit');
   }
   await rolledBack(app, async () => {
