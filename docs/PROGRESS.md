@@ -4,12 +4,10 @@ Update at the end of each stage.
 | Stage | Status | Date | Verify result | Known gaps |
 | --- | --- | --- | --- | --- |
 | 00 | passed | 2026-12-22 | no code yet; gate checks Git and files only | Docker is missing on the build computer; its memory is 5.8 GB. The live site's cookies were not checked. |
-
-## Needed before stage 01
-- WSL 2 with Ubuntu, then Docker Engine with Compose inside it, with a memory limit (see DECISIONS).
+| 01 | passed | 2026-12-23 | gate passed: 427 unit, 110 integration and 55 browser tests, build; a clean clone installs and passes `verify` | No independent review yet: it comes after 07 (owner). Lunar holidays must be entered from the official calendar. CI had not run on GitHub before the first push. Not tested: Safari, Firefox, real phones, screen readers, a real transaction-mode pooler, `global-error.tsx`. Claiming an event takes about 170 ms with 50,000 waiting. |
 
 ## Credentials still needed
-None for stage 01. Later: see the table in `START-HERE.md`.
+None for stages 01 to 02. Later: see the table in `START-HERE.md`.
 
 ## Behind feature flags
-Nothing yet.
+`/showcase` and the pseudo-language: only in development, or with `CRM_SHOWCASE=on`.
