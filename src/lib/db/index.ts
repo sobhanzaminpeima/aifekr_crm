@@ -3,6 +3,7 @@ import { createClient } from './client';
 import { createDatabase, type Database } from './database';
 
 export { Prisma } from './generated/client';
+export { openPlatform, type PlatformScope } from './platform';
 export type {
   Actor,
   Database,

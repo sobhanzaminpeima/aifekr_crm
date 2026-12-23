@@ -11,11 +11,13 @@ import { EmptyState, ErrorState, NoPermissionState } from '@/components/ui/state
 import { Table } from '@/components/ui/table';
 import { Tabs } from '@/components/ui/tabs';
 import { DateText, Ltr, MoneyText, NumberText } from '@/components/ui/values';
-import { getT } from '@/lib/i18n/server';
+import { getMessages, getT } from '@/lib/i18n/server';
 import { MAX_AMOUNT, money } from '@/lib/money';
 import { formatPhone, maskPhone } from '@/lib/phone';
-import { messagesOf } from '@/messages';
+import { solarHolidays } from '@/lib/holidays/solar';
+import { dayIn, partsOf } from '@/lib/time';
 import { requireShowcase } from './rule';
+import { SampleDates } from './sample-dates';
 import { SampleForm } from './sample-form';
 import { SampleOverlays } from './sample-overlays';
 
@@ -32,7 +34,15 @@ const tones: BadgeTone[] = ['neutral', 'success', 'warning', 'danger', 'info', '
 export default async function ShowcasePage() {
   requireShowcase();
   const t = await getT();
-  const texts = messagesOf[t.locale].showcase;
+  const { showcase: texts } = await getMessages();
+
+  const today = dayIn(new Date(), zone);
+  const { year } = partsOf(today, 'jalali');
+  // Real pages read them from the database with listHolidays().
+  const holidays = [year - 1, year, year + 1].flatMap(solarHolidays).map((holiday) => ({
+    day: holiday.day,
+    name: t.locale === 'fa' ? holiday.nameFa : holiday.nameEn,
+  }));
 
   const orders = [
     { id: 'first', phone: '+989121234567', amount: 12_500_000n, tone: 'success' },
@@ -96,6 +106,12 @@ export default async function ShowcasePage() {
       <Section title={texts.fields.title} text={texts.fields.text}>
         <Card>
           <SampleForm texts={texts.fields} />
+        </Card>
+      </Section>
+
+      <Section title={texts.dates.title} text={texts.dates.text}>
+        <Card>
+          <SampleDates texts={texts.dates} {...{ today, zone, holidays }} />
         </Card>
       </Section>
 

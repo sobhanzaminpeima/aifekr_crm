@@ -16,6 +16,18 @@ export const notFound = {
   text: 'شاید نشانی اشتباه نوشته شده یا صفحه جابه‌جا شده باشد.',
 } as const;
 
+/** Official holidays of Iran with a fixed solar date, named as in the official calendar. */
+export const holidays = {
+  newYear: 'آغاز نوروز',
+  nowruz: 'عید نوروز',
+  republic: 'روز جمهوری اسلامی ایران',
+  nature: 'روز طبیعت',
+  khomeini: 'رحلت حضرت امام خمینی',
+  khordad: 'قیام خونین ۱۵ خرداد',
+  revolution: 'پیروزی انقلاب اسلامی ایران',
+  oil: 'روز ملی شدن صنعت نفت ایران',
+} as const;
+
 /** What is wrong with a value, and what to write instead. Used by the server beside a field. */
 export const validation = {
   required: 'این قسمت را پر کنید.',

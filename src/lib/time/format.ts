@@ -26,6 +26,10 @@ export function monthName(day: Day, locale: Locale, calendar: Calendar): string 
   return nameOf(day, 'month', locale, calendar);
 }
 
+export function weekdayName(day: Day, locale: Locale): string {
+  return nameOf(day, 'weekday', locale, 'gregorian');
+}
+
 export function formatDay(
   day: Day,
   locale: Locale,

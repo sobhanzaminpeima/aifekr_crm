@@ -6,6 +6,7 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   Business: { reason: 'It is the tenant: its id is the businessId.', tenantColumn: 'id' },
   User: { reason: 'A person is global. A policy shows only people of a visible membership.' },
   PlatformAuditLog: { reason: 'Events without a business. crm_app can add rows, not read them.' },
+  PublicHoliday: { reason: 'The same for every business. crm_app can only read it.' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
@@ -67,6 +68,12 @@ export const FIXTURES: Record<string, Fixture> = {
     client.query(
       `insert into "DataKey" ("businessId", "version", "wrappedKey", "masterKeyId")
        values ($1, 1 + floor(random() * 1000000000)::int, 'not a key', 'test')`,
+      [businessId],
+    ),
+  ClosedDay: (client, businessId) =>
+    client.query(
+      `insert into "ClosedDay" ("businessId", "day", "name", "createdByType", "createdById")
+       values ($1, date '2026-01-01' + floor(random() * 30000)::int, 'Test', 'system', 'test')`,
       [businessId],
     ),
 };

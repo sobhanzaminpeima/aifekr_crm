@@ -56,6 +56,14 @@ export function partsOf(day: Day, calendar: Calendar): DayParts {
   return { year: jy, month: jm, day: jd };
 }
 
+/** For a value from outside, for example a JSON body. */
+export function isDay(value: unknown): value is Day {
+  const match = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number) as [number, number, number];
+  return dayFrom({ year, month, day }, 'gregorian') !== null;
+}
+
 export const addDays = (day: Day, count: number): Day =>
   new Date(Date.parse(day) + count * MS_PER_DAY).toISOString().slice(0, 10) as Day;
 

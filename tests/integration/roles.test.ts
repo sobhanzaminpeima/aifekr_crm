@@ -124,9 +124,24 @@ it('crm_platform reaches only platform tables', async () => {
   expect((await rightsOf('crm_platform')).toSorted()).toEqual([
     'PlatformAuditLog INSERT',
     'PlatformAuditLog SELECT',
+    'PublicHoliday DELETE',
+    'PublicHoliday INSERT',
+    'PublicHoliday SELECT',
+    'PublicHoliday.day UPDATE',
+    'PublicHoliday.nameEn UPDATE',
+    'PublicHoliday.nameFa UPDATE',
+    'PublicHoliday.updatedAt UPDATE',
   ]);
   await rolledBack(platform, async () => {
-    for (const table of ['Business', 'User', 'Membership', 'AuditLog', 'OutboxEvent', 'DataKey']) {
+    for (const table of [
+      'Business',
+      'User',
+      'Membership',
+      'AuditLog',
+      'OutboxEvent',
+      'DataKey',
+      'ClosedDay',
+    ]) {
       expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
     }
     for (const call of [

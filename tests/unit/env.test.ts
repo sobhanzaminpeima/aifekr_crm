@@ -12,6 +12,7 @@ const SECRET = 'do-not-show-me';
 const KEY = randomBytes(32).toString('base64');
 const OLD_KEY = randomBytes(32).toString('base64');
 const valid = {
+  CRM_APP_URL: 'https://crm.example.com',
   CRM_DATABASE_URL: `postgresql://crm:${SECRET}@db.example.com:5432/crm`,
   CRM_REDIS_URL: `redis://:${SECRET}@redis.example.com:6379`,
   CRM_S3_ENDPOINT: 'https://files.example.com',
@@ -77,6 +78,9 @@ describe('parseEnv', () => {
     ['CRM_REDIS_URL', `http://:${SECRET}@redis.example.com`, 'must be a full address'],
     ['CRM_S3_ENDPOINT', `files.example.com/${SECRET}`, 'must be a full address'],
     ['CRM_S3_SECRET_KEY', 'shorty', 'at least 8 characters'],
+    ['CRM_APP_URL', 'http://crm.example.com', 'must start with https://'],
+    ['CRM_APP_URL', 'https://crm.example.com/', 'must be only the address'],
+    ['CRM_APP_URL', `https://crm.example.com/${SECRET}`, 'must be only the address'],
   ])('refuses a wrong %s without showing it (%#)', (name, value, reason) => {
     const message = errorOf({ ...valid, [name]: value });
     expect(message).toContain(name);

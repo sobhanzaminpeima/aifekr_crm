@@ -8,7 +8,7 @@ export const DESKTOP = { width: 1280, height: 800 };
 export async function choose(
   context: BrowserContext,
   baseURL: string | undefined,
-  choices: { theme?: string; locale?: string },
+  choices: { theme?: string; locale?: string; pseudo?: 'on' },
 ) {
   const cookies = Object.entries(choices).map(([name, value]) => ({
     name: `__Host-crm-${name}`,

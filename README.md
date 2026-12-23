@@ -40,7 +40,9 @@ npm run e2e
 
 `verify` runs types, lint, unit tests, integration tests and the build. The integration tests need the services and `db:setup`, and fail without them. They use only the database `aifekr_crm_test`, which they empty at every run. The browser has to be installed only once; on Linux add `--with-deps` if it does not start.
 
-The page `/showcase` shows all components with their states. `npm run dev` always has it. A production build has it only with `CRM_SHOWCASE=on`; `npm run e2e` sets this itself and saves pictures of the page in `test-results/look`.
+GitHub runs the same checks for `develop` and every pull request (`.github/workflows/ci.yml`), and also looks for known weaknesses in the packages and the container image, for secrets in the commits, and for unsafe code. It publishes nothing.
+
+The page `/showcase` shows all components with their states. `npm run dev` always has it. A production build has it only with `CRM_SHOWCASE=on`; `npm run e2e` sets this itself and saves pictures of the page in `test-results/look`. Where the showcase is open, the cookie `__Host-crm-pseudo=on` changes all texts into long, marked ones, to find cut and hard-coded texts.
 
 ## Other commands
 
@@ -84,6 +86,27 @@ The page `/showcase` shows all components with their states. `npm run dev` alway
 
 The log is JSON on the standard output. It hides phone, card and national numbers, email addresses, tokens and fields with a secret name. `src` must not use `console`.
 
+## Dates and holidays
+
+- `DateField` and `DateRangeField` of `src/components/ui/date` take typed dates in all digits, with `/`, `-`, `.` or without a separator. The year needs four digits: «۰۵» could be 1305 or 1405, so it is refused with an example. The form sends the text; the server reads it with `readDay()` and the same limits. `rangeInstants()` turns a range into UTC limits in the zone of the business.
+- `listHolidays()` of `@/lib/holidays` gives the official holidays and the own closed days of a business. Working hours, reminders and deadlines use the same function.
+- `db:seed` adds only the holidays with a fixed solar date. **The lunar holidays are missing.** People enter them every year from the calendar of the Institute of Geophysics, University of Tehran, with `addPublicHoliday()`; its screen comes with the super admin.
+
+## Browser security
+
+- `src/proxy.ts` runs before every request. It adds the security headers of `src/lib/http/security-headers.ts`, with a new nonce for each page, and refuses a change that another website sends, or a body above 1 MB. A page, script or address from outside needs its own rule there; the file explains how.
+- `CRM_APP_URL` is the public address. With https, browsers are told never to use http again (HSTS). Open the application only under this address: `http://localhost:3100` instead of `http://127.0.0.1:3100` cannot send forms.
+- Cookies are made only with `hostCookie()` of `src/lib/http/cookies.ts`.
+
+## Container image
+
+```
+docker build --target app -t aifekr-crm:app .
+docker build --target worker -t aifekr-crm:worker .
+```
+
+Both need the variables of `.env.example`, without the ones for tools. The application listens on port 3000 and speaks http, so it belongs behind a reverse proxy with https. Both run as the user `node` and work with `--read-only`. Migrations are not in the image: run them from the repository before the new version starts.
+
 ## Encryption keys
 
 `encrypt()` and `decrypt()` of `@/lib/crypto` protect secrets of a business with its own data key. The database keeps data keys only wrapped with the master key `CRM_MASTER_KEY`. Production refuses the example key; only `npm run start` and `npm run start:worker` allow it, so a server must start `node tools/next.mjs start` and `node dist/worker.js` directly.
@@ -99,6 +122,7 @@ To change it:
 
 ## If something fails
 
+- **"CRM_APP_URL is missing"** after an update: copy the new lines of `.env.example` to `.env`.
 - **"The environment is not correct"**: the message names each wrong variable; `.env.example` explains it.
 - **A service does not answer on Windows**: WSL may have stopped. Run `npm run services:up` again.
 - **PostgreSQL refuses the password** of `postgres`: it keeps the password of its first start. Put the old one back in `.env`. For the `crm_` roles, run `npm run db:setup` again.

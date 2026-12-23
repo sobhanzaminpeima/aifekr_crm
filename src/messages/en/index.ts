@@ -19,6 +19,17 @@ export const notFound = {
   text: 'The address may be wrong, or the page may have moved.',
 } as const satisfies Shape<typeof fa.notFound>;
 
+export const holidays = {
+  newYear: 'Start of Nowruz',
+  nowruz: 'Nowruz',
+  republic: 'Islamic Republic Day',
+  nature: 'Nature Day',
+  khomeini: 'Passing of Imam Khomeini',
+  khordad: 'Uprising of 15 Khordad',
+  revolution: 'Victory of the Islamic Revolution',
+  oil: 'Nationalisation of the Oil Industry',
+} as const satisfies Shape<typeof fa.holidays>;
+
 export const validation = {
   required: 'Please fill this in.',
   phone: {

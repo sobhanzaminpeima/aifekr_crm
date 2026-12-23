@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { showcaseIsOpen } from '@/app/(app)/showcase/rule';
+import { isForDevelopers } from '@/lib/developer';
 import { preferencesFrom } from '@/lib/preferences';
 
 it('is light and Persian without a choice, or with an unknown one', () => {
@@ -22,9 +22,9 @@ it('reads the choices from host-only cookies', () => {
 });
 
 it('opens the showcase only in development or when the server asks for it', () => {
-  expect(showcaseIsOpen({ NODE_ENV: 'production' })).toBe(false);
-  expect(showcaseIsOpen({})).toBe(false);
-  expect(showcaseIsOpen({ NODE_ENV: 'production', CRM_SHOWCASE: '' })).toBe(false);
-  expect(showcaseIsOpen({ NODE_ENV: 'production', CRM_SHOWCASE: 'on' })).toBe(true);
-  expect(showcaseIsOpen({ NODE_ENV: 'development' })).toBe(true);
+  expect(isForDevelopers({ NODE_ENV: 'production' })).toBe(false);
+  expect(isForDevelopers({})).toBe(false);
+  expect(isForDevelopers({ NODE_ENV: 'production', CRM_SHOWCASE: '' })).toBe(false);
+  expect(isForDevelopers({ NODE_ENV: 'production', CRM_SHOWCASE: 'on' })).toBe(true);
+  expect(isForDevelopers({ NODE_ENV: 'development' })).toBe(true);
 });

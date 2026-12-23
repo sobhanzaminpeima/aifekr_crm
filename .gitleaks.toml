@@ -1,0 +1,12 @@
+# The normal rules, with one known harmless finding: the public example key for local work.
+# The programs refuse to start with it in production (tests/e2e/startup.spec.ts).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Example master key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^src/lib/env/master-keys\.ts$''']
+regexTarget = "line"
+regexes = ['''EXAMPLE_MASTER_KEY = ''']

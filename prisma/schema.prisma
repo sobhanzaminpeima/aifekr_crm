@@ -37,6 +37,7 @@ model Business {
   outboxEvents    OutboxEvent[]
   idempotencyKeys IdempotencyKey[]
   dataKeys        DataKey[]
+  closedDays      ClosedDay[]
 }
 
 /// A person. Global: joins businesses through Membership.
@@ -166,4 +167,38 @@ model DataKey {
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, version])
+}
+
+/// Official holidays of a country, the same for every business. Lunar ones change every year, so the
+/// platform edits this table. The application only reads it.
+model PublicHoliday {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// ISO 3166 code, for example "IR".
+  country   String
+  day       DateTime @db.Date
+  nameFa    String
+  nameEn    String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  /// One day can have two occasions.
+  @@unique([country, day, nameFa])
+}
+
+/// A day on which one business is closed, besides the official holidays.
+model ClosedDay {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId    String    @db.Uuid
+  day           DateTime  @db.Date
+  name          String
+  createdByType ActorType
+  createdById   String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  /// Taken back. Adding the same day again brings the row back.
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, day])
 }

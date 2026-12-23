@@ -2,8 +2,10 @@
 import { existsSync } from 'node:fs';
 import { Client } from 'pg';
 import { writeAudit } from '@/lib/audit';
-import { closeDatabase, withTenant, type Actor } from '@/lib/db';
+import { closeDatabase, openPlatform, withTenant, type Actor } from '@/lib/db';
 import { parseEnv, parseSetupEnv } from '@/lib/env';
+import { addSolarHolidays } from '@/lib/holidays/platform';
+import { dayIn, partsOf } from '@/lib/time';
 
 // Fixed ids make a second run find the same rows.
 const USERS = {
@@ -29,7 +31,9 @@ const actor: Actor = { type: 'system', id: 'seed' };
 /** People are global, and the application may not add them yet. So the owner of the tables does. */
 async function seedUsers() {
   const url = parseSetupEnv(process.env).CRM_DATABASE_OWNER_URL;
-  const hosts = [url, parseEnv(process.env).CRM_DATABASE_URL].map((u) => new URL(u).hostname);
+  const { CRM_DATABASE_PLATFORM_URL: platform = url } = parseSetupEnv(process.env);
+  const app = parseEnv(process.env).CRM_DATABASE_URL;
+  const hosts = [url, app, platform].map((u) => new URL(u).hostname);
   if (hosts.some((host) => !['127.0.0.1', 'localhost', '[::1]'].includes(host))) {
     throw new Error('The seed is only for a database on this computer.');
   }
@@ -43,9 +47,25 @@ async function seedUsers() {
   }
 }
 
+/** Last year, this year and the next. Without the lunar holidays, which nobody can calculate. */
+async function seedHolidays() {
+  const url = parseSetupEnv(process.env).CRM_DATABASE_PLATFORM_URL;
+  if (!url) throw new Error('CRM_DATABASE_PLATFORM_URL is missing.');
+  const { year } = partsOf(dayIn(new Date(), 'Asia/Tehran'), 'jalali');
+  const platform = openPlatform(url);
+  try {
+    for (const each of [year - 1, year, year + 1]) {
+      await platform.withPlatform(actor, (scope) => addSolarHolidays(scope, each));
+    }
+  } finally {
+    await platform.close();
+  }
+}
+
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   await seedUsers();
+  await seedHolidays();
   for (const { id, members, ...business } of BUSINESSES) {
     await withTenant({ businessId: id, actor }, async (scope) => {
       const { count } = await scope.tx.business.createMany({

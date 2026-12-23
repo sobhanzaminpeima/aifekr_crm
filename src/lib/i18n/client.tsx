@@ -1,5 +1,6 @@
 'use client';
 
+import { CSPProvider } from '@base-ui/react/csp-provider';
 import { DirectionProvider } from '@base-ui/react/direction-provider';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { directionOf, type Locale } from './locale';
@@ -7,14 +8,17 @@ import { createTranslate, type UiKey, type UiTranslate } from './translate';
 
 const TranslateContext = createContext<UiTranslate | null>(null);
 
-/** Gives the "ui" texts of one language to the components in the browser. */
-export function LocaleProvider(props: { locale: Locale; ui: object; children: ReactNode }) {
-  const { locale, ui, children } = props;
+type LocaleProviderProps = { locale: Locale; ui: object; nonce?: string; children: ReactNode };
+
+/** Gives the "ui" texts, the direction and the nonce of the page to the components. */
+export function LocaleProvider({ locale, ui, nonce, children }: LocaleProviderProps) {
   const t = useMemo(() => createTranslate<UiKey>(locale, { ui }), [locale, ui]);
   return (
-    <DirectionProvider direction={directionOf(locale)}>
-      <TranslateContext value={t}>{children}</TranslateContext>
-    </DirectionProvider>
+    <CSPProvider nonce={nonce}>
+      <DirectionProvider direction={directionOf(locale)}>
+        <TranslateContext value={t}>{children}</TranslateContext>
+      </DirectionProvider>
+    </CSPProvider>
   );
 }
 

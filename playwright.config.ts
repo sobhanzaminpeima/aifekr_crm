@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: {
     command: `npm run start -- -p ${port}`,
     url: `http://127.0.0.1:${port}/api/health/live`,
-    env: { CRM_SHOWCASE: 'on' },
+    env: { CRM_SHOWCASE: 'on', CRM_APP_URL: `http://127.0.0.1:${port}` },
     reuseExistingServer: false,
     timeout: 60_000,
   },

@@ -1,17 +1,17 @@
+import { hostCookieName } from '@/lib/http/cookies';
 import { DEFAULT_LOCALE, LOCALES } from '@/lib/i18n/locale';
 
 /**
  * What a person chose for this browser. The first value is the default. Nothing secret or personal,
- * so scripts may write them. `__Host-` keeps a cookie on this host: aifekr.com neither sees it nor
- * sets it. Browsers accept it on https and on a local address.
+ * so scripts may write them.
  */
 export const PREFERENCES = {
-  theme: { cookie: '__Host-crm-theme', values: ['light', 'dark', 'system'] },
+  theme: { cookie: hostCookieName('theme'), values: ['light', 'dark', 'system'] },
   locale: {
-    cookie: '__Host-crm-locale',
+    cookie: hostCookieName('locale'),
     values: [DEFAULT_LOCALE, ...LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)],
   },
-  menu: { cookie: '__Host-crm-menu', values: ['open', 'collapsed'] },
+  menu: { cookie: hostCookieName('menu'), values: ['open', 'collapsed'] },
 } as const;
 
 type Name = keyof typeof PREFERENCES;
