@@ -27,7 +27,23 @@ const PERSON_TABLES = [
   'phoneChange',
 ] as const;
 type PersonTable = (typeof PERSON_TABLES)[number];
-const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES];
+/** Our own people and work, see ./platform.ts. crm_app has no right on any of them. */
+const PLATFORM_TABLES = [
+  'businessNote',
+  'massAction',
+  'massActionItem',
+  'platformAlert',
+  'platformApproval',
+  'platformAuthenticator',
+  'platformDevice',
+  'platformPasskey',
+  'platformRateCount',
+  'platformRecoveryCode',
+  'platformSession',
+  'platformStaff',
+  'platformStep',
+] as const;
+const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES, ...PLATFORM_TABLES];
 
 /**
  * Cannot connect, start another transaction or run SQL that is put together from text, and has no
@@ -40,6 +56,7 @@ export type TenantClient = Omit<
   | '$executeRawUnsafe'
   | (typeof SIGN_IN_TABLES)[number]
   | PersonTable
+  | (typeof PLATFORM_TABLES)[number]
 >;
 
 const nameInClient = (model: string) => model[0]!.toLowerCase() + model.slice(1);
@@ -48,7 +65,7 @@ const TENANT_TABLES = Object.values(Prisma.ModelName)
   .filter((name) => !HIDDEN.includes(name));
 
 /** Holds only what the type shows, so that a cast finds nothing more. */
-function tenantClient(tx: Prisma.TransactionClient): TenantClient {
+export function tenantClient(tx: Prisma.TransactionClient): TenantClient {
   const tables = TENANT_TABLES.map((name) => [name, tx[name as keyof typeof tx]]);
   const client = {
     ...(Object.fromEntries(tables) as TenantClient),
@@ -96,6 +113,11 @@ export type AccountsScope = Readonly<{
    * Audit, alert and the end of the sessions belong into the same transaction.
    */
   applyPhoneChange: (changeId: string) => Promise<PhoneChangeStatus | null>;
+  /**
+   * After actAs(), in the transaction that began a change of the number: tells the other owners of all
+   * businesses of this person. `phone`: the masked number of now.
+   */
+  alertCoOwners: (phone: string) => Promise<void>;
 }>;
 /** What a person can read before a business is chosen: only what is the own. */
 export type OwnClient = UserClient & {
@@ -221,6 +243,9 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
               select apply_phone_change(${changeId}::uuid)::text as status`;
             return row!.status;
           },
+          alertCoOwners: async (phone) => {
+            await tx.$queryRaw`select alert_co_owners(${phone}) as told`;
+          },
         });
       });
     },
@@ -283,6 +308,13 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
     async deleteOldSecurityRows(limit: number): Promise<number> {
       const [row] = await prisma.$queryRaw<{ count: number }[]>`
         select delete_old_security_rows(${limit}::int) as count`;
+      return row!.count;
+    },
+
+    /** Removes one batch each of old steps, counters and sessions of /admin. The largest number. */
+    async deleteOldPlatformRows(limit: number): Promise<number> {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        select delete_old_platform_rows(${limit}::int) as count`;
       return row!.count;
     },
 

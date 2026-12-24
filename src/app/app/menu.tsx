@@ -7,6 +7,7 @@ import type { ModuleName } from '@/lib/business/modules';
 import type { Translate } from '@/lib/i18n/translate';
 import { SETTINGS_MENU } from './settings/menu';
 import { STAFF_MENU } from './staff/menu';
+import { SUPPORT_MENU } from './support-access/menu';
 
 /** One place in the menu of the business area. Add it together with its page, never before it. */
 export type MenuEntry = {
@@ -21,7 +22,7 @@ export type MenuEntry = {
 };
 
 /** Each area has its own list beside its pages, in the order of the menu. */
-const ENTRIES: readonly MenuEntry[] = [...STAFF_MENU, ...SETTINGS_MENU];
+const ENTRIES: readonly MenuEntry[] = [...STAFF_MENU, ...SETTINGS_MENU, ...SUPPORT_MENU];
 const GROUPS = ['team', 'settings'] as const;
 
 /** The menu of this member: only what this person may see and what is on. No empty groups. */

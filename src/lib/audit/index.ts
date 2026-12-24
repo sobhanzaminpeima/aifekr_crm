@@ -1,4 +1,4 @@
-import type { Actor, PlatformScope, TenantScope } from '@/lib/db';
+import type { Actor, BusinessClient, PlatformScope, TenantScope } from '@/lib/db';
 import { redact } from './redact';
 
 export type AuditEntry = {
@@ -22,10 +22,20 @@ const rowOf = (actor: Actor, entry: AuditEntry) => ({
 
 /** Written in the transaction of the change: both are saved, or neither. */
 export async function writeAudit(scope: TenantScope, entry: AuditEntry): Promise<void> {
-  await scope.tx.auditLog.create({
-    data: { businessId: scope.businessId, ...rowOf(scope.actor, entry) },
-    select: { id: true },
+  // createMany asks for nothing back: our support may add to this log, but not read it.
+  await scope.tx.auditLog.createMany({
+    data: [{ businessId: scope.businessId, ...rowOf(scope.actor, entry) }],
   });
+}
+
+/** For work of the platform on one business: the line goes into the log that its owner reads too. */
+export async function writeBusinessAudit(
+  { actor }: Pick<PlatformScope, 'actor'>,
+  own: Pick<BusinessClient, 'auditLog'>,
+  businessId: string,
+  entry: AuditEntry,
+): Promise<void> {
+  await own.auditLog.createMany({ data: [{ businessId, ...rowOf(actor, entry) }] });
 }
 
 type PlatformAuditScope = { actor: Actor; tx: Pick<PlatformScope['tx'], 'platformAuditLog'> };

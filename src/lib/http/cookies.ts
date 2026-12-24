@@ -20,11 +20,13 @@ type CookieKind = {
  * Reads one cookie from the header of the browser. The cookies() of Next.js also holds what
  * src/proxy.ts sets in the answer of the same request, which the browser may never receive.
  */
-export const sentCookie = (header: string | null, name: string): string | undefined => {
-  const start = `${hostCookieName(name)}=`;
+export const sentCookie = (header: string | null, name: string): string | undefined =>
+  valueOf(header, hostCookieName(name));
+
+function valueOf(header: string | null, name: string): string | undefined {
   const found = (header ?? '').split(';').map((part) => part.trim());
-  return found.find((part) => part.startsWith(start))?.slice(start.length);
-};
+  return found.find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
+}
 
 /** For the cookies() of Next.js: `jar.set(hostCookie('session', token, { maxAgeSeconds: 3600 }))`. */
 export const hostCookie = (name: string, value: string, kind: CookieKind = {}) => ({
@@ -39,3 +41,24 @@ export const hostCookie = (name: string, value: string, kind: CookieKind = {}) =
 
 /** Takes a cookie away. It needs the same attributes, or the browser ignores it. */
 export const noCookie = (name: string) => hostCookie(name, '', { maxAgeSeconds: 0 });
+
+/**
+ * The one cookie of /admin. The browser sends it only to /admin, so nothing of /app ever holds it.
+ * `__Host-` would demand the path "/", so the name starts with `__Secure-`. Strict: also a link from
+ * another site opens /admin without it.
+ */
+const ADMIN = '__Secure-crm-admin';
+
+export const adminCookie = (token: string, maxAgeSeconds: number) => ({
+  name: ADMIN,
+  value: token,
+  path: '/admin',
+  secure: true,
+  httpOnly: true,
+  sameSite: 'strict' as const,
+  maxAge: maxAgeSeconds,
+});
+export const noAdminCookie = () => adminCookie('', 0);
+
+export const sentAdminCookie = (header: string | null): string | undefined =>
+  valueOf(header, ADMIN);

@@ -4,9 +4,14 @@ import type { Shape } from '../shape';
 import { ui } from './ui';
 
 export { business } from './business';
+export { platform } from './platform';
+export { platformBusiness } from './platform-business';
+export { platformPeople } from './platform-people';
+export { platformSupport } from './platform-support';
 export { security } from './security';
 export { showcase } from './showcase';
 export { staff } from './staff';
+export { support } from './support';
 export { person, roles, signin } from './signin';
 export { ui };
 

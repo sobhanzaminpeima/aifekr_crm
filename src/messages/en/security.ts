@@ -36,6 +36,13 @@ export const security = {
     access_opened: 'Your access to "{business}" is open again.',
     access_closed: 'Your access to "{business}" was closed.',
     ownership_received: 'You are now an owner of "{business}".',
+    support_requested:
+      '{person} of AI Fekr support asks to look into “{business}” to help. Nothing is visible until you allow it.',
+    support_ended: 'The access of support to “{business}” was closed.',
+    business_suspended:
+      '“{business}” was suspended, and nobody has access to it now. Its data stays. Please contact support.',
+    business_opened: '“{business}” is active again.',
+    plan_changed: 'The subscription of “{business}” was changed to “{plan}”.',
   },
   menu: {
     news: { one: 'Security news, {count} new', other: 'Security news, {count} new' },

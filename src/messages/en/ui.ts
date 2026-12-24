@@ -65,6 +65,10 @@ export const ui = {
   },
   pages: { label: 'Pages of the list', previous: 'Previous', next: 'Next' },
   toast: { region: 'Messages of the application' },
+  typedConfirm: {
+    label: 'To confirm, write: {expected}',
+    wrong: 'This is not the same as “{expected}”. Please write it again.',
+  },
   noPermission: {
     title: 'You may not open this part',
     text: 'If you need it, ask the manager of the business to give you access.',

@@ -40,6 +40,12 @@ export type Alerts = {
   access_opened: { business: string };
   access_closed: { business: string };
   ownership_received: { business: string };
+  // Only the platform raises these, with scope.alertOwners() of src/lib/db/platform.ts.
+  support_requested: { business: string; person: string };
+  support_ended: { business: string };
+  business_suspended: { business: string };
+  business_opened: { business: string };
+  plan_changed: { business: string; plan: string };
 };
 
 /**

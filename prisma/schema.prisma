@@ -46,6 +46,10 @@ model Business {
   ownLimits       SubscriptionLimit[]
   moduleSwitches  ModuleSwitch[]
   invitations     Invitation[]
+  supportAccesses SupportAccess[]
+  supportLogs     SupportLog[]
+  notes           BusinessNote[]
+  flagChoices     FeatureFlagChoice[]
 }
 
 enum UserStatus {
@@ -134,6 +138,7 @@ model Membership {
   recordsFrom Membership[]       @relation("RecordsTo")
   branches    MembershipBranch[]
   sessions    Session[]
+  readNotices AnnouncementRead[]
 
   @@unique([businessId, userId])
   @@unique([businessId, id])
@@ -202,8 +207,8 @@ enum InvitationStatus {
 }
 
 /// A place that waits for the person with this phone number. There is no secret link: whoever signs
-/// in with the number sees it. One row for each number; a new invitation uses the row again, and the
-/// audit log keeps what was before. The place has the same checks as Membership.
+/// in with the number sees it. A finished one stays as it was. A partial unique index keeps one waiting row for each number. The place
+/// has the same checks as Membership.
 model Invitation {
   id            String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId    String           @db.Uuid
@@ -226,7 +231,7 @@ model Invitation {
   customRole CustomRole?        @relation(fields: [businessId, customRoleId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   branches   InvitationBranch[]
 
-  @@unique([businessId, phone])
+  @@index([businessId, phone])
   @@unique([businessId, id])
   /// For invitations_of(), which looks over all businesses.
   @@index([phone])
@@ -677,6 +682,8 @@ model PlatformAuditLog {
   createdAt  DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId, createdAt])
 }
 
 enum OutboxStatus {
@@ -776,4 +783,462 @@ model ClosedDay {
   business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([businessId, day])
+}
+
+// ---------------------------------------------------------------- the people of the platform
+// They are no User and have no Membership: nothing of a customer account opens /admin, and nothing of
+// /admin opens /app. Only crm_platform has rights here. crm_app has none.
+
+/// The four roles of SPEC section 1. What each may do is in src/lib/platform/actions.ts.
+enum PlatformRole {
+  owner
+  support
+  finance
+  technical
+}
+
+enum PlatformStaffStatus {
+  active
+  disabled
+}
+
+/// A trigger: only an active owner adds somebody or changes a role, except the very first person, and
+/// one active owner always stays.
+model PlatformStaff {
+  id           String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// What the person types at the sign-in: small Latin letters, digits, dot, hyphen.
+  login        String              @unique
+  name         String
+  /// E.164. Only for messages to this person, never for the sign-in.
+  phone        String?
+  role         PlatformRole
+  status       PlatformStaffStatus @default(active)
+  /// The account for the day when nobody can sign in. Only recovery codes that are kept offline open
+  /// it. It is an owner that decides nothing as a second person. At most one is active.
+  isEmergency  Boolean             @default(false)
+  /// Argon2id. Empty: signs in only with a passkey, or has not finished the setup.
+  passwordHash String?
+  createdById  String?             @db.Uuid
+  disabledAt   DateTime?           @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+
+  authenticators PlatformAuthenticator[]
+  recoveryCodes  PlatformRecoveryCode[]
+  passkeys       PlatformPasskey[]
+  devices        PlatformDevice[]
+  steps          PlatformStep[]
+  sessions       PlatformSession[]
+  alerts         PlatformAlert[]
+  asked          PlatformApproval[]      @relation("Asked")
+  decided        PlatformApproval[]      @relation("Decided")
+  supportAccess  SupportAccess[]
+  notes          BusinessNote[]
+  massActions    MassAction[]
+}
+
+model PlatformAuthenticator {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId      String    @db.Uuid
+  /// Encrypted for this row, see src/lib/crypto/person-secrets.ts.
+  secret       String
+  lastUsedStep BigInt?
+  confirmedAt  DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  staff PlatformStaff @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId])
+}
+
+model PlatformRecoveryCode {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId   String    @db.Uuid
+  hash      String
+  usedAt    DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  staff PlatformStaff @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId])
+}
+
+/// The same fields as Passkey.
+model PlatformPasskey {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId        String    @db.Uuid
+  credentialId   String    @unique
+  publicKey      Bytes
+  webauthnUserId String
+  counter        BigInt
+  deviceType     String
+  backedUp       Boolean
+  transports     String[]
+  name           String
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt     DateTime? @db.Timestamptz(3)
+
+  staff PlatformStaff @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId])
+}
+
+/// A browser from which this person has signed in to /admin. Another one makes an alert.
+model PlatformDevice {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId    String   @db.Uuid
+  /// SHA-256 of the random id in the cookie of that browser.
+  deviceHash String
+  name       String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+
+  staff    PlatformStaff     @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions PlatformSession[]
+
+  @@unique([staffId, deviceHash])
+}
+
+enum PlatformStepPurpose {
+  passkey_sign_in
+  passkey_add
+  /// The password was right, the second proof is missing. It is no session.
+  second_factor
+  prove_again
+  /// The one-time link with which a new person, or one who lost everything, sets up the sign-in.
+  setup
+}
+
+/// As SecurityStep: one browser has begun something and must finish it soon, once.
+model PlatformStep {
+  id        String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// SHA-256 of the random value in the cookie or in the link.
+  tokenHash String              @unique
+  purpose   PlatformStepPurpose
+  staffId   String?             @db.Uuid
+  challenge String?
+  attempts  Int                 @default(0)
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime            @db.Timestamptz(3)
+  endedAt   DateTime?           @db.Timestamptz(3)
+
+  staff PlatformStaff? @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId])
+  @@index([expiresAt])
+}
+
+/// A session of /admin. Short: see src/lib/platform/session.ts.
+model PlatformSession {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId    String     @db.Uuid
+  /// SHA-256 of the token in the cookie.
+  tokenHash  String     @unique
+  deviceId   String?    @db.Uuid
+  /// For the list of devices, for example "Chrome, Windows".
+  name       String?
+  /// Where it was started, for the security page. Only of our own staff.
+  address    String?
+  provedAt   DateTime   @default(now()) @db.Timestamptz(3)
+  provedWith ProofMeans
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime   @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime   @db.Timestamptz(3)
+  endedAt    DateTime?  @db.Timestamptz(3)
+  endReason  String?
+
+  staff  PlatformStaff   @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  device PlatformDevice? @relation(fields: [deviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId])
+  @@index([deviceId])
+  @@index([expiresAt])
+}
+
+/// As RateCount, for the sign-in of /admin. Apart, so that neither side can empty the other's.
+model PlatformRateCount {
+  key       String   @id
+  count     Int
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+/// A message to one person of the platform.
+model PlatformAlert {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  staffId   String    @db.Uuid
+  /// A name from src/lib/platform/alerts.ts.
+  kind      String
+  data      Json
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  readAt    DateTime? @db.Timestamptz(3)
+
+  staff PlatformStaff @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([staffId, createdAt])
+}
+
+enum ApprovalStatus {
+  waiting
+  approved
+  refused
+  /// Taken back by the person who asked.
+  withdrawn
+  /// The action was done. An approval is good for one time.
+  used
+}
+
+/// A dangerous action that waits for a second person. It holds exactly what will be done; another
+/// target or other details need another approval. A trigger checks who decides and every change.
+model PlatformApproval {
+  id            String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// A name from src/lib/platform/actions.ts.
+  action        String
+  targetType    String
+  targetId      String
+  details       Json
+  reason        String
+  status        ApprovalStatus @default(waiting)
+  requestedById String         @db.Uuid
+  decidedById   String?        @db.Uuid
+  decidedAt     DateTime?      @db.Timestamptz(3)
+  usedAt        DateTime?      @db.Timestamptz(3)
+  expiresAt     DateTime       @db.Timestamptz(3)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+
+  requestedBy PlatformStaff  @relation("Asked", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  decidedBy   PlatformStaff? @relation("Decided", fields: [decidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  massActions MassAction[]
+
+  @@index([status, expiresAt])
+  @@index([requestedById])
+  @@index([decidedById])
+}
+
+// ---------------------------------------------------------------- support access
+
+enum SupportStatus {
+  requested
+  open
+  refused
+  withdrawn
+  ended
+}
+
+enum SupportScope {
+  read
+  write
+}
+
+/// The permission of an owner that one person of the platform looks into this business for some hours.
+/// A trigger sets the end and refuses every other way: only an active owner opens it, and nothing
+/// about an open one changes. After endsAt it is worth nothing, also while the status is still "open".
+model SupportAccess {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String        @db.Uuid
+  status      SupportStatus
+  scope       SupportScope  @default(read)
+  hours       Int
+  reason      String
+  /// Empty: the owner opened it without a request, and nobody has taken it yet.
+  staffId     String?       @db.Uuid
+  /// The owner reads the name here, because the application cannot read PlatformStaff.
+  staffName   String?
+  /// The owner who opened or refused it.
+  decidedById String?       @db.Uuid
+  decidedAt   DateTime?     @db.Timestamptz(3)
+  endsAt      DateTime?     @db.Timestamptz(3)
+  endedAt     DateTime?     @db.Timestamptz(3)
+  endedByType ActorType?
+  endedById   String?
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+
+  business Business       @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staff    PlatformStaff? @relation(fields: [staffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  logs     SupportLog[]
+
+  @@unique([businessId, id])
+  @@index([businessId, status])
+  /// For the platform, which looks over all businesses.
+  @@index([staffId, status])
+}
+
+/// Append-only. One row each time somebody of the platform looks into a business. Only
+/// enter_support() adds one, and without the row of the same transaction the database shows nothing.
+model SupportLog {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  accessId   String   @db.Uuid
+  staffId    String   @db.Uuid
+  staffName  String
+  sessionId  String   @db.Uuid
+  /// What was opened, for example "customer.list".
+  what       String
+  /// The transaction for which it is good.
+  txid       BigInt
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  business Business      @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  access   SupportAccess @relation(fields: [businessId, accessId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, createdAt])
+  @@index([businessId, txid])
+  @@index([businessId, accessId])
+}
+
+// ---------------------------------------------------------------- the work of the platform
+
+/// What the platform writes down about a business. The business never sees it: crm_app has no right.
+model BusinessNote {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String    @db.Uuid
+  text        String
+  createdById String    @db.Uuid
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+  deletedById String?   @db.Uuid
+
+  business  Business      @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy PlatformStaff @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, createdAt])
+}
+
+enum AnnouncementKind {
+  news
+  maintenance
+  important
+}
+
+/// From the platform to the people of the businesses. The database shows the application only those
+/// that are published, that run now and that are meant for the business of the context.
+model Announcement {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind        AnnouncementKind
+  titleFa     String
+  titleEn     String
+  textFa      String
+  textEn      String
+  /// The audience. An empty list: all.
+  regions     Region[]         @default([])
+  planIds     String[]         @default([]) @db.Uuid
+  ownersOnly  Boolean          @default(false)
+  startsAt    DateTime         @db.Timestamptz(3)
+  endsAt      DateTime?        @db.Timestamptz(3)
+  /// Empty: a draft.
+  publishedAt DateTime?        @db.Timestamptz(3)
+  withdrawnAt DateTime?        @db.Timestamptz(3)
+  createdById String           @db.Uuid
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  reads AnnouncementRead[]
+
+  @@index([startsAt])
+}
+
+/// Who has closed an announcement, in which business.
+model AnnouncementRead {
+  businessId     String   @db.Uuid
+  announcementId String   @db.Uuid
+  userId         String   @db.Uuid
+  readAt         DateTime @default(now()) @db.Timestamptz(3)
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership   Membership   @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([businessId, announcementId, userId])
+  /// For the platform, which counts over all businesses.
+  @@index([announcementId])
+}
+
+/// Something that is released step by step. The names are in the code, a row without one does nothing.
+model FeatureFlag {
+  name        String   @id
+  /// For so many of 100 businesses. 0 is off, 100 is on.
+  percent     Int
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// The platform chose for one business, whatever the percentage says.
+model FeatureFlagChoice {
+  businessId String   @db.Uuid
+  flag       String
+  isOn       Boolean
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([businessId, flag])
+}
+
+/// Settings of the product, such as the phone number of support. The application reads all of them, so
+/// never a secret.
+model PlatformSetting {
+  name        String   @id
+  value       Json
+  updatedById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+enum MassActionStatus {
+  running
+  /// Nothing more is begun.
+  stopped
+  done
+}
+
+/// The same action for many. It runs in batches, and between two batches it can be stopped.
+model MassAction {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// A name from src/lib/platform/actions.ts.
+  action      String
+  details     Json
+  total       Int
+  status      MassActionStatus @default(running)
+  approvalId  String?          @db.Uuid
+  createdById String           @db.Uuid
+  stoppedById String?          @db.Uuid
+  endedAt     DateTime?        @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  createdBy PlatformStaff     @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approval  PlatformApproval? @relation(fields: [approvalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items     MassActionItem[]
+
+  @@index([createdAt])
+  @@index([createdById])
+  @@index([approvalId])
+}
+
+enum MassItemStatus {
+  waiting
+  done
+  failed
+  /// It was already as wanted.
+  skipped
+}
+
+model MassActionItem {
+  massActionId String         @db.Uuid
+  position     Int
+  /// Usually a business. Only an id: what is done to it goes through the service of that work.
+  targetId     String         @db.Uuid
+  status       MassItemStatus @default(waiting)
+  /// The code of an AppError.
+  problem      String?
+  endedAt      DateTime?      @db.Timestamptz(3)
+
+  massAction MassAction @relation(fields: [massActionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([massActionId, position])
+  @@unique([massActionId, targetId])
+  @@index([massActionId, status, position])
 }

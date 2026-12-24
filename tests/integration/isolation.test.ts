@@ -17,11 +17,13 @@ import {
 import {
   addSignInRows,
   FIXTURES,
+  NOT_FOR_APP,
   ONLY_FOR_PERSON,
   ONLY_WITHOUT_BUSINESS,
   PERSON_ROWS,
   WITHOUT_BUSINESS_ID,
 } from '../support/isolation-registry';
+import { addPlatformRows } from '../support/platform';
 
 let owner: Client;
 let app: Client;
@@ -33,13 +35,16 @@ beforeAll(async () => {
   owner = await connect('owner');
   app = await connect('app');
   tables = await tenantTables(owner);
+  await addPlatformRows(owner);
   const [first, second] = await newBusinesses(owner, 2);
   a = { businessId: first!, userId: await newUser(owner) };
   b = { businessId: second!, userId: await newUser(owner) };
   for (const { businessId, userId } of [a, b]) {
     await owner.query('begin');
     await setTenant(owner, businessId);
-    for (const { name } of tables) {
+    // Other tables point to the member and come before it in the alphabet.
+    const isLate = ({ name }: TenantTable) => Number(name !== 'Membership');
+    for (const { name } of tables.toSorted((x, y) => isLate(x) - isLate(y))) {
       if (name !== 'Business') await FIXTURES[name]?.(owner, businessId, userId);
     }
     await owner.query('commit');
@@ -68,7 +73,22 @@ describe('tenant isolation', () => {
 
   it('crm_app cannot cross from one business to another in any table', async () => {
     for (const table of tables) {
+      if (NOT_FOR_APP.includes(table.name)) continue;
       expect(await rolledBack(app, () => crossingProblems(app, table, a, b))).toEqual([]);
+    }
+  });
+
+  it('crm_app reaches nothing of the tables that are only for the platform', async () => {
+    for (const name of NOT_FOR_APP) {
+      await rolledBack(app, async () => {
+        await setTenant(app, a.businessId);
+        for (const sql of [`select from "${name}"`, `delete from "${name}"`]) {
+          expect(await attempt(app, sql), sql).toEqual({ code: '42501' });
+        }
+        await expect(FIXTURES[name]!(app, a.businessId, a.userId)).rejects.toMatchObject({
+          code: '42501',
+        });
+      });
     }
   });
 
@@ -269,7 +289,22 @@ describe('the check finds a weakness', () => {
       'a new tenant table has no fixture',
       newTable('"businessId" uuid not null, unique ("businessId", "id")') +
         `create policy tenant_isolation on "Extra" using (${TENANT}) with check (${TENANT})`,
-      ['Extra: has no fixture'],
+      ['Extra: has no fixture', 'Extra: say in SUPPORT whether support may see it'],
+    ],
+    [
+      'a table opens for support without being on the list',
+      `select allow_support('"ClosedDay"')`,
+      ['ClosedDay: policy support_only is not on the list'],
+    ],
+    [
+      'the platform sees everything of one more table',
+      'create policy platform_reads on "ClosedDay" for select to crm_platform using (true)',
+      ['ClosedDay: policy platform_reads is not on the list'],
+    ],
+    [
+      'the list of a business is open for everybody',
+      'alter policy platform_reads on "Business" to public',
+      ['Business: policy platform_reads is not on the list'],
     ],
     [
       'a new tenant table has no security at all',
@@ -282,6 +317,7 @@ describe('the check finds a weakness', () => {
         'Extra: businessId is not a uuid',
         'Extra: has no policy tenant_isolation',
         'Extra: no index starts with businessId',
+        'Extra: say in SUPPORT whether support may see it',
       ],
     ],
     [

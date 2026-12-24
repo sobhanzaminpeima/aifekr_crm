@@ -66,6 +66,10 @@ export const ui = {
   },
   pages: { label: 'صفحه‌های فهرست', previous: 'قبلی', next: 'بعدی' },
   toast: { region: 'پیام‌های برنامه' },
+  typedConfirm: {
+    label: 'برای تایید بنویسید: {expected}',
+    wrong: 'این با «{expected}» یکی نیست. دوباره بنویسید.',
+  },
   noPermission: {
     title: 'اجازه‌ی دیدن این بخش را ندارید',
     text: 'اگر به آن نیاز دارید، از مدیر کسب‌وکار بخواهید دسترسی بدهد.',

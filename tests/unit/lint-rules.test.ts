@@ -31,6 +31,7 @@ it.each([
 it.each([
   "await tx.$executeRaw`select set_config('x', ${id}, true)`;",
   "await tx.$executeRaw`set local app.tenant_id = 'x'`;",
+  "await tx.$executeRaw`set local app.staff_id = 'x'`;",
 ])('feature code cannot change the context: %s', async (code) => {
   expect(await problems(code)).toEqual(['Only src/lib/db sets the database context.']);
 });

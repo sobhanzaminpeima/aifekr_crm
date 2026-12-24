@@ -130,3 +130,9 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-23 · The QR code is drawn on the server with `qr` 0.7.2. · No outside service sees the key. · `src/components/ui/qr-picture.tsx`.
 - 2026-12-23 · A branch manager cannot reuse an old invitation of another branch. · It would show or overwrite foreign data. · `src/lib/staff/invitations.ts`.
 - 2026-12-23 · Marking alerts read is not audited. · It changes only the person's own view. · `src/lib/alerts/index.ts`.
+- 2026-12-24 · Our staff are PlatformStaff, not User; sign-in by password and authenticator, or passkey, never SMS. · A stolen number must not open `/admin`. · New migration and `src/lib/platform`.
+- 2026-12-24 · `/admin` exists only with CRM_ADMIN, its own database address and allowed addresses; otherwise 404. · Fails closed. · The three variables in `.env`.
+- 2026-12-24 · Only an owner opens support access, 1 to 72 hours; the database checks each transaction. · A mistake in the code then shows nothing. · `allow_support()` and SupportAccess_hours.
+- 2026-12-24 · A second person is needed for a new platform owner and for closing a business, once another active colleague exists; every role may decide. · Two people never block each other. · `src/lib/platform/actions.ts`.
+- 2026-12-24 · Finished invitations stay; one waiting per number. · An old one of another branch blocked a new one. · Index Invitation_one_waiting.
+- 2026-12-24 · The account of the last owner of an active business does not close; suspend the business or add an owner first. · Nobody could sign in there. · Trigger account_closes.

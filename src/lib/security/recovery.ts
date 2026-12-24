@@ -14,7 +14,7 @@ import {
   NOBODY,
   recoveryCodesOf,
 } from './factors';
-import { beginPhoneChange, tellOwners, type StartResult } from './phone-change';
+import { beginPhoneChange, type StartResult } from './phone-change';
 import type { SecurityTools } from './sign-in';
 import { createStep, endStep, findStep } from './steps';
 
@@ -123,12 +123,11 @@ export function createRecovery(tools: SecurityTools) {
     takeCode: ReturnType<typeof createCodes>['takeCode'],
     input: { challenge: string | undefined; code: string },
   ): Promise<StartResult | { kind: 'start_again' }> {
-    let userId = NOBODY;
     try {
-      const result = await db.withAccounts(async (scope) => {
+      return await db.withAccounts(async (scope) => {
         const found = await findStep(scope.tx, step, 'recovery');
         if (!found?.userId) return { kind: 'start_again' } as const;
-        userId = found.userId;
+        const { userId } = found;
         const own = await scope.actAs(userId);
         const began = await beginPhoneChange(scope, own, takeCode, {
           ...input,
@@ -141,8 +140,6 @@ export function createRecovery(tools: SecurityTools) {
         }
         return began;
       });
-      if (result.kind === 'started') await tellOwners(tools, userId);
-      return result;
     } catch (error) {
       if (error instanceof AppError && error.code === 'recovery.over') {
         return { kind: 'start_again' };

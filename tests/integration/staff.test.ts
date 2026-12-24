@@ -148,6 +148,17 @@ describe('who sees whom', () => {
   });
 });
 
+/** The week of an invitation is over. */
+async function expire(businessId: string, id: string) {
+  const { rowCount } = await inBusiness(owner, businessId, () =>
+    owner.query(
+      `update "Invitation" set "expiresAt" = now() - interval '1 minute' where "id" = $1`,
+      [id],
+    ),
+  );
+  expect(rowCount).toBe(1);
+}
+
 describe('an invitation', () => {
   const send = (businessId: string, by: string, phone: string, place = SELLER, proof?: Proof) =>
     as(businessId, by, (scope) => invite(scope, { phone, name: ' نگار ', place, proof }));
@@ -246,34 +257,40 @@ describe('an invitation', () => {
     const head = await add({ role: 'branch_manager', branches: [north] });
     const phone = newPhone();
     const { id } = await send(businessId, boss, phone, at('storekeeper', south));
-    await as(businessId, boss, (scope) => cancelInvitation(scope, { invitationId: id }));
+    await expire(businessId, id);
     const refused = await send(businessId, head.userId, phone, at('cashier', north)).catch(String);
     expect(refused).toContain('staff.invited_elsewhere');
     const row = () =>
       as(businessId, boss, ({ tx }) =>
         tx.invitation.findFirstOrThrow({ where: { id }, include: { branches: true } }),
       );
-    expect(await row()).toMatchObject({
-      status: 'withdrawn',
-      role: 'storekeeper',
-      branches: [{ branchId: south }],
-    });
+    const untouched = { role: 'storekeeper', branches: [{ branchId: south }] };
+    expect(await row()).toMatchObject({ status: 'waiting', ...untouched });
     // The own one is used again.
     const near = newPhone();
     const { id: own } = await send(businessId, head.userId, near, at('cashier', north));
-    await as(businessId, head.userId, (scope) => cancelInvitation(scope, { invitationId: own }));
+    await expire(businessId, own);
     expect(await send(businessId, head.userId, near, at('cashier', north))).toEqual({ id: own });
+    // A finished one is in nobody's way, and stays as it was.
+    await as(businessId, boss, (scope) => cancelInvitation(scope, { invitationId: id }));
+    const fresh = await send(businessId, head.userId, phone, at('cashier', north));
+    expect(fresh.id).not.toBe(id);
+    expect(await row()).toMatchObject({ status: 'withdrawn', ...untouched });
+    // Only one can wait: the old one cannot be sent again beside it.
+    const again = as(businessId, boss, (scope) => inviteAgain(scope, { invitationId: id }));
+    await expect(again).rejects.toThrow('staff.already_invited');
+    expect(await as(businessId, boss, listInvitations)).toHaveLength(2);
   });
 
   it('that takes the place of an old one keeps the old one in the audit log', async () => {
     const { businessId, boss, north, south } = await newPlace();
     const phone = newPhone();
     const { id } = await send(businessId, boss, phone, at('cashier', north));
-    await as(businessId, boss, (scope) => cancelInvitation(scope, { invitationId: id }));
+    await expire(businessId, id);
     await send(businessId, boss, phone, at('storekeeper', south));
     const entries = await audits(businessId, 'invitation.send');
     const again = entries.find(({ before }) => before !== null)!;
-    expect(again.before).toMatchObject({ status: 'withdrawn', role: 'cashier', branches: [north] });
+    expect(again.before).toMatchObject({ status: 'waiting', role: 'cashier', branches: [north] });
     expect(again.after).toMatchObject({
       status: 'waiting',
       role: 'storekeeper',

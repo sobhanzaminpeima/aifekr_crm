@@ -16,6 +16,7 @@
     "worker:health": "tsx tools/worker-health.ts",
     "dead-events": "tsx tools/dead-events.ts",
     "keys:rotate": "tsx tools/rotate-master-key.ts",
+    "first-owner": "tsx tools/first-owner.ts",
     "typecheck": "prisma generate && node tools/next.mjs typegen && tsc --noEmit",
     "lint": "eslint --max-warnings 0 . && prettier --check .",
     "format": "prettier --write .",

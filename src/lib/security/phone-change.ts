@@ -6,7 +6,6 @@ import { raiseAlert } from '@/lib/alerts';
 import { writePlatformAudit } from '@/lib/audit';
 import type { AccountsScope, Actor, Database, OwnClient, PersonClient } from '@/lib/db';
 import { AppError } from '@/lib/errors';
-import type { Logger } from '@/lib/log';
 import { maskPhone } from '@/lib/phone';
 import { z } from 'zod';
 import { lockPerson } from './factors';
@@ -14,7 +13,7 @@ import { lockPerson } from './factors';
 const HOUR = 60 * 60;
 /** Somebody who is signed in and proved it. The database allows no less than 24 hours. */
 export const CHANGE_HOURS = 24;
-/** An active owner of any business: this account opens everything there. */
+/** An active owner of any business: this account opens everything there. The database knows it too. */
 export const OWNER_HOURS = 72;
 /** Somebody who only had one proof and no session. */
 export const RECOVERY_HOURS = 72;
@@ -38,62 +37,8 @@ type Input = {
   code: string;
 };
 
-/** The businesses that this person owns now. After actAs(). */
-const ownedBy = async (own: OwnClient, userId: string): Promise<string[]> =>
-  (
-    await own.membership.findMany({
-      where: { userId, role: 'owner', status: 'active' },
-      select: { businessId: true },
-      orderBy: { businessId: 'asc' },
-    })
-  ).map(({ businessId }) => businessId);
-const isOwner = async (own: OwnClient, userId: string) => (await ownedBy(own, userId)).length > 0;
-
-/**
- * Tells the other owners of the businesses of this person that the number is about to change: they
- * can ask, and close the access in time. One transaction for each business, after the one of the
- * change, because the database lets nobody look into two of them at once.
- */
-export async function tellOwners(
-  { db, log }: { db: Pick<Database, 'withAccounts' | 'withTenant'>; log: Logger },
-  userId: string,
-): Promise<void> {
-  const actor: Actor = { type: 'user', id: userId };
-  const { businesses, person, phone } = await db.withAccounts(async (scope) => {
-    const own = await scope.actAs(userId);
-    const user = await own.user.findUnique({
-      where: { id: userId },
-      select: { name: true, phone: true },
-    });
-    return {
-      businesses: await ownedBy(own, userId),
-      person: user?.name ?? '',
-      phone: user?.phone ? maskPhone(user.phone, 'en') : '',
-    };
-  });
-  for (const businessId of businesses) {
-    try {
-      await db.withTenant({ businessId, actor }, async (scope) => {
-        const { name: business } = await scope.tx.business.findUniqueOrThrow({
-          where: { id: businessId },
-          select: { name: true },
-        });
-        const others = await scope.tx.membership.findMany({
-          where: { role: 'owner', status: 'active', userId: { not: userId } },
-          select: { userId: true },
-          orderBy: { id: 'asc' },
-        });
-        const data = { business, person, phone };
-        for (const other of others) {
-          await raiseAlert(scope, other.userId, 'owner_phone_change_started', data);
-        }
-      });
-    } catch (err) {
-      // The change waits already, and one business must not keep the others from hearing of it.
-      log.error({ err, businessId }, 'the owners were not told about a new number');
-    }
-  }
-}
+const isOwner = async (own: OwnClient, userId: string) =>
+  (await own.membership.count({ where: { userId, role: 'owner', status: 'active' } })) > 0;
 
 /** Begins the waiting time, in the transaction of the caller, after the code for the new number. */
 export async function beginPhoneChange(
@@ -135,6 +80,9 @@ export async function beginPhoneChange(
     },
   );
   await raiseAlert(scope, userId, 'phone_change_started', { phone: masked });
+  // The other owners can ask, and close the access in time.
+  const person = await own.user.findUnique({ where: { id: userId }, select: { phone: true } });
+  await scope.alertCoOwners(person?.phone ? maskPhone(person.phone, 'en') : '');
   return { kind: 'started' };
 }
 
@@ -187,11 +135,7 @@ async function cancel(
   return true;
 }
 
-export function createPhoneChanges(tools: {
-  db: Pick<Database, 'withAccounts' | 'withTenant'>;
-  log: Logger;
-}) {
-  const { db } = tools;
+export function createPhoneChanges({ db }: { db: Pick<Database, 'withAccounts'> }) {
   return {
     /** How long a change of this person waits. */
     hoursOf: (userId: string): Promise<number> =>
@@ -216,13 +160,11 @@ export function createPhoneChanges(tools: {
     ): Promise<StartResult> => {
       const { userId } = person;
       checkProof({ actor: { type: 'user', id: userId } }, proof);
-      const result = await db.withAccounts(async (scope) => {
+      return db.withAccounts(async (scope) => {
         const own = await scope.actAs(userId);
         await requireStrongProof(scope, own, person);
         return beginPhoneChange(scope, own, takeCode, { ...input, userId, reason: 'change' });
       });
-      if (result.kind === 'started') await tellOwners(tools, userId);
-      return result;
     },
 
     /** From every session and without a new proof: stopping it must be easy. */

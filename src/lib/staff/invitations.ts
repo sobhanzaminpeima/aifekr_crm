@@ -83,15 +83,15 @@ export async function invite(scope: TenantScope, wanted: NewInvitation): Promise
     where: { AND: [seenWith(grant), { status: 'active', user: { phone } }] },
   });
   if (colleague > 0) throw new AppError('staff.already_member');
-  const old = await tx.invitation.findUnique({
-    where: { businessId_phone: { businessId, phone } },
+  // The database keeps one waiting invitation for each number; an expired one waits too, and is used
+  // again. Finished ones stay as they were.
+  const old = await tx.invitation.findFirst({
+    where: { phone, status: 'waiting' },
     select: { id: true, name: true, status: true, expiresAt: true, ...PLACE },
   });
-  if (old?.status === 'waiting' && old.expiresAt > new Date()) {
-    throw new AppError('staff.already_invited');
-  }
-  // The database keeps one invitation for each number. One of other branches is not for this person:
-  // neither to change nor to see. Nothing more is said, only who can help.
+  if (old && old.expiresAt > new Date()) throw new AppError('staff.already_invited');
+  // One of other branches is not for this person: neither to change nor to see. Nothing more is said,
+  // only who can help.
   const isSeen =
     !old || (await tx.invitation.count({ where: { AND: [seenWith(grant), { id: old.id }] } })) > 0;
   if (!isSeen) throw new AppError('staff.invited_elsewhere');
@@ -156,6 +156,11 @@ export async function inviteAgain(
   }
   requireProofFor(scope, place, proof);
   await requireInvitationsLeft(scope);
+  // In the meantime somebody invited the number anew.
+  const newer = { phone: row.phone, status: 'waiting' as const, id: { not: row.id } };
+  if ((await scope.tx.invitation.count({ where: newer })) > 0) {
+    throw new AppError('staff.already_invited');
+  }
   await scope.tx.invitation.update({
     where: { businessId_id: { businessId: scope.businessId, id: row.id } },
     data: waitingFrom(scope.actor),
@@ -232,7 +237,11 @@ export async function listInvitations(scope: TenantScope) {
     orderBy: { updatedAt: 'desc' },
     take: 100,
   });
-  return rows.map((row) => {
+  // Of one number only the newest: a new invitation makes an older answer meaningless.
+  const newest = rows.filter(
+    ({ phone }, place) => rows.findIndex((other) => other.phone === phone) === place,
+  );
+  return newest.map((row) => {
     const place = placeOf(row);
     const left = row.expiresAt.getTime() - now;
     return {

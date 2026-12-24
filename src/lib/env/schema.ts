@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseNetworks } from '../http/networks';
 import { hasRepeatedKey, masterKey, masterKeyList } from './master-keys';
 
 // Messages here are shown at startup. They must never contain the value.
@@ -52,6 +53,17 @@ export const envSchema = z
       .transform(Number)
       .optional(),
 
+    // The super admin. Without `on` there is no /admin on this server. It then needs its own database
+    // role and the addresses from which our people come. See src/lib/platform/door.ts.
+    CRM_ADMIN: z.enum(['on'], { error: 'must be on or empty' }).optional(),
+    CRM_ADMIN_DATABASE_URL: postgresUrl.optional(),
+    CRM_ADMIN_ADDRESSES: z
+      .string()
+      .refine((value) => value === 'any' || parseNetworks(value) !== null, {
+        error: 'must be any, or addresses and networks with a comma between them',
+      })
+      .optional(),
+
     // The page with all components for developers, see src/lib/developer.ts.
     CRM_SHOWCASE: z.enum(['on'], { error: 'must be on or empty' }).optional(),
 
@@ -62,6 +74,14 @@ export const envSchema = z
   .refine((env) => !hasRepeatedKey(env), {
     path: ['CRM_MASTER_KEYS_READONLY'],
     error: 'repeats the name or the key of another master key',
+  })
+  .refine((env) => !env.CRM_ADMIN || env.CRM_ADMIN_DATABASE_URL, {
+    path: ['CRM_ADMIN_DATABASE_URL'],
+    error: 'is missing, but CRM_ADMIN is on',
+  })
+  .refine((env) => !env.CRM_ADMIN || env.CRM_ADMIN_ADDRESSES, {
+    path: ['CRM_ADMIN_ADDRESSES'],
+    error: 'is missing, but CRM_ADMIN is on',
   });
 
 export type Env = z.infer<typeof envSchema>;

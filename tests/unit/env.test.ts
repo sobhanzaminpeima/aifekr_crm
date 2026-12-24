@@ -57,6 +57,25 @@ describe('.env.example', () => {
 });
 
 describe('parseEnv', () => {
+  it('opens /admin only with its own database role and a list of addresses', () => {
+    const url = `postgresql://crm_platform:${SECRET}@db.example.com:5432/crm`;
+    const on = {
+      ...valid,
+      CRM_ADMIN: 'on',
+      CRM_ADMIN_DATABASE_URL: url,
+      CRM_ADMIN_ADDRESSES: 'any',
+    };
+    expect(parseEnv(on)).toEqual(on);
+    expect(() => parseEnv({ ...on, CRM_ADMIN_ADDRESSES: '203.0.113.0/24' })).not.toThrow();
+    for (const name of ['CRM_ADMIN_DATABASE_URL', 'CRM_ADMIN_ADDRESSES']) {
+      expect(errorOf({ ...on, [name]: '' })).toContain(`${name} is missing`);
+    }
+    for (const list of ['0.0.0.0/0', '203.0.113.9,oops', 'Any', '*']) {
+      expect(errorOf({ ...on, CRM_ADMIN_ADDRESSES: list })).toContain('CRM_ADMIN_ADDRESSES');
+    }
+    expect(errorOf({ ...on, CRM_ADMIN: 'yes' })).toContain('CRM_ADMIN must be on or empty');
+  });
+
   it('returns the checked values and ignores other variables', () => {
     expect(parseEnv({ ...valid, PATH: '/bin' })).toEqual(valid);
   });

@@ -16,6 +16,7 @@ export default defineConfig({
         'worker-health': 'tools/worker-health.ts',
         'dead-events': 'tools/dead-events.ts',
         'rotate-master-key': 'tools/rotate-master-key.ts',
+        'first-owner': 'tools/first-owner.ts',
       },
       // A built file is for production, also when the server forgets to say so.
       output: { banner: "process.env.NODE_ENV ??= 'production';" },

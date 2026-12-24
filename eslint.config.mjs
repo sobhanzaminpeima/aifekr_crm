@@ -12,7 +12,7 @@ const DATABASE_SYNTAX = [
   },
   {
     selector:
-      ':matches(Literal[value=/set_config|app\\.(tenant|user)_id/i], TemplateElement[value.raw=/set_config|app\\.(tenant|user)_id/i])',
+      ':matches(Literal[value=/set_config|app\\.(tenant|user|staff)_id/i], TemplateElement[value.raw=/set_config|app\\.(tenant|user|staff)_id/i])',
     message: 'Only src/lib/db sets the database context.',
   },
 ];

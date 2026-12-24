@@ -8,10 +8,8 @@ import { isIP } from 'node:net';
  * One household or server has a whole /64 of IPv6, so that counts as one address. null: unknown.
  */
 export function visitorAddress(forwardedFor: string | null, hops = 1): string | null {
-  const list = (forwardedFor ?? '').split(',').map((item) => item.trim());
-  const address = (list.at(-hops) ?? '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, '');
-  if (isIP(address) === 4) return address;
-  if (isIP(address) !== 6) return null;
+  const address = exactAddress(forwardedFor, hops);
+  if (!address || isIP(address) === 4) return address;
   // The URL parser writes every IPv6 address in one way.
   const short = URL.parse(`http://[${address.split('%')[0]}]`)?.hostname.slice(1, -1);
   if (!short) return null;
@@ -21,6 +19,13 @@ export function visitorAddress(forwardedFor: string | null, hops = 1): string | 
   const zeros = end === undefined ? 0 : 8 - head.length - tail.length;
   const groups = [...head, ...Array<string>(zeros).fill('0'), ...tail];
   return `${groups.slice(0, 4).join(':')}::/64`;
+}
+
+/** The whole address from the same place, for a list of permitted ones. null: unknown. */
+export function exactAddress(forwardedFor: string | null, hops = 1): string | null {
+  const list = (forwardedFor ?? '').split(',').map((item) => item.trim());
+  const address = (list.at(-hops) ?? '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, '');
+  return isIP(address) ? address : null;
 }
 
 /**

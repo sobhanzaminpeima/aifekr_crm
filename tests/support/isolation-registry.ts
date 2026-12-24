@@ -24,15 +24,90 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   UserDevice: { reason: 'Belongs to a person, who can be in several businesses.' },
   Alert: { reason: 'Belongs to a person, who can be in several businesses.' },
   PhoneChange: { reason: 'Belongs to a person, who can be in several businesses.' },
+  PlatformStaff: { reason: 'Our own people. Only crm_platform reaches it.' },
+  PlatformAuthenticator: { reason: 'Belongs to one of our people. Only crm_platform.' },
+  PlatformRecoveryCode: { reason: 'Belongs to one of our people. Only crm_platform.' },
+  PlatformPasskey: { reason: 'Belongs to one of our people. Only crm_platform.' },
+  PlatformDevice: { reason: 'Belongs to one of our people. Only crm_platform.' },
+  PlatformStep: { reason: 'Steps of the sign-in of /admin. Only crm_platform.' },
+  PlatformSession: { reason: 'Sessions of /admin. Only crm_platform.' },
+  PlatformRateCount: { reason: 'Counters of the sign-in of /admin. Only crm_platform.' },
+  PlatformAlert: { reason: 'Belongs to one of our people. Only crm_platform.' },
+  PlatformApproval: { reason: 'Work of the platform. Only crm_platform.' },
+  MassAction: { reason: 'Work of the platform. Only crm_platform.' },
+  MassActionItem: { reason: 'Work of the platform. Only crm_platform.' },
+  Announcement: {
+    reason: 'For many businesses. A policy shows crm_app only what is meant for one.',
+  },
+  FeatureFlag: { reason: 'The same for every business. crm_app can only read it.' },
+  PlatformSetting: { reason: 'The same for every business. crm_app can only read it.' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
-/** Policies besides tenant_isolation. The condition must stay exactly this. */
+/**
+ * Account and usage information: crm_platform sees these rows of all businesses. Never add a table that
+ * holds what a business writes or keeps. For that there is support access, see SUPPORT.
+ */
+const PLATFORM_READS = [
+  'AnnouncementRead',
+  'Business',
+  'BusinessNote',
+  'FeatureFlagChoice',
+  'ModuleSwitch',
+  'Subscription',
+  'SubscriptionLimit',
+  'SupportAccess',
+  'SupportLog',
+];
+
+/**
+ * Every tenant table must be here: may support see it while an owner allows it?
+ * `open`: its migration has the line `SELECT allow_support('"Name"');`.
+ * Any other text is the reason why it is closed or needs no permission.
+ */
+const ACCOUNT = 'Account and usage information, which the platform always sees.';
+export const SUPPORT: Record<string, string> = {
+  ...Object.fromEntries(PLATFORM_READS.map((name) => [name, ACCOUNT])),
+  AuditLog: 'For the owner. The platform adds its own lines and has a log of its own.',
+  Branch: 'Nothing to see for support before there are customers.',
+  ClosedDay: 'Nothing to see for support before there are customers.',
+  CustomRole: 'Nothing to see for support before there are customers.',
+  DataKey: 'Keys. Never for support.',
+  IdempotencyKey: 'Inner work of the program.',
+  Invitation: 'Phone numbers of people who have not agreed yet.',
+  InvitationBranch: 'Belongs to Invitation.',
+  Membership: 'People of the business. The platform gets only the owners, from business_owners().',
+  MembershipBranch: 'Belongs to Membership.',
+  OutboxEvent: 'Inner work of the program.',
+};
+
+/** The one policy of an open table. It is restrictive: it only takes away. */
+export const SUPPORT_POLICY = {
+  policy: 'support_only',
+  role: 'crm_platform',
+  permissive: false,
+  command: 'ALL',
+  using: '( SELECT support_open(false) AS support_open)',
+  check: '( SELECT support_open(true) AS support_open)',
+};
+
+/** Tenant tables that crm_app must not reach at all. */
+export const NOT_FOR_APP = ['BusinessNote'];
+
+/** Policies besides tenant_isolation. The condition must stay exactly this. `role`: only for it. */
 export const EXTRA_POLICIES = [
+  ...PLATFORM_READS.map((table) => ({
+    table,
+    policy: 'platform_reads',
+    role: 'crm_platform',
+    command: 'SELECT',
+    using: 'true',
+  })),
   {
     // Own memberships, before a business is chosen.
     table: 'Membership',
     policy: 'own_memberships',
+    role: 'crm_app',
     command: 'SELECT',
     using:
       `(("userId" = (NULLIF(current_setting('app.user_id'::text, true), ''::text))::uuid) AND ` +
@@ -42,6 +117,7 @@ export const EXTRA_POLICIES = [
     // Names of the businesses of own active memberships, for the choice after the sign-in.
     table: 'Business',
     policy: 'own_businesses',
+    role: 'crm_app',
     command: 'SELECT',
     using:
       `((NULLIF(current_setting('app.tenant_id'::text, true), ''::text) IS NULL) AND ` +
@@ -125,9 +201,15 @@ export async function addSignInRows(client: Client, userId: string) {
 export const OTHER_INDEXES = [
   'Membership_userId_idx', // own memberships, before a business is chosen
   'Invitation_phone_idx', // invitations_of looks over all businesses
+  'SupportAccess_staffId_status_idx', // the platform looks over all businesses
+  'AnnouncementRead_announcementId_idx', // the platform counts over all businesses
   'OutboxEvent_status_nextAttemptAt_idx', // claim_outbox_events looks over all businesses
   'IdempotencyKey_expiresAt_idx', // delete_expired_idempotency_keys looks over all businesses
 ];
+
+/** Rows of the platform that the fixtures below need. See addPlatformRows() in ./platform.ts. */
+export const FIXTURE_STAFF = '01900000-0000-7000-8000-00000000f001';
+export const FIXTURE_ANNOUNCEMENT = '01900000-0000-7000-8000-00000000f002';
 
 /** Adds one row of `businessId`. Called with several roles, so use only values, no lookups. */
 export type Fixture = (client: Client, businessId: string, userId: string) => Promise<unknown>;
@@ -222,5 +304,35 @@ export const FIXTURES: Record<string, Fixture> = {
       `insert into "ClosedDay" ("businessId", "day", "name", "createdByType", "createdById")
        values ($1, date '2026-01-01' + floor(random() * 30000)::int, 'Test', 'system', 'test')`,
       [businessId],
+    ),
+  // A request without a person: the id of the business is also its id, for SupportLog.
+  SupportAccess: (client, businessId) =>
+    client.query(
+      `insert into "SupportAccess" ("id", "businessId", "status", "hours", "reason")
+       values ($1, $1, 'requested', 1, 'Test')`,
+      [businessId],
+    ),
+  SupportLog: (client, businessId) =>
+    client.query(
+      `insert into "SupportLog"
+         ("businessId", "accessId", "staffId", "staffName", "sessionId", "what", "txid")
+       values ($1, $1, $2, 'Test', $1, 'test', 0)`,
+      [businessId, FIXTURE_STAFF],
+    ),
+  BusinessNote: (client, businessId) =>
+    client.query(
+      `insert into "BusinessNote" ("businessId", "text", "createdById") values ($1, 'Test', $2)`,
+      [businessId, FIXTURE_STAFF],
+    ),
+  FeatureFlagChoice: (client, businessId) =>
+    client.query(
+      `insert into "FeatureFlagChoice" ("businessId", "flag", "isOn") values ($1, 'test', true)`,
+      [businessId],
+    ),
+  AnnouncementRead: (client, businessId, userId) =>
+    client.query(
+      `insert into "AnnouncementRead" ("businessId", "announcementId", "userId")
+       values ($1, $2, $3)`,
+      [businessId, FIXTURE_ANNOUNCEMENT, userId],
     ),
 };

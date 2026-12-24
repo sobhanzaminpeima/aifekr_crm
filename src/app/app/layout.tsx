@@ -11,6 +11,7 @@ import { getT } from '@/lib/i18n/server';
 import { readPreferences } from '@/lib/preferences/server';
 import { security } from '@/lib/security';
 import { ACCOUNT_MENU } from './account/menu';
+import { bannersFor } from './banner';
 import { menuOf } from './menu';
 import { PersonMenu } from './person-menu';
 
@@ -23,6 +24,7 @@ export default async function BusinessAreaLayout({ children }: { children: React
     readPreferences(),
     security().alerts.waiting(member.person.userId),
   ]);
+  const banner = await bannersFor(member, t);
   const news = unread + invitations;
   const account = ACCOUNT_MENU.map(({ href, label, icon }) => ({
     href: href as string,
@@ -40,6 +42,7 @@ export default async function BusinessAreaLayout({ children }: { children: React
       place={{ name: member.businessName, href: '/app' }}
       groups={menuOf(t, member)}
       preferences={preferences}
+      banner={banner}
       tools={
         <PersonMenu
           label={

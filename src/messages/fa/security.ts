@@ -34,6 +34,13 @@ export const security = {
     access_opened: 'دسترسی شما به «{business}» دوباره باز شد.',
     access_closed: 'دسترسی شما به «{business}» بسته شد.',
     ownership_received: 'شما حالا صاحب «{business}» هستید.',
+    support_requested:
+      '{person} از پشتیبانی AI فکر برای کمک به «{business}» اجازه‌ی دیدن می‌خواهد. تا شما اجازه ندهید چیزی نمی‌بیند.',
+    support_ended: 'دسترسی پشتیبانی به «{business}» بسته شد.',
+    business_suspended:
+      '«{business}» معلق شد و فعلا کسی به آن دسترسی ندارد. اطلاعات آن سر جایش است. با پشتیبانی تماس بگیرید.',
+    business_opened: '«{business}» دوباره فعال شد.',
+    plan_changed: 'اشتراک «{business}» به «{plan}» عوض شد.',
   },
   /** The menu of the person. */
   menu: {

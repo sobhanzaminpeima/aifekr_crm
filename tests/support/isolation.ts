@@ -6,6 +6,8 @@ import {
   ONLY_FOR_PERSON,
   ONLY_WITHOUT_BUSINESS,
   OTHER_INDEXES,
+  SUPPORT,
+  SUPPORT_POLICY,
   WITHOUT_BUSINESS_ID,
   type Fixture,
 } from './isolation-registry';
@@ -80,6 +82,7 @@ export async function catalogProblems(client: Client): Promise<string[]> {
       )),
     );
     problems.push(...(await indexProblems(client, oid, tenant)));
+    if (!SUPPORT[name]) problems.push(`${name}: say in SUPPORT whether support may see it`);
   }
 
   // A foreign key between two tenant tables must contain businessId on both sides, in one place.
@@ -107,6 +110,7 @@ async function policyProblems(
 ) {
   const { rows } = await client.query(
     `select polname as policy, polpermissive as permissive, polroles = '{0}' as everyone,
+            array_to_string(array(select r::regrole::text from unnest(polroles) r), ',') as role,
             case polcmd when '*' then 'ALL' when 'r' then 'SELECT' else polcmd::text end as command,
             pg_get_expr(polqual, polrelid) as using,
             pg_get_expr(polwithcheck, polrelid) as check
@@ -130,10 +134,20 @@ async function policyProblems(
       (extra) =>
         extra.table === name &&
         extra.policy === row.policy &&
+        extra.role === row.role &&
+        row.permissive &&
+        row.check === null &&
         extra.command === row.command &&
         extra.using === row.using,
     );
-    if (!listed) problems.push(`${name}: policy ${row.policy} is not on the list`);
+    const isSupport =
+      SUPPORT[name] === 'open' &&
+      Object.entries(SUPPORT_POLICY).every(([key, value]) => row[key] === value);
+    if (!listed && !isSupport) problems.push(`${name}: policy ${row.policy} is not on the list`);
+  }
+  // Without the restrictive policy, a right of crm_platform would open every business.
+  if (SUPPORT[name] === 'open' && !rows.some((row) => row.policy === SUPPORT_POLICY.policy)) {
+    problems.push(`${name}: is open for support, but has no line allow_support()`);
   }
   return problems;
 }
