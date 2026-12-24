@@ -51,6 +51,8 @@ Small faults of appearance do not stop a batch: collect them in `docs/PROGRESS.m
 
 The checker replaces neither the gate nor the review at the end of the phase.
 
+**Push often** (owner, 24 December 2026, so that another computer can go on at any time): push with `node tools/push.mjs` after every batch whose own tests passed, not only at the end of a stage, and before a break. Update `docs/HANDOFF.md` first. Such a push does not say that the stage has passed; only the gate and the tag say that.
+
 ## 5. When to stop for the user
 | Stop | Why |
 | --- | --- |

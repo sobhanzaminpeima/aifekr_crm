@@ -136,3 +136,4 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-24 · A second person is needed for a new platform owner and for closing a business, once another active colleague exists; every role may decide. · Two people never block each other. · `src/lib/platform/actions.ts`.
 - 2026-12-24 · Finished invitations stay; one waiting per number. · An old one of another branch blocked a new one. · Index Invitation_one_waiting.
 - 2026-12-24 · The account of the last owner of an active business does not close; suspend the business or add an owner first. · Nobody could sign in there. · Trigger account_closes.
+- 2026-12-24 · `develop` is pushed after every tested batch, with the state in `docs/HANDOFF.md`, not only after a passed stage. · The owner must be able to go on with another Claude at any time. · Section 4 of `docs/MASTER.md`.

@@ -16,8 +16,8 @@ I may give you `aifekr-crm-transfer.zip`. Look at its contents first, then put t
 - `docs/private/` and `docs/STATE.json` inside `aifekr_crm`. Both must stay ignored by Git.
 
 If the zip is missing:
-- `docs/STATE.json`: rebuild it in the format of `docs/MASTER.md` section 2. `base` is `336cefc0a4eccbd176150edeaba9bd5ce1cc38c8`. Mark a stage `passed` only if `docs/PROGRESS.md` says so. The current stage is the first one that has not passed.
-- If STATE.json is older than the Git history, correct it from `docs/PROGRESS.md`, `docs/plans/` and `git log`, and tell me what you changed.
+- `docs/STATE.json`: rebuild it from `docs/HANDOFF.md`. Mark a stage `passed` only if `docs/PROGRESS.md` says so. The current stage is the first one that has not passed.
+- If STATE.json is older than the Git history, correct it from `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/plans/` and `git log`, and tell me what you changed.
 - `aifekr-source`: ask me for it. Work that ports nothing can go on without it.
 
 **3. Check this computer**
@@ -26,9 +26,9 @@ If the zip is missing:
 - Commit with `Claude <noreply@anthropic.com>` per command, unless I set another identity. The repository is public: no personal address, secret or private note goes into it.
 
 **4. Continue**
-- Read `CLAUDE.md`, `docs/MASTER.md`, `docs/STATE.json`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/GAP.md`, and the plan of the current stage in `docs/plans/` if there is one.
+- Read `CLAUDE.md`, `docs/MASTER.md`, `docs/HANDOFF.md`, `docs/STATE.json`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `docs/GAP.md`, and the plan of the current stage in `docs/plans/` if there is one.
 - Before new work, run the checks that exist (`npm ci`, `npm run verify`) and tell me if something fails here that passed before.
 - Tell me in at most five lines where we are and what comes next. Then follow `docs/MASTER.md` with the command `continue`, with all its gates, reviews and stops. Do not repeat passed stages or reopen decisions in `docs/DECISIONS.md`.
 
 **5. Two computers**
-Only one computer works at a time. Before I change computers, finish the small step, commit, push with `node tools/push.mjs` as the rules allow, and make a new transfer zip of `docs/STATE.json` and `docs/private/`.
+Only one computer works at a time. Before I change computers, finish the small step, commit, update `docs/HANDOFF.md`, push with `node tools/push.mjs`, and make a new transfer zip of `docs/STATE.json` and `docs/private/`.
