@@ -22,7 +22,7 @@ services:
     mem_limit: 384m
 
   redis:
-    image: redis:8.8.6-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     environment:
       # redis-cli reads this name by itself.
