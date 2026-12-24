@@ -101,7 +101,8 @@ test('tabs: the arrow keys follow the direction of the page', async ({ page }) =
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: texts.tabs.messages })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tabpanel')).toHaveText(texts.tabs.messagesText);
+  // The panel before it is still there for a moment, but nobody can reach it any more.
+  await expect(page.locator('[role="tabpanel"]:not([inert])')).toHaveText(texts.tabs.messagesText);
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: texts.tabs.orders })).toBeFocused();
 });

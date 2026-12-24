@@ -156,3 +156,4 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-24 · Closing the account of a customer writes a line without the reason into the log of each of their businesses. · The reason may be about another business. · `set_account_status()`.
 - 2026-12-24 · Unknown addresses are led to the same place as a closed `/admin`. · A header of Next.js told them apart. · `isUnknownPage()`; a new first folder of `src/app` goes into `PAGES`.
 - 2026-12-24 · Only a platform owner ends sessions of colleagues; the technical role lost `security.end_session`. · Matches `endColleagueSession()`. · `src/lib/platform/actions.ts`.
+- 2026-12-24 · The answer to a touch is the best of three fresh pages; the limit stays 200 ms. · On a computer with other programs the same work took 8 to 369 ms. The price: something that is slow only now and then is not seen here, only in the printed numbers. · `TRIES` in `tests/e2e-preview/speed.spec.ts`.
