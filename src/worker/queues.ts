@@ -1,0 +1,18 @@
+/**
+ * Each queue has its own places, so a slow report or campaign cannot delay a login code or a
+ * message (docs/SECURITY.md, section 6). The numbers are for one worker process.
+ *
+ * `places`: how many events or jobs run at the same time. The slow queues together take fewer
+ * places than the database pool has connections (10), so some always stay free for urgent work.
+ * `limitSeconds`: after this time a run counts as failed.
+ */
+export const QUEUES = {
+  'login-codes': { places: 4, limitSeconds: 20 },
+  messages: { places: 4, limitSeconds: 60 },
+  agents: { places: 4, limitSeconds: 300 },
+  campaigns: { places: 1, limitSeconds: 300 },
+  reports: { places: 1, limitSeconds: 900 },
+  maintenance: { places: 1, limitSeconds: 300 },
+} as const;
+
+export type QueueName = keyof typeof QUEUES;

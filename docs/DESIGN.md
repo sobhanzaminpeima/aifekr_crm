@@ -35,7 +35,7 @@ Copy `tokens.css`, the fonts and the foundation components from AIFekr once (see
 
 - Resellers may replace the action colour and the logo; the system derives the soft and dark versions and refuses a colour with poor contrast. `waiting`, `success` and `danger` never change.
 - Font: Vazirmatn, served locally. Weights 400, 500, 700. Sizes from the existing scale. Body 14 on desktop, 16 on phones. Line height 1.8 for reading text, 1.4 for headings, 1.5 in tables. No letter-spacing on Persian text, no fake italics, no all-caps labels.
-- Numbers: tabular Persian digits. Codes, phones, emails and tracking numbers are isolated left-to-right.
+- Numbers: Persian digits, with their natural width in sentences and headings and with equal widths in tables, grids and columns. Codes, phones, emails and tracking numbers are isolated left-to-right and stay in one piece.
 - Space: steps of 4. Radius from the existing tokens; not everything is a rounded card. Lines and spacing separate content before boxes do. Shadow only for things that float.
 - Motion: 120 to 200 ms, only to show where something went (an approved slip leaves the list). Respect reduced motion.
 - Icons: one outline set. Mirror direction icons in RTL; do not mirror clocks, media or logos. An icon alone needs a tooltip and an accessible name.

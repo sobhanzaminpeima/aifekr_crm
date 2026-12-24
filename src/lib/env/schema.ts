@@ -1,0 +1,87 @@
+import { z } from 'zod';
+import { parseNetworks } from '../http/networks';
+import { hasRepeatedKey, masterKey, masterKeyList } from './master-keys';
+
+// Messages here are shown at startup. They must never contain the value.
+const required = z.string({ error: 'is missing' });
+
+const url = (protocols: string[]) =>
+  required.refine((value) => protocols.includes(URL.parse(value)?.protocol ?? ''), {
+    error: `must be a full address that starts with ${protocols.map((p) => `${p}//`).join(' or ')}`,
+  });
+
+const isLocal = (host = '') => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
+
+export const postgresUrl = url(['postgresql:', 'postgres:']).refine(
+  (value) => (URL.parse(value)?.pathname.length ?? 0) > 1,
+  { error: 'must contain the database name' },
+);
+
+/** Every variable is explained in .env.example. A test keeps the two lists equal. */
+export const envSchema = z
+  .object({
+    // The public address. Origin checks, HSTS and later all links use it, never the Host header.
+    CRM_APP_URL: url(['http:', 'https:'])
+      .refine((value) => URL.parse(value)?.origin === value, {
+        error: 'must be only the address, without a path or a slash at the end',
+      })
+      .refine((value) => value.startsWith('https:') || isLocal(URL.parse(value)?.hostname), {
+        error: 'must start with https://, except on this computer',
+      }),
+
+    CRM_DATABASE_URL: postgresUrl,
+    CRM_REDIS_URL: url(['redis:', 'rediss:']),
+    CRM_S3_ENDPOINT: url(['http:', 'https:']),
+    CRM_S3_REGION: required,
+    CRM_S3_ACCESS_KEY: required,
+    CRM_S3_SECRET_KEY: required.min(8, { error: 'must have at least 8 characters' }),
+
+    CRM_MASTER_KEY: masterKey,
+    CRM_MASTER_KEYS_READONLY: masterKeyList.optional(),
+
+    CRM_LOG_LEVEL: z
+      .enum(['debug', 'info', 'warn', 'error'], { error: 'must be debug, info, warn or error' })
+      .optional(),
+
+    // How sign-in codes are sent. Real providers come later. See src/lib/env/development-sms.ts.
+    CRM_SMS: z.enum(['log'], { error: 'must be log or empty' }).optional(),
+
+    // How many of our own proxies stand in front of the application. Default: 1.
+    CRM_PROXY_HOPS: z
+      .string()
+      .regex(/^[1-5]$/, { error: 'must be a number from 1 to 5' })
+      .transform(Number)
+      .optional(),
+
+    // The super admin. Without `on` there is no /admin on this server. It then needs its own database
+    // role and the addresses from which our people come. See src/lib/platform/door.ts.
+    CRM_ADMIN: z.enum(['on'], { error: 'must be on or empty' }).optional(),
+    CRM_ADMIN_DATABASE_URL: postgresUrl.optional(),
+    CRM_ADMIN_ADDRESSES: z
+      .string()
+      .refine((value) => value === 'any' || parseNetworks(value) !== null, {
+        error: 'must be any, or addresses and networks with a comma between them',
+      })
+      .optional(),
+
+    // The page with all components for developers, see src/lib/developer.ts.
+    CRM_SHOWCASE: z.enum(['on'], { error: 'must be on or empty' }).optional(),
+
+    // Only compose.yaml reads these. A server that does not use it leaves them out.
+    CRM_LOCAL_POSTGRES_PASSWORD: z.string().optional(),
+    CRM_LOCAL_REDIS_PASSWORD: z.string().optional(),
+  })
+  .refine((env) => !hasRepeatedKey(env), {
+    path: ['CRM_MASTER_KEYS_READONLY'],
+    error: 'repeats the name or the key of another master key',
+  })
+  .refine((env) => !env.CRM_ADMIN || env.CRM_ADMIN_DATABASE_URL, {
+    path: ['CRM_ADMIN_DATABASE_URL'],
+    error: 'is missing, but CRM_ADMIN is on',
+  })
+  .refine((env) => !env.CRM_ADMIN || env.CRM_ADMIN_ADDRESSES, {
+    path: ['CRM_ADMIN_ADDRESSES'],
+    error: 'is missing, but CRM_ADMIN is on',
+  });
+
+export type Env = z.infer<typeof envSchema>;

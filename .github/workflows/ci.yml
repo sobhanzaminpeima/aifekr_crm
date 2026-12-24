@@ -1,0 +1,119 @@
+# Checks only. Nothing is published or deployed from here, and no secret is needed.
+# Actions are pinned by the full commit; the comment names the release. Dependabot raises them.
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  verify:
+    name: Types, lint, tests, build, browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          cache: npm
+      - run: npm ci
+      # The same way as in README.md: the services of compose.yaml with the harmless example values.
+      - run: cp .env.example .env
+      - run: npm run services:up
+      - run: npm run db:setup
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run verify
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  dependencies-and-secrets:
+    name: Known weaknesses and secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - name: npm audit
+        run: npm audit
+      - name: Secrets in all commits
+        env:
+          URL: https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/tool.tgz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/tool.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/tool.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+
+  code:
+    name: Code scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # to show the findings under "Security" of the repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript, actions
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --target worker --tag aifekr-crm:worker .
+      - run: docker build --target app --tag aifekr-crm:app .
+      # Both targets hold the same files, so one scan is enough.
+      - name: Known weaknesses in the image
+        env:
+          URL: https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz
+          SHA256: eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/tool.tgz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/tool.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/tool.tgz" -C "$RUNNER_TEMP" grype
+          "$RUNNER_TEMP/grype" aifekr-crm:app --only-fixed --fail-on high

@@ -1,0 +1,79 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "تأییدها" [level=1]
+  - text: مورد ۲ از ۴ کار منتظر
+  - article:
+    - paragraph:
+      - text: پیشنهاد
+      - strong: وفاداری
+      - text: ·
+      - time: ۰۹:۳۰
+    - heading "به ۲۱۴ مشتری قدیمی کد تخفیف ۱۵ درصدی بفرستم؟" [level=2]
+    - term: نفر پیام می‌گیرند
+    - definition: ۲۱۴
+    - term: هزینه‌ی پیامک
+    - definition: ۳۲۱٬۰۰۰ تومان
+    - paragraph: بعد از انجام برگردانده نمی‌شود.
+    - paragraph: مشتری‌هایی که بیش از ۳ ماه خرید نکرده‌اند، پیامک
+    - paragraph: سلام، دلمان برایتان تنگ شده است. تا جمعه ۱۱ دی با کد TERMEH15 همه‌ی مانتوها را با ۱۵ درصد تخفیف بخرید. پوشاک ترمه. برای لغو پیام، ۱۱ بفرستید.
+    - paragraph:
+      - strong: چرا؟
+      - text: این مشتری‌ها قبلاً دست‌کم ۲ بار خرید کرده‌اند و اجازه‌ی پیام تبلیغاتی داده‌اند.
+    - group: از کجا می‌داند؟
+    - button "بفرست"
+    - button "ویرایش"
+    - button "نه"
+  - link "دیدن ایجنت وفاداری":
+    - /url: /preview/business/agents/retention
+  - link "کار بعدی":
+    - /url: /preview/business/approvals/silent
+  - heading "کارهای منتظر شما" [level=2]
+  - list:
+    - listitem:
+      - link "پرداخت عقب‌افتاده مالی":
+        - /url: /preview/business/approvals/debt
+    - listitem:
+      - link "سبدهای نیمه‌کاره پیگیری":
+        - /url: /preview/business/approvals/silent
+    - listitem:
+      - link "خرید مانتوی آوا انباردار":
+        - /url: /preview/business/approvals/stock
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "۳ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "۴ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

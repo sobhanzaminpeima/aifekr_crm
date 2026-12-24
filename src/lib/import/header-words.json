@@ -1,0 +1,265 @@
+{
+  "fields": {
+    "fullName": {
+      "whole": [
+        "نام و نام خانوادگی",
+        "نام کامل",
+        "نام",
+        "نام مشتری",
+        "اسم",
+        "اسم مشتری",
+        "نام مخاطب",
+        "مشتری",
+        "نام شخص",
+        "نام طرف حساب",
+        "name",
+        "full name",
+        "customer",
+        "customer name",
+        "contact",
+        "contact name",
+        "client",
+        "client name",
+        "display name"
+      ],
+      "part": ["نام و نام خانوادگی", "نام مشتری", "full name", "customer name"]
+    },
+    "firstName": {
+      "whole": ["نام کوچک", "اسم کوچک", "first name", "given name", "forename"],
+      "part": ["نام کوچک", "first name", "given name"]
+    },
+    "lastName": {
+      "whole": [
+        "نام خانوادگی",
+        "فامیل",
+        "فامیلی",
+        "نام فامیل",
+        "last name",
+        "surname",
+        "family name"
+      ],
+      "part": ["نام خانوادگی", "last name", "family name"]
+    },
+    "company": {
+      "whole": [
+        "شرکت",
+        "نام شرکت",
+        "سازمان",
+        "نام سازمان",
+        "فروشگاه",
+        "نام فروشگاه",
+        "کسب و کار",
+        "company",
+        "company name",
+        "organization",
+        "organisation",
+        "business",
+        "business name",
+        "account name"
+      ],
+      "part": ["نام شرکت", "نام سازمان", "company name", "organization", "organisation"]
+    },
+    "jobTitle": {
+      "whole": ["سمت", "شغل", "عنوان شغلی", "job title", "position", "job", "role", "title"],
+      "part": ["عنوان شغلی", "job title"]
+    },
+    "phone": {
+      "whole": [
+        "تلفن",
+        "موبایل",
+        "همراه",
+        "شماره",
+        "شماره تماس",
+        "شماره تلفن",
+        "شماره موبایل",
+        "تلفن همراه",
+        "شماره همراه",
+        "تلفن ثابت",
+        "واتساپ",
+        "واتس اپ",
+        "phone",
+        "mobile",
+        "cell",
+        "tel",
+        "telephone",
+        "whatsapp",
+        "phone number",
+        "mobile number",
+        "contact number",
+        "telefon"
+      ],
+      "part": [
+        "موبایل",
+        "تلفن",
+        "شماره تماس",
+        "شماره همراه",
+        "واتساپ",
+        "phone",
+        "mobile",
+        "whatsapp"
+      ]
+    },
+    "email": {
+      "whole": [
+        "ایمیل",
+        "رایانامه",
+        "پست الکترونیک",
+        "پست الکترونیکی",
+        "آدرس ایمیل",
+        "email",
+        "e-mail",
+        "mail",
+        "email address",
+        "e-posta"
+      ],
+      "part": ["ایمیل", "پست الکترونیک", "email", "e-mail"]
+    },
+    "birthday": {
+      "whole": [
+        "تولد",
+        "تاریخ تولد",
+        "روز تولد",
+        "متولد",
+        "birthday",
+        "birth date",
+        "date of birth",
+        "dob"
+      ],
+      "part": ["تاریخ تولد", "birthday", "birth date", "date of birth"]
+    },
+    "date": {
+      "whole": [
+        "تاریخ",
+        "تاریخ ثبت",
+        "تاریخ عضویت",
+        "تاریخ خرید",
+        "تاریخ ایجاد",
+        "آخرین خرید",
+        "date",
+        "created",
+        "created at",
+        "join date",
+        "registered",
+        "registration date",
+        "purchase date"
+      ],
+      "part": ["تاریخ", "date"]
+    },
+    "amount": {
+      "whole": [
+        "مبلغ",
+        "مبلغ کل",
+        "قیمت",
+        "ارزش",
+        "مانده",
+        "بدهی",
+        "جمع خرید",
+        "بودجه",
+        "amount",
+        "value",
+        "price",
+        "total amount",
+        "balance",
+        "deal value",
+        "budget"
+      ],
+      "part": ["مبلغ", "قیمت", "amount", "price"]
+    },
+    "tags": {
+      "whole": [
+        "برچسب",
+        "برچسب ها",
+        "تگ",
+        "تگ ها",
+        "گروه",
+        "دسته",
+        "دسته بندی",
+        "tag",
+        "tags",
+        "label",
+        "labels",
+        "group",
+        "groups",
+        "category",
+        "categories",
+        "segment"
+      ],
+      "part": ["برچسب", "دسته بندی"]
+    },
+    "city": {
+      "whole": ["شهر", "شهرستان", "نام شهر", "city", "town", "şehir"],
+      "part": []
+    },
+    "address": {
+      "whole": ["آدرس", "نشانی", "آدرس پستی", "address", "street", "postal address"],
+      "part": ["نشانی", "آدرس منزل", "آدرس محل کار"]
+    },
+    "note": {
+      "whole": [
+        "توضیح",
+        "توضیحات",
+        "یادداشت",
+        "ملاحظات",
+        "شرح",
+        "note",
+        "notes",
+        "comment",
+        "comments",
+        "description",
+        "remarks"
+      ],
+      "part": ["توضیحات", "یادداشت"]
+    }
+  },
+  "notThese": [
+    "کد ملی",
+    "شماره ملی",
+    "شناسه ملی",
+    "شماره شناسنامه",
+    "کد پستی",
+    "شماره فاکتور",
+    "شماره کارت",
+    "شماره حساب",
+    "شماره شبا",
+    "شماره سفارش",
+    "کد مشتری",
+    "نام پدر",
+    "نام کاربری",
+    "ردیف",
+    "کد",
+    "national id",
+    "postal code",
+    "zip code",
+    "invoice number",
+    "order number",
+    "card number",
+    "username",
+    "father name",
+    "id",
+    "code",
+    "row"
+  ],
+  "toman": ["تومان", "تومن", "toman", "tomans", "irt"],
+  "rial": ["ریال", "rial", "rials", "irr"],
+  "otherCurrency": [
+    "دلار",
+    "یورو",
+    "درهم",
+    "لیر",
+    "پوند",
+    "usd",
+    "eur",
+    "aed",
+    "try",
+    "gbp",
+    "$",
+    "€",
+    "£",
+    "₺"
+  ],
+  "scales": { "هزار": 3, "میلیون": 6, "میلیارد": 9, "thousand": 3, "million": 6, "billion": 9 },
+  "total": ["جمع", "جمع کل", "مجموع", "مجموع کل", "total", "grand total", "sum"],
+  "nothing": ["ندارد", "نامشخص", "نامعلوم", "none", "null", "unknown", "undefined"],
+  "extension": ["داخلی", "ext", "extension", "x"],
+  "or": ["یا", "or"]
+}

@@ -1,0 +1,50 @@
+# One pull request a month for each kind, only for versions that are at least a week old. A known
+# weakness gets its own pull request at once, when security updates are on in the repository.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
+    groups:
+      packages:
+        patterns: ['*']
+        update-types: [minor, patch]
+    ignore:
+      # docs/DECISIONS.md: until the lint plugins accept them.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # Node.js changes its major version together with package.json, by hand.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      services: { patterns: ['*'] }
+    ignore:
+      # A new major version of a database needs a data migration.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']

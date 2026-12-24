@@ -1,0 +1,92 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- navigation "منوی اصلی":
+  - link "پوشاک ترمه فروش آنلاین":
+    - /url: /preview/business/home?state=empty
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - paragraph: کار روزانه
+  - list "کار روزانه":
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home?state=empty
+    - listitem:
+      - link "پیام‌ها":
+        - /url: /preview/business/messages?state=empty
+    - listitem:
+      - link "تأییدها":
+        - /url: /preview/business/approvals?state=empty
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers?state=empty
+  - paragraph: فروش
+  - list "فروش":
+    - listitem:
+      - link "قیف فروش":
+        - /url: /preview/business/pipeline?state=empty
+    - listitem:
+      - link "سفارش‌ها":
+        - /url: /preview/business/orders?state=empty
+    - listitem:
+      - link "محصول‌ها":
+        - /url: /preview/business/products?state=empty
+  - paragraph: مالی
+  - list "مالی":
+    - listitem:
+      - link "گزارش فروش":
+        - /url: /preview/business/report?state=empty
+  - paragraph: تیم و تنظیمات
+  - list "تیم و تنظیمات":
+    - listitem:
+      - link "ایجنت‌ها":
+        - /url: /preview/business/agents?state=empty
+    - listitem:
+      - link "همکاران و دسترسی":
+        - /url: /preview/business/staff?state=empty
+    - listitem:
+      - link "اتصال‌ها":
+        - /url: /preview/business/channels?state=empty
+  - group "رنگ صفحه":
+    - text: رنگ صفحه
+    - radio "روشن" [checked]
+    - text: روشن
+    - radio "تیره"
+    - text: تیره
+    - radio "مثل دستگاه"
+    - text: مثل دستگاه
+  - button "جمع کردن منو" [expanded]
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی"
+      - option "شلوغ"
+      - option "روز اول" [selected]
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "اتصال‌ها" [level=1]
+  - text: پیام مشتری‌ها از این جاها به صفحه‌ی پیام‌ها می‌آید.
+  - list:
+    - listitem:
+      - heading "تلگرام وصل نیست" [level=2]
+      - paragraph: پیام‌هایی که به ربات فروشگاه می‌دهند.
+      - button "وصل کردن تلگرام"
+    - listitem:
+      - heading "گفت‌وگوی سایت وصل نیست" [level=2]
+      - paragraph: پیام‌هایی که در سایت شما می‌نویسند.
+      - button "وصل کردن گفت‌وگوی سایت"
+    - listitem:
+      - heading "پیامک وصل نیست" [level=2]
+      - paragraph: یادآوری‌ها و خبرهایی که برای مشتری می‌فرستید.
+      - button "وصل کردن پیامک"
+- region "پیام‌های برنامه"
+- alert

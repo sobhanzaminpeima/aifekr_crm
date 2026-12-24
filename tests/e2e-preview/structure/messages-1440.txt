@@ -1,0 +1,152 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- navigation "منوی اصلی":
+  - link "پوشاک ترمه فروش آنلاین":
+    - /url: /preview/business/home
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - paragraph: کار روزانه
+  - list "کار روزانه":
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "پیام‌ها ۳ مورد منتظر شما":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "تأییدها ۴ مورد منتظر شما":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+  - paragraph: فروش
+  - list "فروش":
+    - listitem:
+      - link "قیف فروش":
+        - /url: /preview/business/pipeline
+    - listitem:
+      - link "سفارش‌ها":
+        - /url: /preview/business/orders
+    - listitem:
+      - link "محصول‌ها":
+        - /url: /preview/business/products
+  - paragraph: مالی
+  - list "مالی":
+    - listitem:
+      - link "گزارش فروش":
+        - /url: /preview/business/report
+  - paragraph: تیم و تنظیمات
+  - list "تیم و تنظیمات":
+    - listitem:
+      - link "ایجنت‌ها":
+        - /url: /preview/business/agents
+    - listitem:
+      - link "همکاران و دسترسی":
+        - /url: /preview/business/staff
+    - listitem:
+      - link "اتصال‌ها":
+        - /url: /preview/business/channels
+  - group "رنگ صفحه":
+    - text: رنگ صفحه
+    - radio "روشن" [checked]
+    - text: روشن
+    - radio "تیره"
+    - text: تیره
+    - radio "مثل دستگاه"
+    - text: مثل دستگاه
+  - button "جمع کردن منو" [expanded]
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "پیام‌ها" [level=2]
+  - navigation "گفت‌وگوها":
+    - list:
+      - listitem:
+        - link "مریم رضایی ناراضی ۰۹:۳۳ جمعه مهمانی دارم و این اصلاً اندازه‌ام نیست. بار دوم است که این‌طور می‌شود. واقعاً ناراحتم. منتظر جواب شما":
+          - /url: /preview/business/messages/maryam
+          - strong: مریم رضایی
+          - text: ناراضی ۰۹:۳۳ جمعه مهمانی دارم و این اصلاً اندازه‌ام نیست. بار دوم است که این‌طور می‌شود. واقعاً ناراحتم. منتظر جواب شما
+      - listitem:
+        - link "بوتیک Nova Style، شعبه‌ی تجریش ۰۹:۱۲ سلام، برای ۱۲ عدد هودی Oversize مدل HD-207 قیمت همکاری می‌خواهم. مشکی و طوسی، سایز L و XL. منتظر جواب شما":
+          - /url: /preview/business/messages/nova
+          - strong: بوتیک Nova Style، شعبه‌ی تجریش
+          - text: ۰۹:۱۲ سلام، برای ۱۲ عدد هودی Oversize مدل HD-207 قیمت همکاری می‌خواهم. مشکی و طوسی، سایز L و XL. منتظر جواب شما
+      - listitem:
+        - link "الهام قاسمی ۰۸:۴۷ سلام، بسته‌ی من کی می‌رسد؟ شیراز هستم. منتظر جواب شما":
+          - /url: /preview/business/messages/elham
+          - strong: الهام قاسمی
+          - text: ۰۸:۴۷ سلام، بسته‌ی من کی می‌رسد؟ شیراز هستم. منتظر جواب شما
+      - listitem:
+        - link "سارا احمدی ۱۰:۰۵ کنار گذاشتم. تا ساعت ۲۱ برایتان نگه می‌داریم.":
+          - /url: /preview/business/messages/sara
+          - strong: سارا احمدی
+          - text: ۱۰:۰۵ کنار گذاشتم. تا ساعت ۲۱ برایتان نگه می‌داریم.
+      - listitem:
+        - link "سید محمدحسین طباطبایی‌نژاد اصفهانی ۱۸ آذر رسید، ممنون. تا آخر هفته واریز می‌کنم.":
+          - /url: /preview/business/messages/tabatabaei
+          - strong: سید محمدحسین طباطبایی‌نژاد اصفهانی
+          - text: ۱۸ آذر رسید، ممنون. تا آخر هفته واریز می‌کنم.
+      - listitem:
+        - link "فاطمه‌سادات موسوی ۱ دی خیلی خوشحالیم که پسندیدید. مبارکتان باشد.":
+          - /url: /preview/business/messages/fatemeh
+          - strong: فاطمه‌سادات موسوی
+          - text: ۱ دی خیلی خوشحالیم که پسندیدید. مبارکتان باشد.
+  - heading "مریم رضایی" [level=1]
+  - paragraph: تلگرام · سایز اشتباه
+  - paragraph: پاسخگو نوشته؛ تا اجازه ندهید فرستاده نمی‌شود.
+  - button "خودم جواب می‌دهم"
+  - log "پیام‌ها":
+    - list:
+      - listitem:
+        - paragraph: امروز
+        - paragraph: سلام. سفارش SH-1204 امروز رسید. من مانتوی آوا را سایز ۴۰ سفارش داده بودم، ولی ۳۶ فرستاده‌اید.
+        - paragraph:
+          - time: ۰۹:۳۱
+      - listitem:
+        - paragraph: جمعه مهمانی دارم و این اصلاً اندازه‌ام نیست. بار دوم است که این‌طور می‌شود. واقعاً ناراحتم.
+        - paragraph:
+          - time: ۰۹:۳۳
+  - text: پیش‌نویس پاسخگو
+  - textbox "پیش‌نویس پاسخگو":
+    - /placeholder: جواب را بنویسید
+    - text: سلام خانم رضایی، حق با شماست و بابت این اشتباه عذر می‌خواهیم. مانتوی آوای کرم، سایز ۴۰ موجود است. همین امروز با پیک می‌فرستیم تا قبل از جمعه به دستتان برسد. پیک سایز ۳۶ را هم پس می‌گیرد و هزینه‌ای برای شما ندارد.
+  - paragraph:
+    - strong: چرا؟
+    - text: سایز ۴۰ در انبار هست و سفارش SH-1204 اشتباه بسته شده است.
+  - button "بفرست"
+  - button "کنار گذاشتن"
+  - complementary "درباره‌ی مشتری":
+    - heading "مریم رضایی" [level=2]
+    - term: قدم بعدی
+    - definition: تعویض با پیک تا قبل از جمعه
+    - term: شهر
+    - definition: تهران
+    - term: سایز
+    - definition: ۴۰
+    - term: سفارش آخر
+    - definition: مانتوی لینن آوا، کرم، ۴۰
+    - term: خرید تا امروز
+    - definition: ۱۲٬۴۰۰٬۰۰۰ تومان
+    - term: روش پرداخت
+    - definition: کارت، در سایت
+    - term: سلیقه
+    - definition: پارچه‌ی لینن، رنگ روشن
+    - link "دیدن همه‌ی سابقه":
+      - /url: /preview/business/customers/maryam
+- region "پیام‌های برنامه"
+- alert

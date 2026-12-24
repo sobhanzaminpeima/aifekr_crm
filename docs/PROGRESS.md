@@ -3,7 +3,13 @@ Update at the end of each stage.
 
 | Stage | Status | Date | Verify result | Known gaps |
 | --- | --- | --- | --- | --- |
+| 00 | passed | 2026-12-22 | no code yet; gate checks Git and files only | Docker is missing on the build computer; its memory is 5.8 GB. The live site's cookies were not checked. |
+| 01 | passed | 2026-12-23 | gate passed: 427 unit, 110 integration and 55 browser tests, build; a clean clone installs and passes `verify` | No independent review yet: it comes after 07 (owner). Lunar holidays must be entered from the official calendar. First CI run on GitHub: scans, image, types, unit and integration tests passed, the browser tests failed; they pass on Windows and in a Linux container, cause unknown. Not tested: Safari, Firefox, real phones, screen readers, a real transaction-mode pooler, `global-error.tsx`. Claiming an event takes about 170 ms with 50,000 waiting. |
+| 01b | passed | 2026-12-23 | gate passed: 519 unit, 110 integration, 57 browser tests on the production build and 264 on the preview build; 19 fixes in `docs/screens/CRITIQUE.md` | Everything is a prototype with invented data in `/preview`. The owner still has to approve the look, and the test with three real people (`docs/screens/TRY-IT.md`) has not happened; the five tasks were tried only by us. Not tested: real phones, screen readers, Safari, Firefox, 200% text on the shared parts. Colour or spacing changes are noticed only on Windows. After an approval on a phone, what stands below moves when the next slip arrives. |
 
 ## Credentials still needed
+None up to stage 02. Later: see the table in `START-HERE.md`.
 
 ## Behind feature flags
+`/showcase` and the pseudo-language: only in development, or with `CRM_SHOWCASE=on`.
+`/preview`: not a flag. It is absent from the production build; only `npm run preview` and the development server have it.

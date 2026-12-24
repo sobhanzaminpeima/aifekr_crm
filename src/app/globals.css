@@ -1,0 +1,5 @@
+@import '../styles/theme.css';
+
+/* The prototypes have their own style file, so their classes are not in the production build. */
+@source not '../preview';
+@source not './preview';

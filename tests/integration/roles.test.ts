@@ -1,0 +1,696 @@
+import type { Client } from 'pg';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import {
+  adminRole,
+  attempt,
+  connect,
+  newBusinesses,
+  newUser,
+  rolledBack,
+  setTenant,
+} from '../support/database';
+
+let owner: Client;
+let app: Client;
+let platform: Client;
+
+beforeAll(async () => {
+  [owner, app, platform] = [
+    await connect('owner'),
+    await connect('app'),
+    await connect('platform'),
+  ];
+});
+afterAll(async () => {
+  for (const client of [owner, app, platform]) await client?.end();
+});
+
+const list = async (sql: string) => (await owner.query(sql)).rows.map((row) => row.item);
+
+it('no sign-in role except the administrator is a superuser or passes row-level security', async () => {
+  const strong = await list(
+    'select rolname as item from pg_roles where rolcanlogin and (rolsuper or rolbypassrls)',
+  );
+  expect(strong.filter((role) => role !== adminRole)).toEqual([]);
+});
+
+it('the roles have exactly the attributes and memberships they need', async () => {
+  const { rows } = await owner.query(`
+    select rolname as role, rolcanlogin as login, rolbypassrls as bypass,
+           rolsuper or rolcreatedb or rolcreaterole or rolreplication as power
+    from pg_roles where rolname ~ '^crm_' order by 1`);
+  expect(rows).toEqual([
+    { role: 'crm_app', login: true, bypass: false, power: false },
+    { role: 'crm_definer', login: false, bypass: true, power: false },
+    { role: 'crm_owner', login: true, bypass: false, power: false },
+    { role: 'crm_platform', login: true, bypass: false, power: false },
+  ]);
+  expect(
+    await list(`
+      select format('%s in %s inherit=%s admin=%s', member::regrole, roleid::regrole,
+                    inherit_option, admin_option) as item
+      from pg_auth_members where member::regrole::text ~ '^crm_' or roleid::regrole::text ~ '^crm_'`),
+  ).toEqual(['crm_owner in crm_definer inherit=f admin=f']);
+});
+
+it('crm_owner owns every table, and nobody else can create one', async () => {
+  expect(
+    await list(`
+      select distinct relowner::regrole::text as item from pg_class
+      where relnamespace = 'public'::regnamespace`),
+  ).toEqual(['crm_owner']);
+  expect(
+    await list(`
+      select rolname as item from pg_roles
+      where rolname ~ '^crm_' and has_schema_privilege(rolname, 'public', 'CREATE')`),
+  ).toEqual(['crm_owner']);
+});
+
+it('crm_definer owns only the listed functions, and they are closed and fixed', async () => {
+  const { rows } = await owner.query(`
+    select p.proname as name, p.proowner::regrole::text as owner, p.proconfig as config,
+           (select array_agg(r.rolname::text order by r.rolname) from pg_roles r
+            where r.rolname ~ '^crm_' and has_function_privilege(r.rolname, p.oid, 'EXECUTE')) as may
+    from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and (p.prosecdef or p.proowner = 'crm_definer'::regrole)
+    order by 1`);
+  const app = [
+    'accept_invitation',
+    'alert_co_owners',
+    'apply_phone_change',
+    'businesses_to_rewrap',
+    'claim_outbox_events',
+    'create_business',
+    'dead_outbox_events',
+    'delete_expired_idempotency_keys',
+    'delete_finished_outbox_events',
+    'delete_old_platform_rows',
+    'delete_old_security_rows',
+    'delete_old_sign_in_rows',
+    'due_phone_changes',
+    'invitations_of',
+    'raise_alert',
+    'sign_in_user',
+    'user_with_passkey',
+    'user_with_phone',
+  ];
+  const platform = [
+    'acting_staff',
+    'alert_owners',
+    'business_owners',
+    'end_support',
+    'enter_support',
+    'platform_account',
+    'platform_businesses',
+    'platform_create_business',
+    'request_support',
+    'second_person_exists',
+    'set_account_status',
+    'support_open',
+    'take_support',
+    'waiting_outbox_events',
+  ];
+  // Triggers, and parts of the others: nobody calls them.
+  const inner = [
+    'account_closes',
+    'add_business',
+    'business_opens',
+    'owns_a_business',
+    'platform_approval_rules',
+    'platform_staff_rules',
+    'require_active_owner',
+    'staff_loses_work',
+    'support_access_opened',
+    'support_access_rules',
+    'waits_for_owner',
+  ];
+  const expected = [
+    ...app.map((name) => ({ name, may: ['crm_app', 'crm_definer'] })),
+    ...platform.map((name) => ({ name, may: ['crm_definer', 'crm_platform'] })),
+    ...inner.map((name) => ({ name, may: ['crm_definer'] })),
+  ].map(({ name, may }) => ({
+    name,
+    owner: 'crm_definer',
+    config: ['search_path=pg_catalog, pg_temp'],
+    may,
+  }));
+  expect(rows).toEqual(expected.toSorted((a, b) => (a.name < b.name ? -1 : 1)));
+});
+
+/** All rights on tables and columns, as "Table RIGHT" or "Table.column RIGHT". */
+const rightsOf = (role: string) =>
+  list(`
+    select distinct format('%s %s', c.relname, x.privilege_type) as item
+    from pg_class c, aclexplode(c.relacl) x
+    where c.relnamespace = 'public'::regnamespace and x.grantee in (0, '${role}'::regrole)
+    union
+    select format('%s.%s %s', c.relname, a.attname, x.privilege_type)
+    from pg_class c join pg_attribute a on a.attrelid = c.oid, aclexplode(a.attacl) x
+    where c.relnamespace = 'public'::regnamespace and x.grantee in (0, '${role}'::regrole)
+    order by 1`);
+
+it('crm_definer has only the table rights its functions need', async () => {
+  expect((await rightsOf('crm_definer')).toSorted()).toEqual([
+    'Alert DELETE',
+    'Alert.createdAt SELECT',
+    'Alert.data INSERT',
+    'Alert.id SELECT',
+    'Alert.kind INSERT',
+    'Alert.userId INSERT',
+    'AuditLog.action INSERT',
+    'AuditLog.actorId INSERT',
+    'AuditLog.actorType INSERT',
+    'AuditLog.after INSERT',
+    'AuditLog.businessId INSERT',
+    'AuditLog.targetId INSERT',
+    'AuditLog.targetType INSERT',
+    'Branch.businessId INSERT',
+    'Branch.businessId SELECT',
+    'Branch.createdById INSERT',
+    'Branch.createdByType INSERT',
+    'Branch.deletedAt SELECT',
+    'Branch.id SELECT',
+    'Branch.name INSERT',
+    'Business.createdAt SELECT',
+    'Business.id INSERT',
+    'Business.id SELECT',
+    'Business.industry INSERT',
+    'Business.industry SELECT',
+    'Business.name INSERT',
+    'Business.name SELECT',
+    'Business.region INSERT',
+    'Business.region SELECT',
+    'Business.status SELECT',
+    'Business.updatedAt UPDATE',
+    'CustomRole.businessId SELECT',
+    'CustomRole.deletedAt SELECT',
+    'CustomRole.id SELECT',
+    'DataKey.businessId SELECT',
+    'DataKey.masterKeyId SELECT',
+    'IdempotencyKey DELETE',
+    'IdempotencyKey.expiresAt SELECT',
+    'IdempotencyKey.id SELECT',
+    'Invitation SELECT',
+    'Invitation.endedAt UPDATE',
+    'Invitation.status UPDATE',
+    'Invitation.updatedAt UPDATE',
+    'InvitationBranch SELECT',
+    'Membership.branchScope INSERT',
+    'Membership.branchScope UPDATE',
+    'Membership.businessId INSERT',
+    'Membership.businessId SELECT',
+    'Membership.customRoleId INSERT',
+    'Membership.customRoleId UPDATE',
+    'Membership.deactivatedAt UPDATE',
+    'Membership.id SELECT',
+    'Membership.recordScope INSERT',
+    'Membership.recordScope UPDATE',
+    'Membership.recordsToId UPDATE',
+    'Membership.role INSERT',
+    'Membership.role SELECT',
+    'Membership.role UPDATE',
+    'Membership.status SELECT',
+    'Membership.status UPDATE',
+    'Membership.updatedAt UPDATE',
+    'Membership.userId INSERT',
+    'Membership.userId SELECT',
+    'MembershipBranch DELETE',
+    'MembershipBranch.branchId INSERT',
+    'MembershipBranch.businessId INSERT',
+    'MembershipBranch.businessId SELECT',
+    'MembershipBranch.membershipId INSERT',
+    'MembershipBranch.membershipId SELECT',
+    'OutboxEvent DELETE',
+    'OutboxEvent SELECT',
+    'OutboxEvent.attempts UPDATE',
+    'OutboxEvent.nextAttemptAt UPDATE',
+    'OutboxEvent.status UPDATE',
+    'OutboxEvent.updatedAt UPDATE',
+    'Passkey.credentialId SELECT',
+    'Passkey.userId SELECT',
+    'PhoneChange DELETE',
+    'PhoneChange SELECT',
+    'PhoneChange.endedAt UPDATE',
+    'PhoneChange.readyAt UPDATE',
+    'PhoneChange.status UPDATE',
+    'Plan.code SELECT',
+    'Plan.id SELECT',
+    'Plan.isDefault SELECT',
+    'PlatformAlert.data INSERT',
+    'PlatformAlert.kind INSERT',
+    'PlatformAlert.staffId INSERT',
+    'PlatformApproval.decidedById SELECT',
+    'PlatformApproval.id SELECT',
+    'PlatformApproval.requestedById SELECT',
+    'PlatformApproval.status SELECT',
+    'PlatformApproval.status UPDATE',
+    'PlatformRateCount DELETE',
+    'PlatformRateCount.expiresAt SELECT',
+    'PlatformRateCount.key SELECT',
+    'PlatformSession DELETE',
+    'PlatformSession.endedAt SELECT',
+    'PlatformSession.expiresAt SELECT',
+    'PlatformSession.id SELECT',
+    'PlatformSession.staffId SELECT',
+    'PlatformStaff.id SELECT',
+    'PlatformStaff.isEmergency SELECT',
+    'PlatformStaff.name SELECT',
+    'PlatformStaff.role SELECT',
+    'PlatformStaff.status SELECT',
+    'PlatformStep DELETE',
+    'PlatformStep.expiresAt SELECT',
+    'PlatformStep.id SELECT',
+    'RateCount DELETE',
+    'RateCount.expiresAt SELECT',
+    'RateCount.key SELECT',
+    'SecurityStep DELETE',
+    'SecurityStep.expiresAt SELECT',
+    'SecurityStep.id SELECT',
+    'Session DELETE',
+    'Session.currentBusinessId SELECT',
+    'Session.endReason UPDATE',
+    'Session.endedAt SELECT',
+    'Session.endedAt UPDATE',
+    'Session.expiresAt SELECT',
+    'Session.id SELECT',
+    'Session.lastSeenAt SELECT',
+    'Session.userId SELECT',
+    'SignInCode DELETE',
+    'SignInCode.expiresAt SELECT',
+    'SignInCode.id SELECT',
+    'Subscription.businessId INSERT',
+    'Subscription.businessId SELECT',
+    'Subscription.endsAt SELECT',
+    'Subscription.planId INSERT',
+    'Subscription.planId SELECT',
+    'Subscription.status SELECT',
+    'SupportAccess INSERT',
+    'SupportAccess SELECT',
+    'SupportAccess.endedAt UPDATE',
+    'SupportAccess.endedById UPDATE',
+    'SupportAccess.endedByType UPDATE',
+    'SupportAccess.staffId UPDATE',
+    'SupportAccess.staffName UPDATE',
+    'SupportAccess.status UPDATE',
+    'SupportAccess.updatedAt UPDATE',
+    'SupportLog INSERT',
+    'SupportLog SELECT',
+    'User.createdAt SELECT',
+    'User.id SELECT',
+    'User.name SELECT',
+    'User.name UPDATE',
+    'User.phone INSERT',
+    'User.phone SELECT',
+    'User.phone UPDATE',
+    'User.status SELECT',
+    'User.status UPDATE',
+    'User.updatedAt UPDATE',
+  ]);
+});
+
+it('crm_platform reaches only its tables and account information, never what a business keeps', async () => {
+  expect((await rightsOf('crm_platform')).toSorted()).toEqual([
+    'Announcement INSERT',
+    'Announcement SELECT',
+    'Announcement.endsAt UPDATE',
+    'Announcement.kind UPDATE',
+    'Announcement.ownersOnly UPDATE',
+    'Announcement.planIds UPDATE',
+    'Announcement.publishedAt UPDATE',
+    'Announcement.regions UPDATE',
+    'Announcement.startsAt UPDATE',
+    'Announcement.textEn UPDATE',
+    'Announcement.textFa UPDATE',
+    'Announcement.titleEn UPDATE',
+    'Announcement.titleFa UPDATE',
+    'Announcement.updatedAt UPDATE',
+    'Announcement.withdrawnAt UPDATE',
+    'AnnouncementRead SELECT',
+    'AuditLog INSERT',
+    'Business SELECT',
+    'Business.status UPDATE',
+    'Business.updatedAt UPDATE',
+    'BusinessNote INSERT',
+    'BusinessNote SELECT',
+    'BusinessNote.deletedAt UPDATE',
+    'BusinessNote.deletedById UPDATE',
+    'FeatureFlag INSERT',
+    'FeatureFlag SELECT',
+    'FeatureFlag.percent UPDATE',
+    'FeatureFlag.updatedAt UPDATE',
+    'FeatureFlag.updatedById UPDATE',
+    'FeatureFlagChoice DELETE',
+    'FeatureFlagChoice INSERT',
+    'FeatureFlagChoice SELECT',
+    'FeatureFlagChoice.isOn UPDATE',
+    'FeatureFlagChoice.updatedAt UPDATE',
+    'MassAction INSERT',
+    'MassAction SELECT',
+    'MassAction.endedAt UPDATE',
+    'MassAction.status UPDATE',
+    'MassAction.stoppedById UPDATE',
+    'MassAction.updatedAt UPDATE',
+    'MassActionItem INSERT',
+    'MassActionItem SELECT',
+    'MassActionItem.endedAt UPDATE',
+    'MassActionItem.problem UPDATE',
+    'MassActionItem.status UPDATE',
+    'ModuleSwitch INSERT',
+    'ModuleSwitch SELECT',
+    'ModuleSwitch.isOn UPDATE',
+    'ModuleSwitch.updatedAt UPDATE',
+    'Plan INSERT',
+    'Plan SELECT',
+    'Plan.isDefault UPDATE',
+    'Plan.nameEn UPDATE',
+    'Plan.nameFa UPDATE',
+    'Plan.position UPDATE',
+    'Plan.retiredAt UPDATE',
+    'Plan.updatedAt UPDATE',
+    'PlanLimit DELETE',
+    'PlanLimit INSERT',
+    'PlanLimit SELECT',
+    'PlanLimit.value UPDATE',
+    'PlanModule DELETE',
+    'PlanModule INSERT',
+    'PlanModule SELECT',
+    'PlanPrice INSERT',
+    'PlanPrice SELECT',
+    'PlatformAlert INSERT',
+    'PlatformAlert SELECT',
+    'PlatformAlert.readAt UPDATE',
+    'PlatformApproval INSERT',
+    'PlatformApproval SELECT',
+    'PlatformApproval.decidedAt UPDATE',
+    'PlatformApproval.decidedById UPDATE',
+    'PlatformApproval.status UPDATE',
+    'PlatformApproval.usedAt UPDATE',
+    'PlatformAuditLog INSERT',
+    'PlatformAuditLog SELECT',
+    'PlatformAuthenticator DELETE',
+    'PlatformAuthenticator INSERT',
+    'PlatformAuthenticator SELECT',
+    'PlatformAuthenticator.confirmedAt UPDATE',
+    'PlatformAuthenticator.lastUsedStep UPDATE',
+    'PlatformDataKey INSERT',
+    'PlatformDataKey SELECT',
+    'PlatformDevice INSERT',
+    'PlatformDevice SELECT',
+    'PlatformDevice.lastSeenAt UPDATE',
+    'PlatformDevice.name UPDATE',
+    'PlatformPasskey DELETE',
+    'PlatformPasskey INSERT',
+    'PlatformPasskey SELECT',
+    'PlatformPasskey.backedUp UPDATE',
+    'PlatformPasskey.counter UPDATE',
+    'PlatformPasskey.lastUsedAt UPDATE',
+    'PlatformPasskey.name UPDATE',
+    'PlatformRateCount INSERT',
+    'PlatformRateCount SELECT',
+    'PlatformRateCount.count UPDATE',
+    'PlatformRateCount.expiresAt UPDATE',
+    'PlatformRecoveryCode DELETE',
+    'PlatformRecoveryCode INSERT',
+    'PlatformRecoveryCode SELECT',
+    'PlatformRecoveryCode.usedAt UPDATE',
+    'PlatformSession INSERT',
+    'PlatformSession SELECT',
+    'PlatformSession.endReason UPDATE',
+    'PlatformSession.endedAt UPDATE',
+    'PlatformSession.lastSeenAt UPDATE',
+    'PlatformSession.provedAt UPDATE',
+    'PlatformSession.provedWith UPDATE',
+    'PlatformSetting INSERT',
+    'PlatformSetting SELECT',
+    'PlatformSetting.updatedAt UPDATE',
+    'PlatformSetting.updatedById UPDATE',
+    'PlatformSetting.value UPDATE',
+    'PlatformStaff INSERT',
+    'PlatformStaff SELECT',
+    'PlatformStaff.disabledAt UPDATE',
+    'PlatformStaff.name UPDATE',
+    'PlatformStaff.passwordHash UPDATE',
+    'PlatformStaff.phone UPDATE',
+    'PlatformStaff.role UPDATE',
+    'PlatformStaff.status UPDATE',
+    'PlatformStaff.updatedAt UPDATE',
+    'PlatformStep INSERT',
+    'PlatformStep SELECT',
+    'PlatformStep.attempts UPDATE',
+    'PlatformStep.endedAt UPDATE',
+    'PlatformStep.staffId UPDATE',
+    'PublicHoliday DELETE',
+    'PublicHoliday INSERT',
+    'PublicHoliday SELECT',
+    'PublicHoliday.day UPDATE',
+    'PublicHoliday.nameEn UPDATE',
+    'PublicHoliday.nameFa UPDATE',
+    'PublicHoliday.updatedAt UPDATE',
+    'Subscription SELECT',
+    'Subscription.endsAt UPDATE',
+    'Subscription.planId UPDATE',
+    'Subscription.planPriceId UPDATE',
+    'Subscription.startedAt UPDATE',
+    'Subscription.status UPDATE',
+    'Subscription.updatedAt UPDATE',
+    'SubscriptionLimit DELETE',
+    'SubscriptionLimit INSERT',
+    'SubscriptionLimit SELECT',
+    'SubscriptionLimit.updatedAt UPDATE',
+    'SubscriptionLimit.value UPDATE',
+    'SupportAccess SELECT',
+    'SupportLog SELECT',
+  ]);
+  await rolledBack(platform, async () => {
+    for (const table of [
+      'User',
+      'Membership',
+      'AuditLog',
+      'OutboxEvent',
+      'DataKey',
+      'ClosedDay',
+      'Branch',
+      'MembershipBranch',
+      'CustomRole',
+      'SignInCode',
+      'RateCount',
+      'Session',
+      'SessionToken',
+      'Invitation',
+      'InvitationBranch',
+      'SecurityStep',
+      'UserPassword',
+      'Authenticator',
+      'RecoveryCode',
+      'Passkey',
+      'UserDevice',
+      'Alert',
+      'PhoneChange',
+    ]) {
+      expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
+    }
+    for (const call of [
+      'claim_outbox_events(1, 60, null, null)',
+      'dead_outbox_events(1)',
+      "businesses_to_rewrap('x', null, 1)",
+      'delete_finished_outbox_events(1)',
+      'delete_expired_idempotency_keys(1)',
+      'delete_old_sign_in_rows(1)',
+      "sign_in_user('+12025550100')",
+      "create_business(uuidv7(), 'x', 'iran', null, 'x')",
+      'invitations_of(uuidv7())',
+      'accept_invitation(uuidv7(), uuidv7())',
+      "user_with_phone('+12025550100')",
+      "user_with_passkey('x')",
+      "raise_alert(uuidv7(), 'x', '{}')",
+      'due_phone_changes(1)',
+      'apply_phone_change(uuidv7())',
+      'delete_old_security_rows(1)',
+      'delete_old_platform_rows(1)',
+      "alert_co_owners('x')",
+      'require_active_owner(uuidv7())',
+      'owns_a_business(uuidv7())',
+      "add_business(uuidv7(), 'x', 'iran', null, 'x', 'support', 'x')",
+      `allow_support('"Business"')`,
+    ]) {
+      expect(await attempt(platform, `select ${call}`)).toEqual({ code: '42501' });
+    }
+  });
+});
+
+it('crm_app reaches nothing of the people of the platform', async () => {
+  await rolledBack(app, async () => {
+    for (const table of [
+      'PlatformStaff',
+      'PlatformAuthenticator',
+      'PlatformRecoveryCode',
+      'PlatformPasskey',
+      'PlatformDevice',
+      'PlatformStep',
+      'PlatformSession',
+      'PlatformRateCount',
+      'PlatformAlert',
+      'PlatformApproval',
+      'BusinessNote',
+      'MassAction',
+      'MassActionItem',
+    ]) {
+      for (const sql of [
+        `select from "${table}"`,
+        `insert into "${table}" default values`,
+        `delete from "${table}"`,
+      ]) {
+        expect(await attempt(app, sql), sql).toEqual({ code: '42501' });
+      }
+    }
+    for (const call of [
+      'acting_staff()',
+      'second_person_exists()',
+      `set_account_status(uuidv7(), 'disabled'::"UserStatus")`,
+      'platform_businesses(null, null, null, null, 1)',
+      'business_owners(uuidv7())',
+      "platform_account('+12025550100')",
+      "platform_create_business('+12025550100', 'x', 'x', 'iran', null, 'x')",
+      "alert_owners(uuidv7(), 'plan_changed', '{}')",
+      "request_support(uuidv7(), 'read', 1, 'test')",
+      'take_support(uuidv7())',
+      'end_support(uuidv7())',
+      "enter_support(uuidv7(), uuidv7(), 'x')",
+      'support_open(false)',
+    ]) {
+      expect(await attempt(app, `select ${call}`), call).toEqual({ code: '42501' });
+    }
+  });
+});
+
+it.each(['AuditLog', 'PlatformAuditLog', 'SupportLog'])(
+  '%s is append-only, also for its owner',
+  async (table) => {
+    for (const client of [owner, app, platform]) {
+      await rolledBack(client, async () => {
+        for (const sql of [
+          `update "${table}" set "id" = uuidv7()`,
+          `delete from "${table}"`,
+          `truncate "${table}"`,
+        ]) {
+          expect(await attempt(client, sql)).toEqual({ code: '42501' });
+        }
+      });
+    }
+  },
+);
+
+it('plans are read by everybody and written only by the platform', async () => {
+  const plan = `"Plan" where "code" = 'basic'`;
+  await rolledBack(app, async () => {
+    for (const table of ['Plan', 'PlanPrice', 'PlanLimit', 'PlanModule']) {
+      const found = await attempt(app, `select from "${table}"`);
+      expect('rows' in found && found.rows, table).toBeGreaterThan(0);
+      expect(await attempt(app, `delete from "${table}"`), table).toEqual({ code: '42501' });
+      expect(await attempt(app, `insert into "${table}" default values`), table).toEqual({
+        code: '42501',
+      });
+    }
+    expect(await attempt(app, `update "Plan" set "nameEn" = 'x'`)).toEqual({ code: '42501' });
+    // A business does not give itself a plan or more of something.
+    const [business] = await newBusinesses(owner, 1);
+    await setTenant(app, business!);
+    for (const sql of [
+      `insert into "Subscription" ("businessId", "planId") select '${business}', "id" from ${plan}`,
+      `update "Subscription" set "status" = 'active'`,
+      `insert into "SubscriptionLimit" ("businessId", "name") values ('${business}', 'users')`,
+      `update "SubscriptionLimit" set "value" = null`,
+    ]) {
+      expect(await attempt(app, sql), sql).toEqual({ code: '42501' });
+    }
+  });
+  await rolledBack(platform, async () => {
+    expect(await attempt(platform, `update "Plan" set "nameEn" = 'x'`)).toEqual({ rows: 4 });
+    const price = (region: string, amount: number, currency: string) =>
+      attempt(
+        platform,
+        `insert into "PlanPrice" ("planId", "region", "period", "amount", "currency", "validFrom")
+         select "id", '${region}', 'month', ${amount}, '${currency}', now() from ${plan}`,
+      );
+    expect(await price('iran', 1, 'IRR')).toEqual({ rows: 1 });
+    expect(await price('iran', 1, 'USD')).toEqual({ code: '23514' });
+    expect(await price('international', 1, 'IRR')).toEqual({ code: '23514' });
+    expect(await price('iran', -1, 'IRR')).toEqual({ code: '23514' });
+  });
+  // The history of prices stays, also for the owner of the table.
+  for (const client of [owner, platform]) {
+    await rolledBack(client, async () => {
+      for (const sql of ['update "PlanPrice" set "amount" = 1', 'delete from "PlanPrice"']) {
+        expect(await attempt(client, sql)).toEqual({ code: '42501' });
+      }
+    });
+  }
+});
+
+it('the four plans start with the values of SPEC section 7', async () => {
+  const { rows } = await owner.query(`
+    select p."code", l."value" as users, array_agg(x."amount"::text || ' ' || x."currency"
+      order by x."region", x."period") filter (where x."id" is not null) as prices
+    from "Plan" p join "PlanLimit" l on l."planId" = p."id" and l."name" = 'users'
+    left join "PlanPrice" x on x."planId" = p."id"
+    group by p."id", l."value" order by p."position"`);
+  expect(rows).toEqual([
+    { code: 'free', users: 1, prices: ['0 IRR', '0 IRR', '0 USD', '0 USD'] },
+    { code: 'basic', users: 3, prices: ['9900000 IRR', '99000000 IRR', '2900 USD', '29000 USD'] },
+    {
+      code: 'professional',
+      users: 10,
+      prices: ['24900000 IRR', '249000000 IRR', '7900 USD', '79000 USD'],
+    },
+    { code: 'enterprise', users: null, prices: null },
+  ]);
+});
+
+it('crm_app adds to the platform log but cannot read it', async () => {
+  await rolledBack(app, async () => {
+    const add = `insert into "PlatformAuditLog"
+      ("actorType", "actorId", "action", "targetType", "targetId")
+      values ('system', 'test', 'test.create', 'Test', '1')`;
+    expect(await attempt(app, add)).toEqual({ rows: 1 });
+    expect(await attempt(app, 'select from "PlatformAuditLog"')).toEqual({ code: '42501' });
+  });
+});
+
+it('the region of a business never changes, also for the owner', async () => {
+  const [id] = await newBusinesses(owner, 1);
+  await rolledBack(owner, async () => {
+    await setTenant(owner, id!);
+    const update = (set: string) => attempt(owner, `update "Business" set ${set}`);
+    expect(await update(`"region" = 'iran'`)).toEqual({ code: '42501' });
+    expect(await update(`"name" = 'New name'`)).toEqual({ rows: 1 });
+  });
+});
+
+it('crm_app sees a person only through a membership it may see', async () => {
+  const [a, b] = await newBusinesses(owner, 2);
+  const [first, second] = [await newUser(owner), await newUser(owner)];
+  for (const [businessId, userId] of [
+    [a, first],
+    [b, second],
+  ]) {
+    await owner.query('begin');
+    await setTenant(owner, businessId!);
+    await owner.query(
+      `insert into "Membership" ("businessId", "userId", "role") values ($1, $2, 'manager')`,
+      [businessId, userId],
+    );
+    await owner.query('commit');
+  }
+  await rolledBack(app, async () => {
+    expect(await attempt(app, 'select from "User"')).toEqual({ rows: 0 });
+    await setTenant(app, a!);
+    expect((await app.query('select "id" from "User"')).rows).toEqual([{ id: first }]);
+  });
+});
+
+it('ids are UUIDv7 made by the database', async () => {
+  const id = await newUser(owner);
+  const { rows } = await owner.query('select uuid_extract_version($1::uuid) as version', [id]);
+  expect(rows[0].version).toBe(7);
+});

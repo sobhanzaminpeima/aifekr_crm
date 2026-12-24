@@ -1,0 +1,9 @@
+name,phone,note
+"Sara Sample,09121234567,open quote
+Ali Sample,09121234568,fine
+Reza Sample,09121234569,fine
+"Mina ""M"" Sample",09121234570,"two
+lines"
+"Omid" Sample,09121234571,text after the quote
+Nima 5" Sample,09121234572,a quote inside
+Last Sample,09121234573,"never closed

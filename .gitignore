@@ -1,5 +1,6 @@
 node_modules/
 .next/
+.next-preview/
 dist/
 coverage/
 test-results/
@@ -18,3 +19,6 @@ backups/
 *.dump
 *.pem
 *.key
+next-env.d.ts
+*.tsbuildinfo
+src/lib/db/generated/

@@ -1,0 +1,148 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- navigation "منوی اصلی":
+  - link "پوشاک ترمه فروش آنلاین":
+    - /url: /preview/business/home
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - paragraph: کار روزانه
+  - list "کار روزانه":
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "پیام‌ها ۳ مورد منتظر شما":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "تأییدها ۴ مورد منتظر شما":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+  - paragraph: فروش
+  - list "فروش":
+    - listitem:
+      - link "قیف فروش":
+        - /url: /preview/business/pipeline
+    - listitem:
+      - link "سفارش‌ها":
+        - /url: /preview/business/orders
+    - listitem:
+      - link "محصول‌ها":
+        - /url: /preview/business/products
+  - paragraph: مالی
+  - list "مالی":
+    - listitem:
+      - link "گزارش فروش":
+        - /url: /preview/business/report
+  - paragraph: تیم و تنظیمات
+  - list "تیم و تنظیمات":
+    - listitem:
+      - link "ایجنت‌ها":
+        - /url: /preview/business/agents
+    - listitem:
+      - link "همکاران و دسترسی":
+        - /url: /preview/business/staff
+    - listitem:
+      - link "اتصال‌ها":
+        - /url: /preview/business/channels
+  - group "رنگ صفحه":
+    - text: رنگ صفحه
+    - radio "روشن" [checked]
+    - text: روشن
+    - radio "تیره"
+    - text: تیره
+    - radio "مثل دستگاه"
+    - text: مثل دستگاه
+  - button "جمع کردن منو" [expanded]
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "محصول‌ها" [level=1]
+  - text: موجودی و قیمت هر رنگ و سایز را همین‌جا عوض کنید. هر سفارش تازه از موجودی کم می‌کند.
+  - button "محصول تازه"
+  - group "کدام کالا؟":
+    - text: کدام کالا؟
+    - radio "مانتوی لینن آوا" [checked]
+    - text: مانتوی لینن آوا
+    - radio "شومیز ساتن"
+    - text: شومیز ساتن
+    - radio "هودی HD-207"
+    - text: هودی HD-207
+    - radio "شلوار جین راسته"
+    - text: شلوار جین راسته
+  - group "چه چیزی را ویرایش می‌کنید؟":
+    - text: چه چیزی را ویرایش می‌کنید؟
+    - radio "موجودی" [checked]
+    - text: موجودی
+    - radio "قیمت (تومان)"
+    - text: قیمت (تومان)
+  - textbox "یک مقدار برای همه، موجودی":
+    - /placeholder: یک مقدار برای همه
+  - button "برای همه بنویس" [disabled]
+  - table "جدول رنگ و سایز، موجودی":
+    - caption: جدول رنگ و سایز، موجودی
+    - rowgroup:
+      - row "۳۶ ۳۸ ۴۰ ۴۲ ۴۴":
+        - cell
+        - columnheader "۳۶"
+        - columnheader "۳۸"
+        - columnheader "۴۰"
+        - columnheader "۴۲"
+        - columnheader "۴۴"
+    - rowgroup:
+      - row "کرم ۴ ۶ ۳ ۲ ۰":
+        - rowheader "کرم"
+        - cell "۴":
+          - textbox "کرم، ۳۶": ۴
+        - cell "۶":
+          - textbox "کرم، ۳۸": ۶
+        - cell "۳":
+          - textbox "کرم، ۴۰": ۳
+        - cell "۲":
+          - textbox "کرم، ۴۲": ۲
+        - cell "۰":
+          - textbox "کرم، ۴۴": ۰
+      - row "زیتونی ۷ ۹ ۸ ۵ ۳":
+        - rowheader "زیتونی"
+        - cell "۷":
+          - textbox "زیتونی، ۳۶": ۷
+        - cell "۹":
+          - textbox "زیتونی، ۳۸": ۹
+        - cell "۸":
+          - textbox "زیتونی، ۴۰": ۸
+        - cell "۵":
+          - textbox "زیتونی، ۴۲": ۵
+        - cell "۳":
+          - textbox "زیتونی، ۴۴": ۳
+      - row "سرمه‌ای ۲ ۰ ۶ ۴ ساخته نشده":
+        - rowheader "سرمه‌ای"
+        - cell "۲":
+          - textbox "سرمه‌ای، ۳۶": ۲
+        - cell "۰":
+          - textbox "سرمه‌ای، ۳۸": ۰
+        - cell "۶":
+          - textbox "سرمه‌ای، ۴۰": ۶
+        - cell "۴":
+          - textbox "سرمه‌ای، ۴۲": ۴
+        - cell "ساخته نشده"
+  - paragraph: می‌توانید خانه‌ها را از اکسل کپی کنید و اینجا بچسبانید.
+  - button "ذخیره‌ی تغییرها" [disabled]
+  - status
+- region "پیام‌های برنامه"
+- alert

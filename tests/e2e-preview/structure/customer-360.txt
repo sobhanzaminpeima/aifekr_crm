@@ -1,0 +1,93 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "مریم رضایی" [level=1]
+  - text: مشتری ثابت ناراضی
+  - term: "شماره:"
+  - definition: ۰۹۱۲ ۱۲۳ ۴۵۶۷
+  - term: "شهر:"
+  - definition: تهران
+  - term: "از کجا آمده:"
+  - definition: تلگرام
+  - button "کارهای دیگر برای مریم رضایی"
+  - paragraph: قدم بعدی
+  - paragraph:
+    - strong: تعویض با پیک تا قبل از جمعه
+    - text: تا جمعه ۴ دی
+  - link "جواب دادن":
+    - /url: /preview/business/messages/maryam
+  - link "سفارش تازه":
+    - /url: /preview/business/orders/new?person=maryam
+  - heading "سابقه" [level=2]
+  - region "سابقه":
+    - heading "امروز" [level=3]
+    - list:
+      - listitem:
+        - text: تغییر اطلاعات
+        - paragraph: سایز روی ۴۰ گذاشته شد.
+        - text: در پیام امروز نوشته بود.
+        - time: ۰۹:۳۴
+        - text: ثبت‌کننده
+        - button "برگرداندن"
+      - listitem:
+        - text: پیام
+        - paragraph: سایز اشتباه رسید و ناراضی است.
+        - time: ۰۹:۳۳
+        - text: مریم رضایی
+    - heading "شنبه ۲۸ آذر ۱۴۰۵" [level=3]:
+      - time: شنبه ۲۸ آذر ۱۴۰۵
+    - list:
+      - listitem:
+        - text: پرداخت
+        - paragraph: ۱٬۸۹۰٬۰۰۰ تومان پرداخت شد.
+        - time: ۱۳:۲۲
+    - button "دیدن موارد قدیمی‌تر"
+  - heading "اطلاعات مشتری" [level=2]
+  - term: سایز
+  - definition: ۴۰
+  - term: سفارش آخر
+  - definition: مانتوی لینن آوا، کرم، ۴۰
+  - term: خرید تا امروز
+  - definition: ۱۲٬۴۰۰٬۰۰۰ تومان
+  - term: روش پرداخت
+  - definition: کارت، در سایت
+  - term: سلیقه
+  - definition: پارچه‌ی لینن، رنگ روشن
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "۳ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "۴ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

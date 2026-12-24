@@ -1,0 +1,118 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی" [selected]
+      - option "شلوغ"
+      - option "روز اول"
+      - option "در حال آمدن"
+      - option "خطا"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - paragraph: چهارشنبه ۲ دی ۱۴۰۵
+  - heading "صبح بخیر، خانم کاظمی" [level=1]
+  - paragraph:
+    - text: دیروز ۲۳ سفارش داشتید و ۳۱٬۲۰۰٬۰۰۰ تومان فروختید.
+    - link "۳ گفت‌وگو":
+      - /url: /preview/business/messages
+    - text: منتظر جواب شماست. تیم برای
+    - link "۴ کار":
+      - /url: /preview/business/approvals
+    - text: نظر شما را می‌خواهد.
+  - group "کارهای پرتکرار":
+    - button "مشتری تازه"
+    - link "سفارش تازه":
+      - /url: /preview/business/orders/new
+  - heading "منتظر تصمیم شما" [level=2]
+  - article:
+    - paragraph:
+      - text: پیشنهاد
+      - strong: مالی
+      - text: ·
+      - time: ۰۹:۵۰
+    - heading "به آقای طباطبایی‌نژاد پرداخت عقب‌افتاده را یادآوری کنم؟" [level=3]
+    - paragraph: سید محمدحسین طباطبایی‌نژاد اصفهانی، پیامک
+    - paragraph: سلام آقای طباطبایی‌نژاد. فاکتور INV-1405-0871 به مبلغ ۴٬۸۵۰٬۰۰۰ تومان از ۲۲ آذر پرداخت نشده است. اگر واریز کرده‌اید، لطفاً رسیدش را بفرستید. اگر زمان بیشتری لازم دارید، همین‌جا بگویید.
+    - paragraph:
+      - strong: چرا؟
+      - text: ۱۰ روز از موعد پرداخت گذشته و پولی به حساب نرسیده است.
+    - group: از کجا می‌داند؟
+    - button "بفرست"
+    - button "ویرایش"
+    - button "نه"
+  - heading "بعد از این" [level=3]
+  - list:
+    - listitem:
+      - link "تخفیف مشتری‌های قدیمی وفاداری":
+        - /url: /preview/business/approvals/coupon
+    - listitem:
+      - link "سبدهای نیمه‌کاره پیگیری":
+        - /url: /preview/business/approvals/silent
+    - listitem:
+      - link "خرید مانتوی آوا انباردار":
+        - /url: /preview/business/approvals/stock
+  - heading "کارهای امروز" [level=2]
+  - list:
+    - listitem:
+      - checkbox "تحویل ۱۲ بسته به پست تا ۱۶:۰۰"
+      - text: تحویل ۱۲ بسته به پست تا ۱۶:۰۰
+    - listitem:
+      - checkbox "تماس با تولیدی مهرگان درباره‌ی پارچه‌ی لینن ۱۷:۳۰"
+      - text: تماس با تولیدی مهرگان درباره‌ی پارچه‌ی لینن ۱۷:۳۰
+    - listitem:
+      - checkbox "عکس گرفتن از شومیزهای تازه هر وقت شد"
+      - text: عکس گرفتن از شومیزهای تازه هر وقت شد
+  - heading "فروش امروز" [level=2]
+  - paragraph: تا الان ۱۸٬۵۰۰٬۰۰۰ تومان فروختید؛ ۷۴ درصد از هدف امروز.
+  - paragraph:
+    - link "دیدن گزارش":
+      - /url: /preview/business/report
+  - heading "کارهای تیم" [level=2]
+  - list:
+    - listitem:
+      - link "پاسخگو به ۱۴ پیام جواب داد و ۳ گفت‌وگو را به شما سپرد. ۳ مورد منتظر شما":
+        - /url: /preview/business/agents/responder
+        - strong: پاسخگو
+        - text: به ۱۴ پیام جواب داد و ۳ گفت‌وگو را به شما سپرد. ۳ مورد منتظر شما
+    - listitem:
+      - link "مالی ۱۱ پرداخت را با فاکتورها جور کرد. ۱ مورد منتظر شما":
+        - /url: /preview/business/agents/finance
+        - strong: مالی
+        - text: ۱۱ پرداخت را با فاکتورها جور کرد. ۱ مورد منتظر شما
+    - listitem:
+      - link "وفاداری ۲۱۴ مشتری را پیدا کرد که مدتی است خرید نکرده‌اند. ۱ مورد منتظر شما":
+        - /url: /preview/business/agents/retention
+        - strong: وفاداری
+        - text: ۲۱۴ مشتری را پیدا کرد که مدتی است خرید نکرده‌اند. ۱ مورد منتظر شما
+  - paragraph:
+    - link "دیدن همه‌ی ایجنت‌ها":
+      - /url: /preview/business/agents
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home
+    - listitem:
+      - link "۳ مورد منتظر شما پیام‌ها":
+        - /url: /preview/business/messages
+    - listitem:
+      - link "۴ مورد منتظر شما تأییدها":
+        - /url: /preview/business/approvals
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

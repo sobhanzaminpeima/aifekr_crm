@@ -1,0 +1,366 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { z } from 'zod';
+import { createClient } from './client';
+import { tenantClient, type Actor, type TenantScope } from './database';
+import type { Prisma, PrismaClient } from './generated/client';
+import type {
+  BusinessStatus,
+  Region,
+  SubscriptionStatus,
+  SupportScope,
+  UserStatus,
+} from './generated/enums';
+
+/** What /admin works with. crm_platform has no right on anything that a business wrote or keeps. */
+const TABLES = [
+  'announcement',
+  'announcementRead',
+  'business',
+  'businessNote',
+  'featureFlag',
+  'featureFlagChoice',
+  'massAction',
+  'massActionItem',
+  'moduleSwitch',
+  'plan',
+  'planLimit',
+  'planModule',
+  'planPrice',
+  'platformAlert',
+  'platformApproval',
+  'platformAuditLog',
+  'platformAuthenticator',
+  'platformDataKey',
+  'platformDevice',
+  'platformPasskey',
+  'platformRateCount',
+  'platformRecoveryCode',
+  'platformSession',
+  'platformSetting',
+  'platformStaff',
+  'platformStep',
+  'publicHoliday',
+  'subscription',
+  'subscriptionLimit',
+  'supportAccess',
+  'supportLog',
+] as const;
+export type PlatformClient = Pick<
+  Prisma.TransactionClient,
+  (typeof TABLES)[number] | '$queryRaw' | '$executeRaw'
+>;
+/** What changes for one business. `auditLog`: only createMany(), the platform cannot read that log. */
+export type BusinessClient = Pick<
+  Prisma.TransactionClient,
+  | 'business'
+  | 'businessNote'
+  | 'featureFlagChoice'
+  | 'moduleSwitch'
+  | 'subscription'
+  | 'subscriptionLimit'
+> & { auditLog: Pick<Prisma.TransactionClient['auditLog'], 'createMany'> };
+
+export type BusinessRow = {
+  id: string;
+  name: string;
+  region: Region;
+  industry: string | null;
+  status: BusinessStatus;
+  createdAt: Date;
+  planId: string | null;
+  planCode: string | null;
+  subscriptionStatus: SubscriptionStatus | null;
+  endsAt: Date | null;
+  members: number;
+  branches: number;
+  lastSeenAt: Date | null;
+};
+export type BusinessSearch = {
+  /** A part of the name, an id, a part of the name of an owner, or the number of an owner in E.164. */
+  search?: string;
+  status?: BusinessStatus;
+  planId?: string;
+  region?: Region;
+  subscription?: 'trial' | 'active' | 'past_due' | 'ended';
+  /** The last id of the page before. */
+  before?: string;
+  limit: number;
+};
+export type OwnerRow = { userId: string; name: string | null; phone: string; status: UserStatus };
+export type AccountRow = {
+  userId: string;
+  name: string | null;
+  status: UserStatus;
+  createdAt: Date;
+  businesses: number;
+  owns: number;
+  lastSeenAt: Date | null;
+};
+export type OwnerAlert =
+  | 'support_requested'
+  | 'support_ended'
+  | 'business_suspended'
+  | 'business_closed'
+  | 'business_opened'
+  | 'plan_changed';
+
+export type PlatformScope = Readonly<{
+  actor: Actor;
+  tx: PlatformClient;
+  /**
+   * From here on this transaction may change the rows of this one business: status, plan, limits,
+   * modules, flags and notes. Never more than one business in a transaction.
+   */
+  forBusiness: (businessId: string) => Promise<BusinessClient>;
+  /** Somebody else is there who could decide as a second person. */
+  secondPersonExists: () => Promise<boolean>;
+  businesses: (search: BusinessSearch) => Promise<BusinessRow[]>;
+  owners: (businessId: string) => Promise<OwnerRow[]>;
+  /** Events that wait to be sent, over all businesses, and since when the oldest one is due. */
+  waitingEvents: () => Promise<{ total: number; oldest: Date | null }>;
+  /** A person by the exact number in E.164. */
+  account: (phone: string) => Promise<AccountRow | null>;
+  /**
+   * Closes or opens an account. A closed one loses all its sessions. False: it was so already. The
+   * database refuses the last owner of an active business: see lastOwnerStays() in src/lib/staff.
+   */
+  setAccountStatus: (userId: string, status: UserStatus) => Promise<boolean>;
+  /** For the person with this number, who is added when nobody has it. After forBusiness(). */
+  createBusiness: (input: {
+    phone: string;
+    owner: string;
+    name: string;
+    region: Region;
+    industry: string;
+    branch: string;
+  }) => Promise<{ userId: string; membershipId: string; branchId: string }>;
+  /** Returns how many owners were told. The database adds the name of the business to the data. */
+  alertOwners: (
+    businessId: string,
+    kind: OwnerAlert,
+    data: Record<string, string>,
+  ) => Promise<number>;
+  /** null: the business is not active, or a request of this person waits already. */
+  requestSupport: (input: {
+    businessId: string;
+    scope: SupportScope;
+    hours: number;
+    reason: string;
+  }) => Promise<string | null>;
+  takeSupport: (accessId: string) => Promise<boolean>;
+  endSupport: (accessId: string) => Promise<boolean>;
+}>;
+
+/** What an owner allowed, for one transaction. */
+export type SupportVisit = Readonly<{
+  /** As withTenant() gives it, but every table without allow_support() is closed. */
+  scope: TenantScope;
+  businessName: string;
+  access: { id: string; scope: SupportScope; endsAt: Date };
+}>;
+
+const actorSchema = z.discriminatedUnion('type', [
+  /** Somebody of the platform: the id of PlatformStaff. */
+  z.object({ type: z.literal('support'), id: z.uuid() }),
+  z.object({ type: z.enum(['user', 'system']), id: z.string().trim().min(1) }),
+]);
+const uuid = z.uuid({ error: 'must be a uuid' });
+
+const STATEMENT_MS = 8_000;
+const TRANSACTION_MS = 10_000;
+const SERVER_TRANSACTION_MS = 15_000;
+
+/** The connection of /admin and of the tools, with the role crm_platform. */
+export function createPlatform(prisma: PrismaClient) {
+  const running = new AsyncLocalStorage<{ open: boolean }>();
+
+  async function inContext<T>(
+    actor: Actor,
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    if (running.getStore()?.open) {
+      throw new Error('A platform transaction is already open. Pass its scope on instead.');
+    }
+    const state = { open: true };
+    const staffId = actor.type === 'support' ? actor.id : '';
+    try {
+      return await running.run(state, () =>
+        prisma.$transaction(
+          async (tx) => {
+            await tx.$queryRaw`select
+              set_config('app.tenant_id', '', true),
+              set_config('app.staff_id', ${staffId}, true),
+              set_config('statement_timeout', ${String(STATEMENT_MS)}, true),
+              set_config('transaction_timeout', ${String(SERVER_TRANSACTION_MS)}, true)`;
+            return fn(tx);
+          },
+          { timeout: TRANSACTION_MS },
+        ),
+      );
+    } finally {
+      state.open = false;
+    }
+  }
+  const setBusiness = (tx: Prisma.TransactionClient, businessId: string) =>
+    tx.$queryRaw`select set_config('app.tenant_id', ${businessId}, true)`;
+
+  function scopeOf(actor: Actor, tx: Prisma.TransactionClient): PlatformScope {
+    let known: string | undefined;
+    const client = {
+      ...(Object.fromEntries(TABLES.map((name) => [name, tx[name]])) as unknown as PlatformClient),
+      $queryRaw: tx.$queryRaw.bind(tx),
+      $executeRaw: tx.$executeRaw.bind(tx),
+    };
+    return Object.freeze({
+      actor,
+      tx: Object.freeze(client),
+      forBusiness: async (businessId: string) => {
+        if (known && known !== businessId) {
+          throw new Error('This transaction works for another business.');
+        }
+        known = uuid.parse(businessId);
+        await setBusiness(tx, known);
+        const { business, businessNote, featureFlagChoice, moduleSwitch } = tx;
+        const { subscription, subscriptionLimit, auditLog } = tx;
+        return {
+          business,
+          businessNote,
+          featureFlagChoice,
+          moduleSwitch,
+          subscription,
+          subscriptionLimit,
+          auditLog,
+        };
+      },
+      secondPersonExists: async () => {
+        const [row] = await tx.$queryRaw<{ yes: boolean }[]>`select second_person_exists() as yes`;
+        return row!.yes;
+      },
+      businesses: ({
+        search = '',
+        status,
+        planId,
+        region,
+        subscription,
+        before,
+        limit,
+      }: BusinessSearch) =>
+        tx.$queryRaw<BusinessRow[]>`
+          select "id"::text, "name", "region"::text, "industry", "status"::text, "createdAt",
+            "planId"::text, "planCode", "subscriptionStatus"::text, "endsAt", "members", "branches",
+            "lastSeenAt"
+          from platform_businesses(${search}, ${status ?? null}::"BusinessStatus",
+            ${planId ?? null}::uuid, ${before ?? null}::uuid, ${limit}::int,
+            ${region ?? null}::"Region", ${subscription ?? null}::"SubscriptionStatus")`,
+      owners: (businessId: string) =>
+        tx.$queryRaw<OwnerRow[]>`
+          select "userId"::text, "name", "phone", "status"::text
+          from business_owners(${businessId}::uuid)`,
+      waitingEvents: async () => {
+        const [row] = await tx.$queryRaw<{ total: bigint; oldest: Date | null }[]>`
+          select "total", "oldest" from waiting_outbox_events()`;
+        return { total: Number(row!.total), oldest: row!.oldest };
+      },
+      account: async (phone: string) => {
+        const [row] = await tx.$queryRaw<AccountRow[]>`
+          select "userId"::text, "name", "status"::text, "createdAt", "businesses", "owns",
+            "lastSeenAt" from platform_account(${phone})`;
+        return row ?? null;
+      },
+      setAccountStatus: async (userId: string, status: UserStatus) => {
+        const [row] = await tx.$queryRaw<{ changed: boolean }[]>`
+          select set_account_status(${userId}::uuid, ${status}::"UserStatus") as changed`;
+        return row!.changed;
+      },
+      createBusiness: async ({ phone, owner, name, region, industry, branch }) => {
+        const [row] = await tx.$queryRaw<
+          { userId: string; membershipId: string; branchId: string }[]
+        >`
+          select "userId"::text, "membershipId"::text, "branchId"::text
+          from platform_create_business(
+            ${phone}, ${owner}, ${name}, ${region}::"Region", ${industry}, ${branch})`;
+        return row!;
+      },
+      alertOwners: async (businessId, kind, data) => {
+        const [row] = await tx.$queryRaw<{ told: number }[]>`
+          select alert_owners(${businessId}::uuid, ${kind}, ${JSON.stringify(data)}::jsonb) as told`;
+        return row!.told;
+      },
+      requestSupport: async ({ businessId, scope, hours, reason }) => {
+        const [row] = await tx.$queryRaw<{ id: string | null }[]>`
+          select request_support(${businessId}::uuid, ${scope}::"SupportScope", ${hours}::int,
+            ${reason})::text as id`;
+        return row!.id;
+      },
+      takeSupport: async (accessId: string) => {
+        const [row] = await tx.$queryRaw<{ taken: boolean }[]>`
+          select take_support(${accessId}::uuid) as taken`;
+        return row!.taken;
+      },
+      endSupport: async (accessId: string) => {
+        const [row] = await tx.$queryRaw<{ ended: boolean }[]>`
+          select end_support(${accessId}::uuid) as ended`;
+        return row!.ended;
+      },
+    } satisfies PlatformScope);
+  }
+
+  return {
+    /** One transaction for the platform. `support`: a person of PlatformStaff, by id. */
+    async withPlatform<T>(actor: Actor, fn: (scope: PlatformScope) => Promise<T>): Promise<T> {
+      const known = Object.freeze(actorSchema.parse(actor));
+      return inContext(known, (tx) => fn(scopeOf(known, tx)));
+    },
+
+    /**
+     * Looks into one business, as far and as long as its owner allows. The visit is written into the
+     * log that the owner reads, in the same transaction; without that line the database shows nothing.
+     * null: there is no such permission, it is over, or it is of somebody else.
+     */
+    async withSupport<T>(
+      visit: { staffId: string; sessionId: string; accessId: string; what: string },
+      fn: (visit: SupportVisit) => Promise<T>,
+    ): Promise<T | null> {
+      const { staffId, sessionId, accessId, what } = visit;
+      if (!z.uuid().safeParse(accessId).success) return null;
+      const actor: Actor = Object.freeze({ type: 'support', id: uuid.parse(staffId) });
+      return inContext(actor, async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { businessId: string; businessName: string; scope: SupportScope; endsAt: Date }[]
+        >`
+          select "businessId"::text, "businessName", "scope"::text, "endsAt"
+          from enter_support(${accessId}::uuid, ${sessionId}::uuid, ${what})`;
+        if (!row) return null;
+        await setBusiness(tx, row.businessId);
+        return fn(
+          Object.freeze({
+            scope: Object.freeze({
+              businessId: row.businessId,
+              actor,
+              tx: tenantClient(tx),
+            }),
+            businessName: row.businessName,
+            access: { id: accessId, scope: row.scope, endsAt: row.endsAt },
+          }),
+        );
+      });
+    },
+
+    /** Ids come only from the database. */
+    async newId(): Promise<string> {
+      const [row] = await prisma.$queryRaw<{ id: string }[]>`select uuidv7()::text as id`;
+      return row!.id;
+    },
+
+    async ping(): Promise<void> {
+      await prisma.$queryRaw`select 1 as one`;
+    },
+
+    close: () => prisma.$disconnect(),
+  };
+}
+export type Platform = ReturnType<typeof createPlatform>;
+
+/** For the tools and the tests. /admin uses platformDatabase(). */
+export const openPlatform = (url: string, poolSize = 2): Platform =>
+  createPlatform(createClient(url, poolSize));

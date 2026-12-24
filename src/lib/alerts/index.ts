@@ -1,0 +1,106 @@
+import { z } from 'zod';
+import type { AccountsScope, Database, TenantScope } from '@/lib/db';
+
+type Nothing = Record<string, never>;
+/**
+ * Every alert to a person inside the product, with what its text needs. The texts are in the
+ * messages under security.alerts. Phone numbers only masked, see maskPhone().
+ */
+export type Alerts = {
+  new_device: { device: string };
+  password_changed: Nothing;
+  password_removed: Nothing;
+  /** Found at a sign-in, when the first check could not be finished. */
+  password_leaked: Nothing;
+  passkey_added: { name: string };
+  passkey_removed: { name: string };
+  /** Its counter did not grow: maybe a copy. The sign-in was refused. */
+  passkey_suspicious: { name: string };
+  authenticator_added: Nothing;
+  authenticator_removed: Nothing;
+  /** The first ones; there were none before. */
+  recovery_codes_first: Nothing;
+  recovery_codes_made: Nothing;
+  recovery_code_used: Nothing;
+  /** Wrong codes at the recovery of a lost number, until a limit was reached. */
+  recovery_failed: Nothing;
+  /** Wrong proofs inside a session, until the limit was reached. */
+  proof_failed: Nothing;
+  /** The first proof was right and the second wrong again and again. */
+  second_factor_failed: Nothing;
+  /** Also at a recovery. This is the chance of the real person to stop it. */
+  phone_change_started: { phone: string };
+  phone_change_cancelled: { phone: string };
+  phone_changed: { phone: string };
+  /** In the meantime the new number belongs to another account. */
+  phone_change_failed: { phone: string };
+  /** For the other owners of a business. `person` is empty when there is no name. */
+  owner_phone_change_started: { business: string; person: string; phone: string };
+  role_changed: { business: string };
+  access_opened: { business: string };
+  access_closed: { business: string };
+  ownership_received: { business: string };
+  // Only the platform raises these, with scope.alertOwners() of src/lib/db/platform.ts.
+  support_requested: { business: string; person: string };
+  support_ended: { business: string };
+  business_suspended: { business: string };
+  business_closed: { business: string };
+  business_opened: { business: string };
+  plan_changed: { business: string; plan: string };
+};
+
+/**
+ * Tells a person about something that concerns the own access, in the transaction of the change. With
+ * withTenant() it reaches the members of that business, also just deactivated ones; with
+ * withAccounts() only the person of actAs().
+ */
+export async function raiseAlert<Kind extends keyof Alerts>(
+  { tx }: { tx: Pick<TenantScope['tx'] | AccountsScope['tx'], '$queryRaw'> },
+  userId: string,
+  kind: Kind,
+  data: Alerts[Kind],
+): Promise<void> {
+  await tx.$queryRaw`
+    select raise_alert(${userId}::uuid, ${kind}, ${JSON.stringify(data)}::jsonb)::text as done`;
+}
+
+export const ALERTS_SHOWN = 100;
+
+/** The alerts of one person, for this person only. The kind may come from a newer version. */
+export const createAlerts = (db: Pick<Database, 'withAccounts'>) => ({
+  list: (userId: string) =>
+    db.withAccounts(async ({ actAs }) =>
+      (await actAs(userId)).alert.findMany({
+        where: { userId },
+        select: { id: true, kind: true, data: true, createdAt: true, readAt: true },
+        orderBy: { id: 'desc' },
+        take: ALERTS_SHOWN,
+      }),
+    ),
+
+  unread: (userId: string): Promise<number> =>
+    db.withAccounts(async ({ actAs }) =>
+      (await actAs(userId)).alert.count({ where: { userId, readAt: null } }),
+    ),
+
+  /** What the menu of the person shows on every page, with one question to the database. */
+  waiting: (userId: string): Promise<{ unread: number; invitations: number }> =>
+    db.withAccounts(async (scope) => {
+      await scope.actAs(userId);
+      const [row] = await scope.tx.$queryRaw<{ unread: number; invitations: number }[]>`
+        select
+          (select count(*) from "Alert"
+            where "userId" = ${userId}::uuid and "readAt" is null)::int as unread,
+          (select count(*) from invitations_of(${userId}::uuid))::int as invitations`;
+      return row!;
+    }),
+
+  /** One, or all without an id. An alert of somebody else is the same as none. */
+  markRead: async (userId: string, id?: string): Promise<void> => {
+    if (id !== undefined && !z.uuid().safeParse(id).success) return;
+    await db.withAccounts(async ({ actAs }) => {
+      const where = { userId, readAt: null, ...(id && { id }) };
+      await (await actAs(userId)).alert.updateMany({ where, data: { readAt: new Date() } });
+    });
+  },
+});

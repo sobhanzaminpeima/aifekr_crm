@@ -1,0 +1,72 @@
+import type { PlatformRole } from '@/lib/db';
+
+/**
+ * Everything our own people can do in /admin. An action that is not in this list is refused for
+ * everybody. A new section adds its actions here, and to the table in tests/support/platform-table.ts.
+ *
+ * - `roles`: who may do it.
+ * - `proof`: only within some minutes after the person showed again who it is.
+ * - `second`: needs the yes of a second person as soon as there is one.
+ */
+type Info = { roles: readonly PlatformRole[]; proof?: true; second?: true };
+
+const ALL = ['owner', 'support', 'finance', 'technical'] as const;
+
+export const PLATFORM_ACTIONS = {
+  // Our staff
+  'staff.view': { roles: ['owner', 'technical'] },
+  'staff.edit': { roles: ['owner'], proof: true },
+  'staff.make_owner': { roles: ['owner'], proof: true, second: true },
+  'staff.emergency': { roles: ['owner'], proof: true },
+  'approval.view': { roles: ALL },
+  'approval.decide': { roles: ALL, proof: true },
+
+  // Businesses
+  'business.view': { roles: ALL },
+  'business.create': { roles: ['owner', 'support'] },
+  'business.suspend': { roles: ['owner', 'support'], proof: true },
+  'business.close': { roles: ['owner'], proof: true, second: true },
+  'business.plan': { roles: ['owner', 'finance'], proof: true },
+  'business.limits': { roles: ['owner', 'finance'], proof: true },
+  'business.modules': { roles: ['owner', 'support', 'technical'] },
+  'business.note': { roles: ['owner', 'support', 'finance'] },
+  'account.view': { roles: ['owner', 'support'] },
+  'account.close': { roles: ['owner', 'support'], proof: true },
+  'mass.run': { roles: ['owner'], proof: true },
+  /** Stopping must be easy. */
+  'mass.stop': { roles: ALL },
+
+  // Product
+  'plan.view': { roles: ALL },
+  'plan.edit': { roles: ['owner', 'finance'], proof: true },
+  'flag.view': { roles: ['owner', 'support', 'technical'] },
+  'flag.edit': { roles: ['owner', 'technical'], proof: true },
+  'announcement.view': { roles: ALL },
+  'announcement.edit': { roles: ['owner', 'support'] },
+  /** A message to many. Taking it back, too: it disappears for everybody at once. */
+  'announcement.publish': { roles: ['owner', 'support'], proof: true },
+  'setting.view': { roles: ['owner', 'technical'] },
+  'setting.edit': { roles: ['owner', 'technical'], proof: true },
+  'health.view': { roles: ['owner', 'support', 'technical'] },
+
+  // Support access and security
+  'support.view': { roles: ['owner', 'support', 'technical'] },
+  'support.request': { roles: ['owner', 'support', 'technical'] },
+  'support.enter': { roles: ['owner', 'support', 'technical'] },
+  /** The access of a colleague. Everybody ends the own one. */
+  'support.end_other': { roles: ['owner'] },
+  'security.view': { roles: ['owner', 'technical'] },
+  'audit.view': { roles: ['owner', 'technical'] },
+  /** Ends the sessions of a colleague. */
+  'security.end_session': { roles: ['owner'], proof: true },
+} as const satisfies Record<string, Info>;
+
+export type PlatformAction = keyof typeof PLATFORM_ACTIONS;
+
+export const isPlatformAction = (name: string): name is PlatformAction =>
+  Object.hasOwn(PLATFORM_ACTIONS, name);
+export const infoOfPlatform = (action: PlatformAction): Info => PLATFORM_ACTIONS[action];
+
+/** The one place that decides. For menus and buttons too; the service asks authorizePlatform(). */
+export const mayPlatform = (role: string, action: string): boolean =>
+  isPlatformAction(action) && (infoOfPlatform(action).roles as readonly string[]).includes(role);

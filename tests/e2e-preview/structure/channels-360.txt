@@ -1,0 +1,56 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی"
+      - option "شلوغ"
+      - option "روز اول" [selected]
+      - option "در حال آمدن"
+      - option "خطا"
+      - option "بدون اجازه"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - heading "اتصال‌ها" [level=1]
+  - text: پیام مشتری‌ها از این جاها به صفحه‌ی پیام‌ها می‌آید.
+  - list:
+    - listitem:
+      - heading "تلگرام وصل نیست" [level=2]
+      - paragraph: پیام‌هایی که به ربات فروشگاه می‌دهند.
+      - button "وصل کردن تلگرام"
+    - listitem:
+      - heading "گفت‌وگوی سایت وصل نیست" [level=2]
+      - paragraph: پیام‌هایی که در سایت شما می‌نویسند.
+      - button "وصل کردن گفت‌وگوی سایت"
+    - listitem:
+      - heading "پیامک وصل نیست" [level=2]
+      - paragraph: یادآوری‌ها و خبرهایی که برای مشتری می‌فرستید.
+      - button "وصل کردن پیامک"
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home?state=empty
+    - listitem:
+      - link "پیام‌ها":
+        - /url: /preview/business/messages?state=empty
+    - listitem:
+      - link "تأییدها":
+        - /url: /preview/business/approvals?state=empty
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers?state=empty
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

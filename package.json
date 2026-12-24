@@ -1,0 +1,81 @@
+{
+  "name": "aifekr-crm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepare": "node tools/prepare.mjs",
+    "dev": "node tools/dev.mjs",
+    "build": "node tools/next.mjs build && vite build --config vite.worker.config.ts",
+    "preview": "node tools/preview.mjs",
+    "start": "node tools/local.mjs tools/next.mjs start -H 127.0.0.1 -p 3100",
+    "start:worker": "node tools/local.mjs dist/worker.js",
+    "worker:health": "tsx tools/worker-health.ts",
+    "dead-events": "tsx tools/dead-events.ts",
+    "keys:rotate": "tsx tools/rotate-master-key.ts",
+    "first-owner": "tsx tools/first-owner.ts",
+    "typecheck": "prisma generate && node tools/next.mjs typegen && tsc --noEmit",
+    "lint": "eslint --max-warnings 0 . && prettier --check .",
+    "format": "prettier --write .",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "verify": "npm run typecheck && npm run lint && npm run test:unit && npm run test:integration && npm run build",
+    "e2e": "npm run build && node tools/e2e.mjs && node tools/preview.mjs build && node tools/e2e.mjs --config playwright.preview.config.ts",
+    "services:up": "node tools/services.mjs up",
+    "services:down": "node tools/services.mjs down",
+    "services:status": "node tools/services.mjs status",
+    "db:setup": "tsx tools/db-setup.ts --dev",
+    "db:migrate": "prisma migrate deploy && prisma generate",
+    "db:new": "node tools/db-new.mjs",
+    "db:seed": "tsx tools/db-seed.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
+    "bullmq": "6.9.0",
+    "ioredis": "6.2.0",
+    "jalaali-js": "2.0.1",
+    "libphonenumber-js": "1.13.19",
+    "lucide-react": "1.95.0",
+    "next": "16.5.3",
+    "pino": "10.4.0",
+    "qr": "0.7.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "aws4fetch": "1.0.20",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "pg": "8.23.1",
+    "prettier": "3.10.3",
+    "prisma": "7.10.1",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "prisma": {
+      "mysql2": "3.27.0"
+    }
+  }
+}

@@ -1,0 +1,65 @@
+# Local services for development and tests. Not for production.
+# Start them with `npm run services:up`. Ports are open only on this computer.
+name: aifekr-crm
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${CRM_LOCAL_POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: aifekr_crm
+    command: postgres -c shared_buffers=64MB -c max_connections=50
+    ports: ['127.0.0.1:15432:5432']
+    # From version 18 the image keeps its data in a folder per version below this one.
+    volumes: ['postgres:/var/lib/postgresql']
+    healthcheck:
+      # Over TCP: during first setup the server answers only on its socket.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres', '-d', 'aifekr_crm']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 384m
+
+  redis:
+    image: redis:8.8.6-alpine
+    restart: unless-stopped
+    environment:
+      # redis-cli reads this name by itself.
+      REDISCLI_AUTH: ${CRM_LOCAL_REDIS_PASSWORD:?copy .env.example to .env}
+    # noeviction: a job queue must never lose keys silently.
+    command: >
+      sh -c 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes
+      --maxmemory 96mb --maxmemory-policy noeviction'
+    ports: ['127.0.0.1:16379:6379']
+    volumes: ['redis:/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 128m
+
+  storage:
+    image: versity/versitygw:v1.12.0
+    restart: unless-stopped
+    environment:
+      ROOT_ACCESS_KEY: ${CRM_S3_ACCESS_KEY:?copy .env.example to .env}
+      ROOT_SECRET_KEY: ${CRM_S3_SECRET_KEY:?copy .env.example to .env}
+      VGW_REGION: ${CRM_S3_REGION:?copy .env.example to .env}
+      VGW_PORT: ':7070'
+      VGW_HEALTH: /health
+    command: posix /data
+    ports: ['127.0.0.1:19000:7070']
+    volumes: ['storage:/data']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 256m
+
+volumes:
+  postgres:
+  redis:
+  storage:

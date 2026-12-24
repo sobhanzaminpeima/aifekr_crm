@@ -14,7 +14,7 @@ If a prompt conflicts with these files, stop and ask. Do not silently choose.
 - No shared database, cookie, session, secret or package with aifekr.com.
 - Check `docs/GAP.md` before building: port good, tested logic instead of inventing it again, by the porting rule in `docs/PORTING.md`.
 - Search this project for an existing model, service or component before making one.
-- Work on the branch `develop`. Repository: https://github.com/sobhanzaminpeima/aifekr_crm.git. After a passed stage, push `develop` only with `node tools/push.mjs`. No merge to `main`, deployment, DNS or production setting without my approval. See `docs/DEPLOY.md`.
+- Work on the branch `develop`. Repository: https://github.com/sobhanzaminpeima/aifekr_crm.git. Push `develop` after every tested batch, only with `node tools/push.mjs`. No merge to `main`, deployment, DNS or production setting without my approval. See `docs/DEPLOY.md`.
 - Database changes after the pilot: add, fill, compare, switch, remove later. Every change has a rollback.
 
 ## How to work

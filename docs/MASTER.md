@@ -32,12 +32,26 @@ This file overrides one sentence only: when a stage prompt or CLAUDE.md says "st
 2. **Build** each slice with a new general-purpose subagent, so that it has a fresh memory. Give it: the paths of CLAUDE.md and the needed documents, the one slice, the files it may change, and what proof to return. Wait for it. It does not start other agents. If subagents are not available, do the slice yourself.
 3. **Check** the slice yourself: read the diff, run its tests, then commit. Save STATE.json after every slice.
 4. **Gate:** `node tools/gate.mjs NN`. It runs the real checks and writes the result. A stage cannot pass without it. Never edit its result or the script to get a pass.
-5. **Review** with a different new subagent that has not seen the building. Give it `prompts/C-review.md` and the stage prompt, and tell it to report, not to change. For a stage with screens add `prompts/E-design-review.md`.
+5. **Review once per phase, not per stage** (owner, 23 December 2026, to save credit): after the last stage of a phase (07, 10b, 14, 16) and in stage 17. In the other stages skip this step: the conductor reads the diff, and the tests and the gate stay as they are. The review covers all stages of the phase. Do it with a different new subagent that has not seen the building. Give it `prompts/C-review.md` and the stage prompt, and tell it to report, not to change. For a stage with screens add `prompts/E-design-review.md`.
 6. **Fix** every critical and high finding with a new subagent, starting with a failing test. Repeat 4 and 5. Medium findings go to PROGRESS.md with a stage that will fix them.
 7. **Close:** all acceptance lines have evidence, PROGRESS.md and DECISIONS.md are updated, commit, tag `crm-stage-NN`, set the stage to `passed`, run `node tools/push.mjs`, copy `docs/` to the backup folder.
 8. **Report** in at most eight Persian lines: what works, how to see it, what is weak, what is needed from the user. Start the next stage in the same turn.
 
 **Working at scale:** up to three slices may run together only when they share no files, no database change and no common component. Database changes, shared components, permissions and money are always one at a time. If in doubt, one at a time.
+
+**Several builders and one checker** (owner, 23 December 2026, to go faster; until stage 07):
+1. First one builder makes what the others share: the database change, the service signatures and the shared components of a batch. The conductor checks and commits it.
+2. Then up to three builders write at the same time, each only in its own folders, named in its brief. Shared files (schema, message index, menu, `package.json`) belong to one of them or to the conductor. They run only light, targeted tests.
+3. When the batch is in, one new checker, who has not seen the building, reviews its diff, runs typecheck, lint, unit, integration and the browser tests that belong to it, tries to break it, and reports. It changes nothing. It is the only one who runs heavy commands, because this computer has little memory.
+4. Critical and high findings go back to a builder, starting with a failing test. Then the conductor commits.
+
+**What gets a checker** (owner, 23 December 2026): only a batch that touches sign-in, permissions, tenant isolation, money, customer data that leaves the product (export, files, outgoing messages), what agents may do, or a database change. Screens and other low-risk work get the automatic tests and the conductor's look at the diff; their independent review comes once, after stage 07. If in doubt, it is sensitive.
+
+Small faults of appearance do not stop a batch: collect them in `docs/PROGRESS.md` and fix them together at the end of the stage. A failing test is never such a small fault.
+
+The checker replaces neither the gate nor the review at the end of the phase.
+
+**Push often** (owner, 24 December 2026, so that another computer can go on at any time): push with `node tools/push.mjs` after every batch whose own tests passed, not only at the end of a stage, and before a break. Update `docs/HANDOFF.md` first. Such a push does not say that the stage has passed; only the gate and the tag say that.
 
 ## 5. When to stop for the user
 | Stop | Why |

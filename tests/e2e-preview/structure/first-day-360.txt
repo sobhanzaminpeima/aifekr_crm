@@ -1,0 +1,49 @@
+- link "رفتن به محتوای صفحه":
+  - /url: "#content"
+- banner:
+  - status
+  - region "ابزار پیش‌نمایش":
+    - link "فهرست پیش‌نمایش‌ها":
+      - /url: /preview
+    - combobox "نوع کسب‌وکار":
+      - option "فروشگاه آنلاین" [selected]
+      - option "کلینیک"
+      - option "دفتر وکالت"
+    - combobox "حالت صفحه":
+      - option "روز معمولی"
+      - option "شلوغ"
+      - option "روز اول" [selected]
+      - option "در حال آمدن"
+      - option "خطا"
+  - paragraph:
+    - strong: پوشاک ترمه
+    - text: فروش آنلاین
+  - button "چه کاری انجام بدهم؟"
+- main:
+  - paragraph: چهارشنبه ۲ دی ۱۴۰۵
+  - heading "به پوشاک ترمه خوش آمدید" [level=1]
+  - paragraph: تیم شما آماده است. با اولین مشتری شروع کنید؛ پیام‌ها و پیشنهادهای تیم همین‌جا می‌آید.
+  - button "مشتری تازه"
+  - link "وصل کردن تلگرام":
+    - /url: /preview/business/channels?state=empty
+  - link "اول با نمونه ببینم":
+    - /url: /preview/business/home
+  - paragraph: در نمونه، همه‌ی نام‌ها و عددها ساختگی است.
+- navigation "منوی اصلی":
+  - list:
+    - listitem:
+      - link "امروز":
+        - /url: /preview/business/home?state=empty
+    - listitem:
+      - link "پیام‌ها":
+        - /url: /preview/business/messages?state=empty
+    - listitem:
+      - link "تأییدها":
+        - /url: /preview/business/approvals?state=empty
+    - listitem:
+      - link "مشتری‌ها":
+        - /url: /preview/business/customers?state=empty
+    - listitem:
+      - button "بیشتر"
+- region "پیام‌های برنامه"
+- alert

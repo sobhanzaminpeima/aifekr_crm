@@ -1,0 +1,70 @@
+import { parseEnv } from '@/lib/env';
+import { createClient } from './client';
+import { createDatabase, type Database } from './database';
+import { openPlatform, type Platform } from './platform';
+
+export { Prisma } from './generated/client';
+export {
+  openPlatform,
+  type AccountRow,
+  type BusinessClient,
+  type BusinessRow,
+  type BusinessSearch,
+  type OwnerRow,
+  type Platform,
+  type PlatformScope,
+  type SupportVisit,
+} from './platform';
+export type {
+  AnnouncementKind,
+  ApprovalStatus,
+  BusinessStatus,
+  CodePurpose,
+  MemberRole,
+  PhoneChangeStatus,
+  PlatformRole,
+  PlatformStaffStatus,
+  PlatformStepPurpose,
+  ProofMeans,
+  Region,
+  StepPurpose,
+  SupportScope,
+  SupportStatus,
+  UserStatus,
+} from './generated/enums';
+export type {
+  AccountsScope,
+  Actor,
+  Database,
+  EventRef,
+  OwnClient,
+  PersonClient,
+  TenantClient,
+  TenantContext,
+  TenantScope,
+  UserClient,
+} from './database';
+
+// Next.js loads modules again during development. One pool per process is enough.
+const shared = globalThis as { crmDatabase?: Database; crmPlatform?: Platform };
+/** For the worker and the tools. It gives business data only through withTenant(), like the rest. */
+export const database = () =>
+  (shared.crmDatabase ??= createDatabase(createClient(parseEnv(process.env).CRM_DATABASE_URL)));
+
+/**
+ * For /admin and nothing else: the role crm_platform, which reads no content of a business. It exists
+ * only where CRM_ADMIN is on.
+ */
+export function platformDatabase(): Platform {
+  if (shared.crmPlatform) return shared.crmPlatform;
+  const { CRM_ADMIN_DATABASE_URL: url } = parseEnv(process.env);
+  if (!url) throw new Error('/admin is off on this server.');
+  return (shared.crmPlatform = openPlatform(url, 5));
+}
+
+export const withTenant: Database['withTenant'] = (ctx, fn) => database().withTenant(ctx, fn);
+export const withUser: Database['withUser'] = (userId, fn) => database().withUser(userId, fn);
+export const newId: Database['newId'] = () => database().newId();
+
+/** For tools and the worker, when they end. */
+export const closeDatabase = async () => shared.crmDatabase?.close();
