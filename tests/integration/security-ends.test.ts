@@ -38,7 +38,7 @@ const make = (limits: Partial<Limits> = {}) =>
   });
 
 beforeAll(async () => {
-  startAt(660);
+  startAt(800);
   owner = await connect('owner');
   db = testDatabase(10);
   await owner.query('truncate "PlatformDataKey"');

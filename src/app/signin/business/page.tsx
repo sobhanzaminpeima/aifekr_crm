@@ -1,10 +1,12 @@
 import { redirect } from 'next/navigation';
+import { SupportContact } from '@/app/app/banner/contact';
 import { Step } from '@/components/shell/step';
 import { ButtonLink, FrameLink } from '@/components/ui/button';
 import { accounts } from '@/lib/accounts';
 import { insidePath } from '@/lib/accounts/redirect';
 import { requireSignedIn } from '@/lib/accounts/server';
-import { database } from '@/lib/db';
+import { supportContact } from '@/lib/announcements/contact';
+import { database, withTenant } from '@/lib/db';
 import { getT } from '@/lib/i18n/server';
 import { BusinessList } from './business-list';
 import { SignOutButton } from '../sign-out-button';
@@ -20,6 +22,14 @@ export default async function BusinessPage({ searchParams }: Props) {
   // Nothing to choose here, so go on to the first business.
   if (isEmpty && invitations.length === 0) redirect('/signin/new-business');
   const t = await getT();
+  // Somebody whose business is suspended learns here whom to ask.
+  const shut = businesses.find(({ isOpen }) => !isOpen);
+  const contact =
+    shut &&
+    (await withTenant(
+      { businessId: shut.id, actor: { type: 'user', id: userId } },
+      supportContact,
+    ));
   return (
     <Step
       moved
@@ -37,6 +47,7 @@ export default async function BusinessPage({ searchParams }: Props) {
           }))}
         />
       )}
+      {contact && <SupportContact t={t} contact={contact} />}
       <div className="flex flex-wrap gap-3">
         {invitations.length > 0 && (
           <ButtonLink href="/invite" variant={isEmpty ? 'primary' : 'secondary'}>

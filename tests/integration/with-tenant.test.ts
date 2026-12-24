@@ -72,7 +72,7 @@ describe('withTenant', () => {
     let home: string;
     beforeAll(async () => {
       [home] = (await newBusinesses(owner, 1)) as [string];
-      startAt(700);
+      startAt(1400);
       const { sessions, signIn } = signInTools(db);
       const { token, userId } = await signIn();
       await newMember(owner, home, { role: 'owner', userId });

@@ -42,7 +42,7 @@ let raw: Client;
 beforeAll(async () => {
   owner = await connect('owner');
   raw = await connect('platform');
-  startAt(640);
+  startAt(1000);
 });
 beforeEach(() => emptyPlatform(owner));
 afterAll(async () => {

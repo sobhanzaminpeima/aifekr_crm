@@ -33,7 +33,7 @@ const dropTables = () => owner.query(`drop table if exists "${OPENED}", "${CLOSE
 beforeAll(async () => {
   owner = await connect('owner');
   raw = await connect('platform');
-  startAt(680);
+  startAt(1100);
   await dropTables();
   for (const table of [OPENED, CLOSED]) {
     await owner.query(`

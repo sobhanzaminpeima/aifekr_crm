@@ -1,19 +1,21 @@
 import { Redis } from 'ioredis';
-import type { Database } from '@/lib/db';
+import type { Database, Platform } from '@/lib/db';
 import type { Logger } from '@/lib/log';
 import { startDispatcher } from './dispatcher';
 import { EVENTS, type EventHandler } from './events';
-import { startHeartbeat } from './heartbeat';
+import { REDIS_PREFIX, startHeartbeat } from './heartbeat';
 import { JOBS, type JobDefinition } from './jobs';
 import { settled } from './limit';
 import { startScheduler } from './scheduler';
 
-export const REDIS_PREFIX = 'crm';
+export { REDIS_PREFIX };
 /** A queue looks for events at least every 30 seconds. After this time the worker hangs. */
 const HANGS_AFTER_MS = 90_000;
 
 export type WorkerOptions = {
   db: Database;
+  /** Only where /admin is on. Without it, the work of /admin waits. */
+  platform?: Platform;
   redisUrl: string;
   log: Logger;
   events?: EventHandler[];
@@ -34,7 +36,7 @@ export function startWorker(options: WorkerOptions) {
   redis.on('error', (err) => log.error({ err }, 'Redis does not answer'));
 
   const dispatcher = startDispatcher({ db, events, log, pollMs: options.pollMs });
-  const scheduler = startScheduler({ jobs, db, redis, prefix, log });
+  const scheduler = startScheduler({ jobs, db, platform: options.platform, redis, prefix, log });
   const heartbeat = startHeartbeat(redis, prefix, () => dispatcher.idleMs() < HANGS_AFTER_MS);
   log.info({ topics: events.length, jobs: jobs.map((job) => job.name) }, 'worker started');
 

@@ -25,6 +25,27 @@ export async function emptyPlatform(owner: Client): Promise<void> {
   await owner.query('commit');
 }
 
+/**
+ * Removes the plans that a test has made. All files share one database, and others count the four
+ * plans of the migration. The businesses that had one of them go back to the free plan.
+ */
+export async function removeTestPlans(owner: Client): Promise<void> {
+  const others = `select "id" from "Plan" where "code" not in ('free', 'basic', 'professional', 'enterprise')`;
+  await owner.query('begin');
+  // Prices are only added, and the owner of the tables sees no row of a business otherwise.
+  await owner.query('alter table "PlanPrice" disable trigger append_only');
+  await owner.query('alter table "Subscription" no force row level security');
+  await owner.query(`update "Subscription" set "planPriceId" = null,
+    "planId" = (select "id" from "Plan" where "code" = 'free') where "planId" in (${others})`);
+  for (const table of ['PlanPrice', 'PlanLimit', 'PlanModule']) {
+    await owner.query(`delete from "${table}" where "planId" in (${others})`);
+  }
+  await owner.query(`delete from "Plan" where "id" in (${others})`);
+  await owner.query('alter table "Subscription" force row level security');
+  await owner.query('alter table "PlanPrice" enable trigger append_only');
+  await owner.query('commit');
+}
+
 /** Adds one person as an owner of the platform would, or as the very first one. Returns the id. */
 export async function newStaff(owner: Client, input: StaffInput = {}): Promise<string> {
   const { id = null, role = 'support', isEmergency = false, phone = null } = input;

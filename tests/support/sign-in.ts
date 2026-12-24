@@ -7,20 +7,32 @@ import { EXAMPLE_MASTER_KEY } from '@/lib/env/master-keys';
 import { createLogger } from '@/lib/log';
 import type { SmsMessage } from '@/lib/sms';
 
+const AREAS = [
+  ...['202', '212', '213', '305', '312', '415', '503', '617', '206', '303'],
+  ...['404', '512', '602', '702', '713', '718', '816', '904', '916', '972'],
+];
+/** So many numbers has each test file. */
+const RANGE = 100;
 let last = 0;
+let end = RANGE;
 /** Another number for each test, from the range 555-01xx that is reserved for films. */
 export function newPhone(): string {
+  if (last === end) throw new Error('This test file has used all its numbers.');
+  const phone = `+1${AREAS[Math.floor(last / RANGE)]}55501${String(last % RANGE).padStart(2, '0')}`;
   last += 1;
-  const area = ['202', '212', '213', '305', '312', '415', '503', '617'][Math.floor(last / 100)];
-  if (!area) throw new Error('No more numbers for tests.');
-  return `+1${area}55501${String(last % 100).padStart(2, '0')}`;
+  return phone;
 }
 
 let address = 0;
-/** All test files share one database, so each that asks for codes starts somewhere else. */
+/**
+ * All test files share one database, in any order. So each has a hundred of its own: 100, 200 and so
+ * on, never one that another file has. sign-in.test.ts has the first.
+ */
 export function startAt(count: number) {
+  if (count % RANGE !== 0 || !AREAS[count / RANGE]) throw new Error('Not the start of a range.');
   last = count;
-  address = count;
+  end = count + RANGE;
+  address = count * 10;
 }
 
 export const newAddress = () => `198.51.${100 + Math.floor(++address / 250)}.${address % 250}`;

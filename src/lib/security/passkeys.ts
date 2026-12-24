@@ -63,6 +63,49 @@ export function createPasskeys({ appUrl, name }: { appUrl: string; name: string 
   const isPossible = !/^[\d.]+$|^\[/.test(rpID);
   let nobodysKey: Uint8Array<ArrayBuffer> | undefined;
 
+  /** Which passkey the browser says it used. It proves nothing yet. */
+  const credentialIdOf = (answer: unknown): string | null =>
+    assertionSchema.safeParse(answer).data?.id ?? null;
+
+  /**
+   * Checks the answer against a stored passkey, or does the same work for none. null: wrong. The
+   * caller still compares the counter with the stored one, in the statement that saves it.
+   */
+  async function check(input: {
+    row: { publicKey: Uint8Array; webauthnUserId: string } | null;
+    answer: unknown;
+    challenge: string;
+    mustName: boolean;
+  }): Promise<{ counter: bigint; backedUp: boolean } | null> {
+    const { row, answer, challenge, mustName } = input;
+    const parsed = assertionSchema.safeParse(answer);
+    if (!parsed.success) return null;
+    const { data } = parsed;
+    let info;
+    try {
+      info = await verifyAuthenticationResponse({
+        response: { ...data, clientExtensionResults: {} },
+        expectedChallenge: challenge,
+        expectedOrigin: origin,
+        expectedRPID: rpID,
+        requireUserVerification: true,
+        credential: {
+          id: data.id,
+          publicKey: row ? new Uint8Array(row.publicKey) : (nobodysKey ??= makeNobodysKey()),
+          // The caller compares the counter.
+          counter: 0,
+        },
+      });
+    } catch {
+      return null;
+    }
+    if (!row || !info.verified) return null;
+    const { userHandle } = data.response;
+    if (userHandle ? userHandle !== row.webauthnUserId : mustName) return null;
+    const { newCounter, credentialBackedUp } = info.authenticationInfo;
+    return { counter: BigInt(newCounter), backedUp: credentialBackedUp };
+  }
+
   return {
     isPossible,
 
@@ -117,9 +160,9 @@ export function createPasskeys({ appUrl, name }: { appUrl: string; name: string 
       }
     },
 
-    /** Which passkey the browser says it used. It proves nothing yet. */
-    credentialIdOf: (answer: unknown): string | null =>
-      assertionSchema.safeParse(answer).data?.id ?? null,
+    credentialIdOf,
+
+    check,
 
     /**
      * Checks the answer and the counter. `mustName`: nobody was known before, so the passkey has to say
@@ -132,37 +175,15 @@ export function createPasskeys({ appUrl, name }: { appUrl: string; name: string 
       input: { userId: string; answer: unknown; challenge: string; mustName: boolean },
     ): Promise<boolean> {
       const { userId, answer, challenge, mustName } = input;
-      const parsed = assertionSchema.safeParse(answer);
-      if (!parsed.success) return false;
-      const { data } = parsed;
-      const row = await own.passkey.findFirst({ where: { userId, credentialId: data.id } });
-      let info;
-      try {
-        info = await verifyAuthenticationResponse({
-          response: { ...data, clientExtensionResults: {} },
-          expectedChallenge: challenge,
-          expectedOrigin: origin,
-          expectedRPID: rpID,
-          requireUserVerification: true,
-          credential: {
-            id: data.id,
-            publicKey: row ? new Uint8Array(row.publicKey) : (nobodysKey ??= makeNobodysKey()),
-            // The counter is compared below, together with saving it.
-            counter: 0,
-          },
-        });
-      } catch {
-        return false;
-      }
-      if (!row || !info.verified) return false;
-      const { userHandle } = data.response;
-      if (userHandle ? userHandle !== row.webauthnUserId : mustName) return false;
-
-      const { newCounter, credentialBackedUp } = info.authenticationInfo;
-      const counter = BigInt(newCounter);
+      const id = credentialIdOf(answer);
+      if (!id) return false;
+      const row = await own.passkey.findFirst({ where: { userId, credentialId: id } });
+      const right = await check({ row, answer, challenge, mustName });
+      if (!row || !right) return false;
+      const { counter, backedUp } = right;
       const { count } = await own.passkey.updateMany({
         where: { id: row.id, userId, counter: counter === 0n ? 0n : { lt: counter } },
-        data: { counter, backedUp: credentialBackedUp, lastUsedAt: new Date() },
+        data: { counter, backedUp, lastUsedAt: new Date() },
       });
       if (count === 1) return true;
       await writePlatformAudit(

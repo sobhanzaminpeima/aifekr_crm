@@ -1,0 +1,411 @@
+import { Redis } from 'ioredis';
+import type { Client } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { announcementsFor, markRead } from '@/lib/announcements';
+import { supportContact } from '@/lib/announcements/contact';
+import { createBusiness } from '@/lib/business/create';
+import { openPlatform, type PlatformRole, type PlatformScope, type Region } from '@/lib/db';
+import { money } from '@/lib/money';
+import { planOverview } from '@/lib/plans/overview';
+import { readBusiness } from '@/lib/platform/business/look';
+import { changePlan } from '@/lib/platform/business/plan';
+import {
+  listAnnouncements,
+  publishAnnouncement,
+  readAnnouncement,
+  saveAnnouncement,
+  withdrawAnnouncement,
+  type AnnouncementInput,
+} from '@/lib/platform/product/announcements';
+import { listFlags, saveFlag } from '@/lib/platform/product/flags';
+import { readHealth, workerState } from '@/lib/platform/product/health';
+import {
+  addPrice,
+  createPlan,
+  listPlans,
+  readPlan,
+  retirePlan,
+  savePlan,
+} from '@/lib/platform/product/plans';
+import { readSettings, saveContact } from '@/lib/platform/product/settings';
+import { platformProofOf } from '@/lib/platform/proof';
+import { heartbeatKey, queueCountsKey } from '@/worker/heartbeat';
+import { connect, newUser, testDatabase, urls } from '../support/database';
+import { newMember } from '../support/members';
+import { emptyPlatform, newStaff, removeTestPlans } from '../support/platform';
+import { newPrefix, redisUrl, removeKeys } from '../support/worker';
+
+const FREE = '01900000-0000-7000-8000-000000000101';
+const platform = openPlatform(urls.platform, 4);
+const db = testDatabase(4);
+let owner: Client;
+let staff: Record<PlatformRole, string>;
+
+beforeAll(async () => {
+  owner = await connect('owner');
+});
+beforeEach(async () => {
+  await emptyPlatform(owner);
+  await owner.query('delete from "FeatureFlag"');
+  await owner.query('truncate "Announcement" cascade');
+  await owner.query('delete from "PlatformSetting"');
+  staff = {
+    owner: await newStaff(owner, { role: 'owner' }),
+    support: await newStaff(owner, { role: 'support' }),
+    finance: await newStaff(owner, { role: 'finance' }),
+    technical: await newStaff(owner, { role: 'technical' }),
+  };
+});
+afterAll(async () => {
+  await emptyPlatform(owner);
+  await removeTestPlans(owner);
+  await owner.query('delete from "PlatformSetting"');
+  await owner.query('truncate "Announcement" cascade');
+  for (const one of [platform, db]) await one.close();
+  await owner.end();
+});
+
+const as = <T>(role: PlatformRole, fn: (scope: PlatformScope) => Promise<T>) =>
+  platform.withPlatform({ type: 'support', id: staff[role] }, fn);
+const proofOf = (role: PlatformRole) =>
+  platformProofOf({
+    sessionId: 's',
+    staffId: staff[role],
+    name: 'x',
+    role,
+    isEmergency: false,
+    provedNow: true,
+  });
+
+async function newPlace(region: Region = 'iran') {
+  const boss = await newUser(owner);
+  const { businessId } = await createBusiness(db, {
+    userId: boss,
+    name: 'کافه',
+    region,
+    industry: 'clinic',
+    branch: 'یک',
+  });
+  return { id: businessId, boss };
+}
+const inPlace = <T>(id: string, userId: string, fn: Parameters<typeof db.withTenant<T>>[1]) =>
+  db.withTenant({ businessId: id, actor: { type: 'user', id: userId } }, fn);
+
+let codes = 0;
+const newCode = () => `test_plan_${'abcdefghijklmnopqrstuvwxyz'[codes++]}`;
+const content = {
+  nameFa: 'آزمایشی',
+  nameEn: 'Trial plan',
+  position: 900,
+  limits: { users: 4 },
+  modules: ['shop', 'support'],
+};
+const newPlan = (code = newCode()) =>
+  as('finance', (scope) => createPlan(scope, { code, ...content }, proofOf('finance')));
+
+describe('plans', () => {
+  it('a new plan has its limits and modules, and a change writes before and after', async () => {
+    const id = await newPlan();
+    const save = (change: object, role: PlatformRole = 'finance', proof = true) =>
+      as(role, (scope) =>
+        savePlan(scope, { id, ...content, ...change }, proof ? proofOf(role) : undefined),
+      );
+    await save({ limits: { users: null }, modules: ['shop', 'loyalty'] });
+    const plan = await as('support', (scope) => readPlan(scope, id));
+    expect(plan.canEdit).toBe(false);
+    expect(plan.limits).toEqual([{ name: 'users', value: null }]);
+    expect(plan.modules.toSorted()).toEqual(['loyalty', 'shop']);
+    const { rows } = await owner.query(
+      `select "before", "after" from "PlatformAuditLog" where "targetId" = $1 and "action" = 'plan.save'`,
+      [id],
+    );
+    expect(rows[0].before.modules).toEqual(['shop', 'support']);
+    expect(rows[0].after.modules).toEqual(['loyalty', 'shop']);
+
+    await expect(save({}, 'support')).rejects.toThrow('access.denied');
+    await expect(save({}, 'finance', false)).rejects.toThrow('proof.needed');
+    await expect(save({ nameFa: ' ' })).rejects.toThrow('plan.name_fa');
+    await expect(save({ limits: { users: -1 } })).rejects.toThrow('plan.limit_value');
+    await expect(save({ modules: ['x'] })).rejects.toThrow('not_found');
+  });
+
+  it('two with one technical name cannot be', async () => {
+    const code = newCode();
+    const results = await Promise.allSettled([newPlan(code), newPlan(code)]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    await expect(newPlan('Bad code')).rejects.toThrow('plan.code');
+  });
+
+  it('a retired plan stays with who has it, and goes to nobody else', async () => {
+    const id = await newPlan();
+    const [has, wants] = [await newPlace(), await newPlace()];
+    const give = (business: string) =>
+      as('finance', (scope) =>
+        changePlan(
+          scope,
+          { id: business, planId: id, price: 'none', reason: 'آزمایش' },
+          proofOf('finance'),
+        ),
+      );
+    await give(has.id);
+    const retire = (plan: string, isRetired: boolean) =>
+      as('finance', (scope) => retirePlan(scope, { id: plan, isRetired }, proofOf('finance')));
+    await retire(id, true);
+    await expect(give(wants.id)).rejects.toThrow('plan.retired');
+    const seen = async ({ id: business, boss }: { id: string; boss: string }) =>
+      (await inPlace(business, boss, planOverview)).plans.map((plan) => plan.id);
+    expect(await seen(has)).toContain(id);
+    expect(await seen(wants)).not.toContain(id);
+    await expect(retire(FREE, true)).rejects.toThrow('plan.default_stays');
+    await retire(id, false);
+    expect(await seen(wants)).toContain(id);
+  });
+});
+
+describe('prices', () => {
+  const rials = (amount: bigint) => money(amount, 'IRR');
+  const add = (planId: string, input: object = {}, role: PlatformRole = 'finance', proof = true) =>
+    as(role, (scope) =>
+      addPrice(
+        scope,
+        {
+          planId,
+          region: 'iran',
+          period: 'month',
+          price: rials(9_007_199_254_740_993_0n),
+          from: null,
+          ...input,
+        },
+        proof ? proofOf(role) : undefined,
+      ),
+    );
+
+  it('are exact whole rials, and an existing customer keeps the agreed one', async () => {
+    const planId = await newPlan();
+    const { id, boss } = await newPlace();
+    await add(planId);
+    const change = (price: 'month' | 'keep') =>
+      as('finance', (scope) =>
+        changePlan(scope, { id, planId, price, reason: 'توافق' }, proofOf('finance')),
+      );
+    await change('month');
+    await add(planId, { price: rials(120n) });
+    const later = new Date(Date.now() + 86_400_000);
+    await add(planId, { price: rials(130n), from: later });
+
+    const mine = await inPlace(id, boss, planOverview);
+    expect(mine.agreed?.price).toEqual(rials(90_071_992_547_409_930n));
+    expect(mine.plans.find((plan) => plan.id === planId)?.month).toEqual(rials(120n));
+    const page = await as('support', (scope) => readPlan(scope, planId));
+    expect(page.prices.map(({ price, state }) => [price.amount, state])).toEqual([
+      [130n, 'later'],
+      [120n, 'now'],
+      [90_071_992_547_409_930n, 'past'],
+    ]);
+    const list = await as('support', listPlans);
+    expect(list.plans.find((plan) => plan.id === planId)?.prices).toMatchObject([
+      { price: rials(120n) },
+    ]);
+    expect(list.plans.find((plan) => plan.id === planId)?.customers).toBe(1);
+
+    // On purpose, and only then, the customer gets the price of now.
+    await change('month');
+    expect((await inPlace(id, boss, planOverview)).agreed?.price).toEqual(rials(120n));
+  });
+
+  it('are refused in the past, twice, in the wrong currency, and without the right', async () => {
+    const planId = await newPlan();
+    await expect(add(planId, { from: new Date(Date.now() - 1000) })).rejects.toThrow(
+      'plan.price_past',
+    );
+    await expect(add(planId, { price: money(1n, 'USD') })).rejects.toThrow('plan.price_currency');
+    await expect(add(planId, { region: 'international' })).rejects.toThrow('plan.price_currency');
+    await expect(add(planId, { price: rials(-1n) })).rejects.toThrow('plan.price_currency');
+    await expect(add(planId, {}, 'support')).rejects.toThrow('access.denied');
+    await expect(add(planId, {}, 'finance', false)).rejects.toThrow('proof.needed');
+    await expect(add(crypto.randomUUID())).rejects.toThrow('not_found');
+    const from = new Date(Date.now() + 86_400_000);
+    const results = await Promise.allSettled([add(planId, { from }), add(planId, { from })]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+  });
+});
+
+describe('features', () => {
+  it('are added once, and only a whole percentage counts', async () => {
+    const save = (input: object, role: PlatformRole = 'technical') =>
+      as(role, (scope) =>
+        saveFlag(scope, { name: 'new.board', percent: 10, isNew: true, ...input }, proofOf(role)),
+      );
+    await save({});
+    await expect(save({})).rejects.toThrow('flag.taken');
+    await save({ percent: 25, isNew: false });
+    const { rows, canEdit } = await as('support', listFlags);
+    expect(canEdit).toBe(false);
+    expect(rows).toMatchObject([{ name: 'new.board', percent: 25, on: 0, off: 0, chosen: [] }]);
+    for (const percent of [-1, 101, 1.5, NaN]) {
+      await expect(save({ percent, isNew: false })).rejects.toThrow('flag.percent');
+    }
+    await expect(save({ name: 'New Board' })).rejects.toThrow('flag.name');
+    await expect(save({ name: 'other', isNew: false })).rejects.toThrow('not_found');
+    await expect(save({}, 'support')).rejects.toThrow('access.denied');
+    await expect(as('finance', listFlags)).rejects.toThrow('access.denied');
+  });
+});
+
+describe('announcements', () => {
+  const input = (change: Partial<AnnouncementInput> = {}): AnnouncementInput => ({
+    kind: 'news',
+    titleFa: 'خبر',
+    titleEn: 'News',
+    textFa: 'متن خبر',
+    textEn: 'The text',
+    regions: [],
+    planIds: [],
+    ownersOnly: false,
+    startsAt: new Date(Date.now() - 60_000),
+    endsAt: null,
+    ...change,
+  });
+  const draft = (change?: Partial<AnnouncementInput>) =>
+    as('support', (scope) => saveAnnouncement(scope, null, input(change)));
+  const publish = (id: string) =>
+    as('support', (scope) => publishAnnouncement(scope, id, proofOf('support')));
+  const seenBy = async (id: string, userId: string) =>
+    (await inPlace(id, userId, announcementsFor)).map((row) => row.id);
+
+  it('reach the audience only after publishing, until read or withdrawn', async () => {
+    const [here, abroad] = [await newPlace('iran'), await newPlace('international')];
+    const colleague = await newMember(owner, here.id, { role: 'seller' });
+    const all = await draft({ regions: ['iran'], planIds: [FREE] });
+    expect(await seenBy(here.id, here.boss)).toEqual([]);
+    await publish(all);
+    expect(await seenBy(here.id, here.boss)).toEqual([all]);
+    expect(await seenBy(here.id, colleague)).toEqual([all]);
+    expect(await seenBy(abroad.id, abroad.boss)).toEqual([]);
+
+    // Reading is of one person. The other one still sees it.
+    await inPlace(here.id, here.boss, (scope) => markRead(scope, all));
+    await inPlace(here.id, here.boss, (scope) => markRead(scope, all));
+    expect(await seenBy(here.id, here.boss)).toEqual([]);
+    expect(await seenBy(here.id, colleague)).toEqual([all]);
+    await expect(inPlace(abroad.id, abroad.boss, (scope) => markRead(scope, all))).rejects.toThrow(
+      'not_found',
+    );
+    const page = await as('finance', (scope) => readAnnouncement(scope, all));
+    expect(page).toMatchObject({ reads: 1, state: 'shown', canEdit: false });
+    expect(page.audience).toBeGreaterThanOrEqual(1);
+
+    await as('support', (scope) => withdrawAnnouncement(scope, all, proofOf('support')));
+    expect(await seenBy(here.id, colleague)).toEqual([]);
+    await expect(publish(all)).rejects.toThrow('announcement.published');
+  });
+
+  it('for owners only, other people of the business do not see or mark them', async () => {
+    const { id, boss } = await newPlace();
+    const seller = await newMember(owner, id, { role: 'seller' });
+    const announcement = await draft({ ownersOnly: true, kind: 'important' });
+    await publish(announcement);
+    expect(await seenBy(id, boss)).toEqual([announcement]);
+    expect(await seenBy(id, seller)).toEqual([]);
+    await expect(inPlace(id, seller, (scope) => markRead(scope, announcement))).rejects.toThrow(
+      'not_found',
+    );
+  });
+
+  it('what has not begun or is over is not shown, and the important comes first', async () => {
+    const { id, boss } = await newPlace();
+    const hour = 3_600_000;
+    await publish(await draft({ startsAt: new Date(Date.now() + hour) }));
+    const news = await draft();
+    const important = await draft({ kind: 'important', startsAt: new Date(Date.now() - hour) });
+    await publish(news);
+    await publish(important);
+    expect(await seenBy(id, boss)).toEqual([important, news]);
+    const over = await draft({
+      startsAt: new Date(Date.now() - 2 * hour),
+      endsAt: new Date(Date.now() - hour),
+    });
+    await expect(publish(over)).rejects.toThrow('announcement.end');
+    const { rows } = await as('technical', listAnnouncements);
+    expect(rows.map(({ state }) => state)).toEqual(['draft', 'shown', 'shown', 'planned']);
+  });
+
+  it('are refused without the right, a proof, a text, or after publishing', async () => {
+    const id = await draft();
+    await expect(as('finance', (scope) => saveAnnouncement(scope, null, input()))).rejects.toThrow(
+      'access.denied',
+    );
+    await expect(as('support', (scope) => publishAnnouncement(scope, id))).rejects.toThrow(
+      'proof.needed',
+    );
+    await expect(draft({ titleFa: ' ' })).rejects.toThrow('announcement.titleFa');
+    await expect(draft({ textEn: 'x'.repeat(501) })).rejects.toThrow('announcement.textEn');
+    await expect(draft({ endsAt: new Date(0) })).rejects.toThrow('announcement.end');
+    await expect(draft({ planIds: [crypto.randomUUID()] })).rejects.toThrow('not_found');
+    await publish(id);
+    await expect(
+      as('support', (scope) => saveAnnouncement(scope, id, input({ textFa: 'دیگر' }))),
+    ).rejects.toThrow('announcement.published');
+  });
+});
+
+describe('settings and health', () => {
+  it('the contact is saved and every business reads it', async () => {
+    const { id, boss } = await newPlace();
+    expect(await inPlace(id, boss, supportContact)).toEqual({ phone: null, email: null });
+    const save = (typed: { phone: string; email: string }, role: PlatformRole = 'technical') =>
+      as(role, (scope) => saveContact(scope, typed, proofOf(role)));
+    await save({ phone: '۰۲۱ ۸۸۷۷ ۶۶۵۵', email: '' });
+    await save({ phone: '۰۲۱ ۸۸۷۷ ۶۶۵۵', email: 'help@example.com' });
+    expect(await inPlace(id, boss, supportContact)).toEqual({
+      phone: '+982188776655',
+      email: 'help@example.com',
+    });
+    expect((await as('owner', readSettings)).changed?.by).toBe('Test');
+    await expect(save({ phone: '12', email: '' })).rejects.toThrow('setting.phone');
+    await expect(save({ phone: '', email: 'x' })).rejects.toThrow('setting.email');
+    await expect(save({ phone: '', email: ' ' })).rejects.toThrow('setting.contact_empty');
+    await expect(save({ phone: '', email: 'a@example.com' }, 'support')).rejects.toThrow(
+      'access.denied',
+    );
+    await expect(as('finance', readSettings)).rejects.toThrow('access.denied');
+  });
+
+  it('health shows states and numbers, but no address and no name of a computer', async () => {
+    const page = await as('technical', readHealth);
+    expect(page.services).toEqual({ database: 'ok', redis: 'ok', storage: 'ok' });
+    expect(page.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(JSON.stringify(page)).not.toMatch(/127\.0\.0\.1|localhost|:\/\//);
+    await expect(as('finance', readHealth)).rejects.toThrow('access.denied');
+  });
+
+  it('reads the sign of life and the queues of the workers', async () => {
+    const prefix = newPrefix();
+    const redis = new Redis(redisUrl);
+    try {
+      expect(await workerState(redisUrl, prefix)).toEqual({
+        workers: 0,
+        lastSeenAt: null,
+        queues: null,
+      });
+      const at = '2026-12-24T08:00:00.000Z';
+      await redis.set(heartbeatKey(prefix, 'secret-host'), at, 'EX', 20);
+      const queues = [{ name: 'maintenance', waiting: 1, active: 2, delayed: 3, failed: 4 }];
+      await redis.set(queueCountsKey(prefix), JSON.stringify(queues), 'EX', 20);
+      const state = await workerState(redisUrl, prefix);
+      expect(state).toEqual({ workers: 1, lastSeenAt: new Date(at), queues });
+      expect(JSON.stringify(state)).not.toContain('secret-host');
+    } finally {
+      redis.disconnect();
+      await removeKeys(prefix);
+    }
+    const nobody = Object.assign(new URL(redisUrl), { port: '1' }).href;
+    expect(await workerState(nobody, prefix)).toBeNull();
+  });
+});
+
+it('a customer of a new business has no subscription problem on the page', async () => {
+  const { id } = await newPlace('international');
+  const page = await as('owner', (scope) => readBusiness(scope, id));
+  expect(page.subscription?.planId).toBe(FREE);
+});

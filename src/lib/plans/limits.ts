@@ -4,7 +4,12 @@ import { AppError } from '@/lib/errors';
 import { currentPlan } from './current';
 
 /** What a plan limits. A later module adds its name here and its values in a migration. */
-export type LimitName = 'users';
+export const LIMITS = ['users'] as const;
+export type LimitName = (typeof LIMITS)[number];
+export const isLimitName = (name: string): name is LimitName =>
+  (LIMITS as readonly string[]).includes(name);
+/** More than any business needs. Whoever wants more takes "without a limit". */
+export const MAX_LIMIT = 1_000_000;
 
 /** How many are allowed now; null means without a limit. Nobody reads the tables besides this. */
 export async function limitOf(scope: TenantScope, name: LimitName): Promise<number | null> {

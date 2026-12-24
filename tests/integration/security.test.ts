@@ -42,7 +42,7 @@ const make = (limits: Partial<Limits> = {}) =>
   });
 
 beforeAll(async () => {
-  startAt(720);
+  startAt(700);
   owner = await connect('owner');
   db = testDatabase(10);
   // Other tests leave keys that this master key does not open.

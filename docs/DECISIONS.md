@@ -137,3 +137,18 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-24 · Finished invitations stay; one waiting per number. · An old one of another branch blocked a new one. · Index Invitation_one_waiting.
 - 2026-12-24 · The account of the last owner of an active business does not close; suspend the business or add an owner first. · Nobody could sign in there. · Trigger account_closes.
 - 2026-12-24 · `develop` is pushed after every tested batch, with the state in `docs/HANDOFF.md`, not only after a passed stage. · The owner must be able to go on with another Claude at any time. · Section 4 of `docs/MASTER.md`.
+- 2026-12-24 · An invitation to our staff never gives the owner role; an owner is a colleague raised with a second person's yes. · One stolen session makes no owner. · PLAIN_ROLES in `src/lib/platform/people/staff.ts`.
+- 2026-12-24 · Opening a closed platform owner, or a new link for one, also needs a second person, except a link made from the emergency account. · Otherwise a way around the rule; the exception saves an only owner who is locked out. · OWNER_KINDS in `src/lib/platform/people/staff.ts`.
+- 2026-12-24 · The setup link of a colleague lasts 24 hours, its value stands behind "#". · It reaches no server log. · `src/lib/platform/people/steps.ts`.
+- 2026-12-24 · The emergency account has only offline codes, cannot change or close itself, and is closed for good. · A found sheet cannot be made permanent. · `src/lib/platform/people/emergency.ts`.
+- 2026-12-24 · Last sign-in and last emergency use are read from the audit log. · Sessions are removed. · `src/lib/platform/people/staff.ts`.
+- 2026-12-24 · Accepting or opening support access needs a proof; refusing and ending do not. · Closing must be easy. · `src/lib/support/access.ts`.
+- 2026-12-24 · Who may read the audit log may also see support access; only owners decide. · Same information, no new action. · Add an action to the catalogue.
+- 2026-12-24 · One untaken open support access per business. · A double click opened two. · `openSupport()`.
+- 2026-12-24 · Only a platform owner ends a colleague's session. · A colleague could keep the owners out. · `endColleagueSession()`.
+- 2026-12-24 · No CSV export of the audit log yet. · There is no download route with its own audit entry. · Add the route with `src/lib/import/write-csv.ts`.
+- 2026-12-24 · A mass action saves its list first; the worker does one business per transaction together with its mark, with the present rights of the person who started it. · A crash never does one twice. · `src/lib/platform/business/mass.ts`.
+- 2026-12-24 · Mass actions run only in a worker with CRM_ADMIN on and CRM_ADMIN_DATABASE_URL. · Other workers need no platform access. · Pass `platform` in `src/worker/index.ts`.
+- 2026-12-24 · A flag's share is sha256(flag:business) mod 100; an own choice wins. · Same business, same answer, and a growing share keeps who is in. · `placeOf` in `src/lib/flags`.
+- 2026-12-24 · A search by phone number is sent as a form, never in an address. · Logs keep addresses. · Use a GET form.
+- 2026-12-24 · Queue numbers reach `/admin` through Redis, written by the worker. · `/admin` needs no BullMQ. · Read the queues in `health.ts`.

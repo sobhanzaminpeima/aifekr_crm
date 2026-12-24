@@ -208,6 +208,8 @@ describe('lapis, only for work that waits for a decision', () => {
     ['src/components/ui/badge.tsx', 'the badge "waiting"'],
     ['src/app/(app)/showcase/page.tsx', 'shows every badge'],
     ['src/components/agents/waiting.tsx', 'edge, count and mark of a slip or a draft'],
+    ['src/app/admin/(work)/approvals/page.tsx', 'edge of a request that waits for a second person'],
+    ['src/app/app/support-access/page.tsx', 'edge of a request that waits for the owner'],
   ]);
   const LAPIS =
     /(?<![\w-])[a-z-]+-(?:on-)?waiting(?:-soft)?(?![\w-])|--(?:on-)?waiting\b|tone=\W*waiting|\btone:\s*'waiting'/;

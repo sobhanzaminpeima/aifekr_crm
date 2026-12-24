@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { closeDatabase, database } from '@/lib/db';
+import { closeDatabase, database, platformDatabase } from '@/lib/db';
 import { parseEnv } from '@/lib/env';
 import { checkEnvOrExit } from '@/lib/env/startup';
 import { createLogger } from '@/lib/log';
@@ -12,9 +12,13 @@ checkEnvOrExit();
 
 const env = parseEnv(process.env);
 const log = createLogger(env.CRM_LOG_LEVEL).child({ process: 'worker' });
-const worker = startWorker({ db: database(), redisUrl: env.CRM_REDIS_URL, log });
+// The same condition as the door of /admin: without it nobody can begin a mass action.
+const platform =
+  env.CRM_ADMIN === 'on' && env.CRM_ADMIN_DATABASE_URL ? platformDatabase() : undefined;
+const worker = startWorker({ db: database(), platform, redisUrl: env.CRM_REDIS_URL, log });
 stopOnSignal(log, async () => {
   const complete = await worker.stop();
+  await platform?.close();
   await closeDatabase();
   return complete;
 });
