@@ -193,6 +193,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           <div>
             {plan.retiredAt ? (
               <ProvedDialog
+                key="offer"
                 staff={staff}
                 here={here}
                 label={t('platformBusiness.plans.offer')}
@@ -204,6 +205,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               />
             ) : (
               <ProvedDialog
+                key="retire"
                 staff={staff}
                 here={here}
                 label={t('platformBusiness.plans.retire')}

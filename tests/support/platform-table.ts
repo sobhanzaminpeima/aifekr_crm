@@ -44,5 +44,5 @@ support.enter            x  x  -  x
 support.end_other        x  -  -  -
 security.view            x  -  -  x
 audit.view               x  -  -  x
-security.end_session     x  -  -  x  proof
+security.end_session     x  -  -  -  proof
 `;

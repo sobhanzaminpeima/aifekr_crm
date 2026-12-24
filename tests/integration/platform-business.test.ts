@@ -134,13 +134,19 @@ describe('finding a business', () => {
     expect(await find(phone.slice(0, -2))).toEqual([]);
   });
 
-  it('filters by status and plan, and goes on where the page ended', async () => {
+  it('filters by status, plan, region and subscription, and goes on where the page ended', async () => {
     const { id } = await newPlace();
     const rows = async (filter: Parameters<typeof listBusinesses>[1]) =>
       (await as('support', (scope) => listBusinesses(scope, filter))).rows.map((row) => row.id);
     expect(await rows({ search: id, status: 'active', planId: PLAN.free })).toEqual([id]);
     expect(await rows({ search: id, status: 'suspended' })).toEqual([]);
     expect(await rows({ search: id, planId: PLAN.basic })).toEqual([]);
+    const [own] = (await as('support', (scope) => listBusinesses(scope, { search: id }))).rows;
+    const { region, subscriptionStatus } = own!;
+    expect(await rows({ search: id, region, subscription: subscriptionStatus! })).toEqual([id]);
+    const elsewhere = region === 'iran' ? 'international' : 'iran';
+    expect(await rows({ search: id, region: elsewhere })).toEqual([]);
+    expect(await rows({ search: id, subscription: 'ended' })).toEqual([]);
     expect(await rows({ search: id, before: id })).toEqual([]);
     // Something unknown counts as no filter.
     expect(await rows({ search: id, status: 'x', planId: 'x', before: 'x' })).toEqual([id]);
@@ -321,7 +327,7 @@ describe('closing', () => {
 
   it('needs the yes of a second person for exactly this business', async () => {
     const second = await newStaff(owner, { role: 'owner' });
-    const { id } = await newPlace('الف');
+    const { id, boss } = await newPlace('الف');
     await expect(close(id, 'الف', 'support')).rejects.toThrow('access.denied');
     const other = await newPlace('ب');
     await expect(close(id, 'الف')).rejects.toThrow('approval.needed');
@@ -349,6 +355,8 @@ describe('closing', () => {
     expect(await state(id)).toBe('approved');
     await expect(close(other.id, 'ب')).rejects.toThrow('approval.needed');
     await close(id, 'الف');
+    expect(await alertsOf(boss)).toContain('business_closed');
+    expect(await alertsOf(boss)).not.toContain('business_suspended');
     const [line] = await platformLog(id, 'business.close');
     expect(line.after.approvalId).toBe(rows[0].id);
     await expect(

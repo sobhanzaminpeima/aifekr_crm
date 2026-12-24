@@ -9,6 +9,7 @@ import { NumberText } from '@/components/ui/values';
 import { getT } from '@/lib/i18n/server';
 import { mayPlatform } from '@/lib/platform/actions';
 import { listBusinesses, type BusinessList } from '@/lib/platform/business/look';
+import { SUBSCRIPTION_STATUSES } from '@/lib/platform/business/plan';
 import { requirePlatform } from '@/lib/platform/server';
 import { search } from './actions';
 import { one, wayOf, type Query } from './pages';
@@ -21,13 +22,21 @@ export default async function BusinessesPage({ searchParams }: { searchParams: Q
   const staff = await requirePlatform('business.view');
   const t = await getT();
   const params = await searchParams;
-  const filter = { q: one(params.q), status: one(params.status), plan: one(params.plan) };
+  const filter = {
+    q: one(params.q),
+    status: one(params.status),
+    plan: one(params.plan),
+    region: one(params.region),
+    subscription: one(params.subscription),
+  };
   const way = wayOf('/admin/businesses', filter, one(params.way));
   const { found } = await read(staff, (scope) =>
     listBusinesses(scope, {
       search: filter.q,
       status: filter.status,
       planId: filter.plan,
+      region: filter.region,
+      subscription: filter.subscription,
       before: way.cursor,
     }),
   );
@@ -79,6 +88,30 @@ export default async function BusinessesPage({ searchParams }: { searchParams: Q
           defaultValue={filter.plan}
           placeholder={t('platformBusiness.all')}
           options={plans.map((plan) => ({ value: plan.id, label: planName(t, plan) }))}
+          required
+        />
+        <SelectField
+          key={`region-${filter.region}`}
+          name="region"
+          label={t('business.fields.region')}
+          defaultValue={filter.region}
+          placeholder={t('platformBusiness.all')}
+          options={(['iran', 'international'] as const).map((value) => ({
+            value,
+            label: t(`business.regions.${value}`),
+          }))}
+          required
+        />
+        <SelectField
+          key={`subscription-${filter.subscription}`}
+          name="subscription"
+          label={t('platformBusiness.plan.status')}
+          defaultValue={filter.subscription}
+          placeholder={t('platformBusiness.all')}
+          options={SUBSCRIPTION_STATUSES.map((value) => ({
+            value,
+            label: t(`platformBusiness.plan.statuses.${value}`),
+          }))}
           required
         />
       </SearchForm>

@@ -86,6 +86,9 @@ const visitor = async (browser: Browser) =>
   (await browser.newContext({ baseURL: APP, viewport: PHONE })).newPage();
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 async function good(page: Page) {
+  // A page arrives in pieces. Before its heading and its title are there, axe measures the skeleton.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(page).toHaveTitle(/./);
   await expectAccessible(page);
   await expectNoSideScroll(page);
 }
@@ -163,6 +166,9 @@ test('support is inside a clear frame, until the owner ends it', async () => {
 
   await button(boss, /^بستن دسترسی/).click();
   await agree(boss, 'بستن دسترسی');
+  // While the question is open, the page behind it is hidden from getByRole(), so the line would
+  // seem to be gone before anything has happened.
+  await expect(boss.getByRole('alertdialog')).toHaveCount(0);
   await expect(boss.getByRole('region', { name: 'دسترسی باز پشتیبانی' })).toHaveCount(0);
   await helper.reload();
   await expect(helper.getByRole('heading', { name: 'این دسترسی باز نیست' })).toBeVisible();

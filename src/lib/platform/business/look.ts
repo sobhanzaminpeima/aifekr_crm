@@ -1,5 +1,5 @@
 import { MODULES, type ModuleName } from '@/lib/business/modules';
-import type { BusinessStatus, OwnerRow, PlatformScope } from '@/lib/db';
+import type { BusinessStatus, OwnerRow, PlatformScope, Region } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { isCurrency } from '@/lib/money/currency';
 import { money } from '@/lib/money/money';
@@ -9,6 +9,7 @@ import { mayPlatform, type PlatformAction } from '@/lib/platform/actions';
 import { authorizePlatform } from '@/lib/platform/authorize';
 import { cleanLine } from '@/lib/text/normalize';
 import { isId } from './open';
+import { SUBSCRIPTION_STATUSES } from './plan';
 import { closingState } from './status';
 
 export const PAGE = 50;
@@ -16,7 +17,16 @@ const HISTORY = 20;
 const NOTES = 100;
 const STATUSES: readonly string[] = ['active', 'suspended', 'closed'];
 
-export type BusinessFilter = { search?: string; status?: string; planId?: string; before?: string };
+const REGIONS: readonly string[] = ['iran', 'international'];
+
+export type BusinessFilter = {
+  search?: string;
+  status?: string;
+  planId?: string;
+  region?: string;
+  subscription?: string;
+  before?: string;
+};
 
 /** A number in any writing becomes the exact one; everything else is a part of a name, or an id. */
 function searchFor(typed: string): string {
@@ -27,11 +37,14 @@ function searchFor(typed: string): string {
 /** One page of the customers, newest first. Something else than a known filter counts as none. */
 export async function listBusinesses(scope: PlatformScope, filter: BusinessFilter) {
   await authorizePlatform(scope, 'business.view');
-  const { search = '', status = '', planId = '', before = '' } = filter;
+  const { search = '', status = '', planId = '', region = '', subscription = '' } = filter;
+  const { before = '' } = filter;
   const rows = await scope.businesses({
     search: searchFor(search),
     status: STATUSES.includes(status) ? (status as BusinessStatus) : undefined,
     planId: isId(planId) ? planId : undefined,
+    region: REGIONS.includes(region) ? (region as Region) : undefined,
+    subscription: SUBSCRIPTION_STATUSES.find((one) => one === subscription),
     before: isId(before) ? before : undefined,
     limit: PAGE + 1,
   });

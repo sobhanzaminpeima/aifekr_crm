@@ -89,6 +89,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
         <div>
           {state === 'draft' ? (
             <ProvedDialog
+              key="publish"
               staff={staff}
               here={here}
               variant="primary"
@@ -101,6 +102,7 @@ export default async function AnnouncementPage({ params }: { params: Promise<{ i
             />
           ) : (
             <ProvedDialog
+              key="withdraw"
               staff={staff}
               here={here}
               label={t('platformBusiness.announce.withdraw')}

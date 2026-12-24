@@ -75,6 +75,9 @@ test.afterAll(async () => {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const field = (page: Page, name: string) => page.getByRole('textbox', { name });
 async function good(page: Page) {
+  // A page arrives in pieces. Before its heading and its title are there, axe measures the skeleton.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(page).toHaveTitle(/./);
   await expectAccessible(page);
   await expectNoSideScroll(page);
 }

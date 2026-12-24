@@ -1,3 +1,4 @@
+import { globSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ADMIN_ENTRIES, adminMenuOf, type AdminEntry } from '@/app/admin/(work)/menu';
@@ -6,7 +7,7 @@ import { isInside, parseNetworks } from '@/lib/http/networks';
 import { createTranslate, type MessageKey } from '@/lib/i18n/translate';
 import { infoOfPlatform, mayPlatform, PLATFORM_ACTIONS } from '@/lib/platform/actions';
 import type { PlatformAlertKind } from '@/lib/platform/alerts';
-import { createDoor, isAdminPath } from '@/lib/platform/door';
+import { createDoor, isAdminPath, isUnknownPage, NOWHERE, PAGES } from '@/lib/platform/door';
 import { isTypedRight } from '@/lib/text/typed';
 import { messagesOf } from '@/messages';
 import { PLATFORM_COLUMNS, PLATFORM_TABLE } from '../support/platform-table';
@@ -259,4 +260,23 @@ it('a typed confirmation takes every kind of digit, but nothing else', () => {
   expect(isTypedRight('  کافه   رز ', 'کافه رز')).toBe(true);
   for (const typed of ['', 'کافه', 'کافه رزا']) expect(isTypedRight(typed, 'کافه رز')).toBe(false);
   expect(isTypedRight('', '')).toBe(false);
+});
+
+describe('an unknown page', () => {
+  it('knows the first part of every page, except /admin', () => {
+    const found = globSync('src/app/**/{page.tsx,page.preview.tsx,route.ts}')
+      .map((file) => file.replaceAll('\\', '/').split('/').slice(2, -1))
+      .map((parts) => parts.filter((part) => !part.startsWith('('))[0] ?? '');
+    const known = [...new Set(found)].filter((name) => name !== 'admin' && name !== 'api');
+    expect(known.toSorted()).toEqual([...PAGES].toSorted());
+  });
+
+  it('is told apart from a known one by the first part only', () => {
+    for (const path of ['/x', '/apps', '/there-is-nothing/app']) {
+      expect(isUnknownPage(path), path).toBe(true);
+    }
+    for (const path of ['/', NOWHERE, '/app', '/app/nothing', '/signin/code']) {
+      expect(isUnknownPage(path), path).toBe(false);
+    }
+  });
 });

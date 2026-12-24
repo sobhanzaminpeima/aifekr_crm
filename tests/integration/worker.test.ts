@@ -323,40 +323,49 @@ describe('a real worker process', () => {
 });
 
 describe('a service goes away and comes back', () => {
-  it('Redis: events go on, and jobs and the heartbeat continue afterwards', async () => {
-    const proxy = await startProxy(redisUrl);
-    clean.push(proxy.close);
-    let runs = 0;
-    const tick: JobDefinition = {
-      name: 'tick',
-      queue: 'maintenance',
-      everyMs: 100,
-      data: z.strictObject({}),
-      run: async () => void (runs += 1),
-    };
-    const { lines, stop } = start({
-      redisUrl: proxy.url,
-      jobs: [tick],
-      events: [testEvent('test.fast', async () => {})],
-    });
-    const redis = new Redis(redisUrl);
-    clean.push(() => redis.disconnect());
-    await until(() => expect(runs).toBeGreaterThan(0));
-    await until(async () => expect(await redis.exists(heartbeatKey(prefix))).toBe(1));
+  it(
+    'Redis: events go on, and jobs and the heartbeat continue afterwards',
+    { timeout: 90_000 },
+    async () => {
+      const proxy = await startProxy(redisUrl);
+      clean.push(proxy.close);
+      let runs = 0;
+      const tick: JobDefinition = {
+        name: 'tick',
+        queue: 'maintenance',
+        everyMs: 100,
+        data: z.strictObject({}),
+        run: async () => void (runs += 1),
+      };
+      const { lines, stop } = start({
+        redisUrl: proxy.url,
+        jobs: [tick],
+        events: [testEvent('test.fast', async () => {})],
+      });
+      const redis = new Redis(redisUrl);
+      clean.push(() => redis.disconnect());
+      await until(() => expect(runs).toBeGreaterThan(0));
+      await until(async () => expect(await redis.exists(heartbeatKey(prefix))).toBe(1));
 
-    proxy.cutLine();
-    await until(() => expect(lines.some((l) => l.msg === 'Redis does not answer')).toBe(true));
-    const { eventId } = await addEvent(db, a, 'test.fast');
-    await untilStatus(eventId, 'done');
-    await redis.del(heartbeatKey(prefix));
+      proxy.cutLine();
+      await until(() => expect(lines.some((l) => l.msg === 'Redis does not answer')).toBe(true));
+      const { eventId } = await addEvent(db, a, 'test.fast');
+      await untilStatus(eventId, 'done');
+      await redis.del(heartbeatKey(prefix));
 
-    const before = runs;
-    proxy.join();
-    await until(() => expect(runs).toBeGreaterThan(before + 1));
-    await until(async () => expect(await redis.exists(heartbeatKey(prefix))).toBe(1));
-    expect(await stop()).toBe(true);
-    expect(await redis.exists(heartbeatKey(prefix))).toBe(0);
-  });
+      const before = runs;
+      proxy.join();
+      // Usually under a second. A job whose answer was lost with the line comes back only when BullMQ
+      // looks for stalled ones, which it does every 30 seconds.
+      await vi.waitFor(() => expect(runs).toBeGreaterThan(before + 1), {
+        timeout: 45_000,
+        interval: 20,
+      });
+      await until(async () => expect(await redis.exists(heartbeatKey(prefix))).toBe(1));
+      expect(await stop()).toBe(true);
+      expect(await redis.exists(heartbeatKey(prefix))).toBe(0);
+    },
+  );
 
   it('Redis is away during the stop: the worker still ends', async () => {
     const proxy = await startProxy(redisUrl);

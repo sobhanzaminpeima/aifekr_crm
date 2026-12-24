@@ -374,6 +374,12 @@ describe('settings and health', () => {
   it('health shows states and numbers, but no address and no name of a computer', async () => {
     const page = await as('technical', readHealth);
     expect(page.services).toEqual({ database: 'ok', redis: 'ok', storage: 'ok' });
+    // The same numbers as the table itself has.
+    const { rows } = await owner.query(
+      `select count(*) as total, min("nextAttemptAt") as oldest from "OutboxEvent"
+       where "status" in ('pending', 'processing')`,
+    );
+    expect(page.waitingEvents).toEqual({ total: Number(rows[0].total), oldest: rows[0].oldest });
     expect(page.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(JSON.stringify(page)).not.toMatch(/127\.0\.0\.1|localhost|:\/\//);
     await expect(as('finance', readHealth)).rejects.toThrow('access.denied');

@@ -43,7 +43,7 @@ export const PLATFORM_ACTIONS = {
   'flag.edit': { roles: ['owner', 'technical'], proof: true },
   'announcement.view': { roles: ALL },
   'announcement.edit': { roles: ['owner', 'support'] },
-  /** A message to many. Taking it back needs only announcement.edit. */
+  /** A message to many. Taking it back, too: it disappears for everybody at once. */
   'announcement.publish': { roles: ['owner', 'support'], proof: true },
   'setting.view': { roles: ['owner', 'technical'] },
   'setting.edit': { roles: ['owner', 'technical'], proof: true },
@@ -57,8 +57,8 @@ export const PLATFORM_ACTIONS = {
   'support.end_other': { roles: ['owner'] },
   'security.view': { roles: ['owner', 'technical'] },
   'audit.view': { roles: ['owner', 'technical'] },
-  /** Ends sessions of customers or of our people. */
-  'security.end_session': { roles: ['owner', 'technical'], proof: true },
+  /** Ends the sessions of a colleague. */
+  'security.end_session': { roles: ['owner'], proof: true },
 } as const satisfies Record<string, Info>;
 
 export type PlatformAction = keyof typeof PLATFORM_ACTIONS;

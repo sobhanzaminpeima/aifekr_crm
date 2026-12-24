@@ -83,7 +83,7 @@ describe('a new business', () => {
     const { userId } = await newPerson();
     const make = (change: object) => createBusiness(db, { userId, ...NEW, ...change });
     await expect(make({ name: '\u200c ' })).rejects.toThrow('business.name');
-    await expect(make({ branch: 'x'.repeat(101) })).rejects.toThrow('business.name');
+    await expect(make({ branch: 'x'.repeat(101) })).rejects.toThrow('business.branch');
     await expect(make({ industry: 'constructor' })).rejects.toThrow('business.industry');
     await expect(make({ userId: await db.newId() })).rejects.toThrow('active person');
     await owner.query(`update "User" set "status" = 'disabled' where "id" = $1`, [userId]);

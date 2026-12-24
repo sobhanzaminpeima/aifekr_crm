@@ -80,6 +80,9 @@ test.afterAll(async () => {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const inDialog = (page: Page) => page.getByRole('alertdialog').or(page.getByRole('dialog'));
 async function good(page: Page) {
+  // A page arrives in pieces. Before its heading and its title are there, axe measures the skeleton.
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(page).toHaveTitle(/./);
   await expectAccessible(page);
   await expectNoSideScroll(page);
 }
@@ -157,6 +160,7 @@ test('an announcement: draft, preview, publish, withdraw', async ({ page }) => {
   await button(page, 'انتشار').click();
   await inDialog(page).getByRole('button', { name: 'انتشار' }).click();
   await expect(page.getByText('در حال نمایش')).toBeVisible();
+  await expect(inDialog(page)).toHaveCount(0);
   await button(page, 'برداشتن اطلاعیه').click();
   await inDialog(page).getByRole('button', { name: 'برداشتن اطلاعیه' }).click();
   await expect(page.getByText('برداشته‌شده')).toBeVisible();

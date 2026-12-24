@@ -136,6 +136,8 @@ export const support = {
       change_place: 'The role or access of a colleague was changed',
       close_access: 'The access of a colleague was closed',
       open_access: 'The access of a colleague was opened again',
+      account_close: 'The account of a colleague was closed by support',
+      account_open: 'The account of a colleague was opened again by support',
     },
     invitation: {
       send: 'A colleague was invited',

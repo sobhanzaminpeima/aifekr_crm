@@ -15,9 +15,9 @@ export type NewBusiness = {
   branch: string;
 };
 
-/** The names as they are saved. Throws "business.name" or "business.industry". */
+/** The names as they are saved. Throws "business.name", "business.branch" or "business.industry". */
 export function checkBusiness({ name, branch, industry }: Omit<NewBusiness, 'userId' | 'region'>) {
-  const names = { name: cleanName(name), branch: cleanName(branch) };
+  const names = { name: cleanName(name), branch: cleanName(branch, 'business.branch') };
   if (!isIndustry(industry)) throw new AppError('business.industry');
   return names;
 }

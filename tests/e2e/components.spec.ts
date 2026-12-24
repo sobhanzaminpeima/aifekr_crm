@@ -68,6 +68,8 @@ test('menu: arrows, Escape, choice', async ({ page }) => {
   await expect(opener).toBeFocused();
 
   await page.keyboard.press('Enter');
+  // The menu takes the keys only once it is there.
+  await expect(page.getByRole('menuitem', { name: texts.overlays.menuEdit })).toBeFocused();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(page.getByText(texts.overlays.deleted)).toBeVisible();

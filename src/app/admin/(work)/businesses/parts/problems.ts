@@ -11,6 +11,7 @@ const TABLE: readonly (readonly [code: string, text: Name, field?: string])[] = 
   ['business.no_subscription', 'no_subscription'],
   ['business.typed', 'typed', 'typed'],
   ['business.name', 'name', 'name'],
+  ['business.branch', 'branch', 'branch'],
   ['business.industry', 'industry', 'industry'],
   ['business.phone', 'phone', 'phone'],
   ['business.owner', 'owner', 'owner'],

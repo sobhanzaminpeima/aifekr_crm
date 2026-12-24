@@ -80,6 +80,8 @@ export type BusinessSearch = {
   search?: string;
   status?: BusinessStatus;
   planId?: string;
+  region?: Region;
+  subscription?: 'trial' | 'active' | 'past_due' | 'ended';
   /** The last id of the page before. */
   before?: string;
   limit: number;
@@ -95,7 +97,12 @@ export type AccountRow = {
   lastSeenAt: Date | null;
 };
 export type OwnerAlert =
-  'support_requested' | 'support_ended' | 'business_suspended' | 'business_opened' | 'plan_changed';
+  | 'support_requested'
+  | 'support_ended'
+  | 'business_suspended'
+  | 'business_closed'
+  | 'business_opened'
+  | 'plan_changed';
 
 export type PlatformScope = Readonly<{
   actor: Actor;
@@ -109,6 +116,8 @@ export type PlatformScope = Readonly<{
   secondPersonExists: () => Promise<boolean>;
   businesses: (search: BusinessSearch) => Promise<BusinessRow[]>;
   owners: (businessId: string) => Promise<OwnerRow[]>;
+  /** Events that wait to be sent, over all businesses, and since when the oldest one is due. */
+  waitingEvents: () => Promise<{ total: number; oldest: Date | null }>;
   /** A person by the exact number in E.164. */
   account: (phone: string) => Promise<AccountRow | null>;
   /**
@@ -227,17 +236,31 @@ export function createPlatform(prisma: PrismaClient) {
         const [row] = await tx.$queryRaw<{ yes: boolean }[]>`select second_person_exists() as yes`;
         return row!.yes;
       },
-      businesses: ({ search = '', status, planId, before, limit }: BusinessSearch) =>
+      businesses: ({
+        search = '',
+        status,
+        planId,
+        region,
+        subscription,
+        before,
+        limit,
+      }: BusinessSearch) =>
         tx.$queryRaw<BusinessRow[]>`
           select "id"::text, "name", "region"::text, "industry", "status"::text, "createdAt",
             "planId"::text, "planCode", "subscriptionStatus"::text, "endsAt", "members", "branches",
             "lastSeenAt"
           from platform_businesses(${search}, ${status ?? null}::"BusinessStatus",
-            ${planId ?? null}::uuid, ${before ?? null}::uuid, ${limit}::int)`,
+            ${planId ?? null}::uuid, ${before ?? null}::uuid, ${limit}::int,
+            ${region ?? null}::"Region", ${subscription ?? null}::"SubscriptionStatus")`,
       owners: (businessId: string) =>
         tx.$queryRaw<OwnerRow[]>`
           select "userId"::text, "name", "phone", "status"::text
           from business_owners(${businessId}::uuid)`,
+      waitingEvents: async () => {
+        const [row] = await tx.$queryRaw<{ total: bigint; oldest: Date | null }[]>`
+          select "total", "oldest" from waiting_outbox_events()`;
+        return { total: Number(row!.total), oldest: row!.oldest };
+      },
       account: async (phone: string) => {
         const [row] = await tx.$queryRaw<AccountRow[]>`
           select "userId"::text, "name", "status"::text, "createdAt", "businesses", "owns",

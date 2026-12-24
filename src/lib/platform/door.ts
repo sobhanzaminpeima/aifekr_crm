@@ -20,6 +20,19 @@ export function isAdminPath(path: string): boolean {
   return /^[/\\]+admin(?:[/\\?]|$)/i.test(plain);
 }
 
+/** The first part of the address of every page. A test compares it with the folders of src/app. */
+export const PAGES: readonly string[] = ['', 'app', 'invite', 'preview', 'showcase', 'signin'];
+/** The address that stands for all unknown ones. */
+export const NOWHERE = '/there-is-no-such-page';
+
+/**
+ * No page begins like this. Next.js names the page that it really shows in a header of the answer.
+ * So every unknown address is led to the same place as a closed /admin, and nobody can tell them apart.
+ * Not the place itself: that would never end.
+ */
+export const isUnknownPage = (path: string): boolean =>
+  path !== NOWHERE && !PAGES.includes(path.split('/')[1] ?? '');
+
 /**
  * The first door of /admin, before any page or action of it. Closed: the answer is the one of a page
  * that does not exist. It is open only when CRM_ADMIN is on, CRM_ADMIN_DATABASE_URL is there, and the

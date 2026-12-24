@@ -37,12 +37,14 @@ beforeAll(async () => {
         values (v_id, '${NAME}' || i, case when i % 4 = 0 then 'iran' else 'international' end::"Region");
       insert into "Subscription" ("businessId", "planId", "status") values (v_id, '${FREE}', 'active');
       insert into "Membership" ("businessId", "userId", "role") values (v_id, v_user, 'owner');
+      insert into "Branch" ("businessId", "name", "createdByType", "createdById")
+        values (v_id, 'Main', 'system', 'test');
       insert into generated values (v_id, v_user);
     end loop;`);
   // A session belongs to no business, so row-level security wants none here.
   await owner.query(`insert into "Session" ("userId", "currentBusinessId", "expiresAt")
     select g."user", g."id", now() + interval '1 day' from generated g, generate_series(1, 2)`);
-  for (const table of ['Session', 'Business', 'Subscription', 'Membership', 'User']) {
+  for (const table of ['Session', 'Business', 'Subscription', 'Membership', 'Branch', 'User']) {
     await owner.query(`analyze "${table}"`);
   }
 }, 120_000);
@@ -56,6 +58,7 @@ afterAll(async () => {
     for v_id in select "id" from generated loop
       perform set_config('app.tenant_id', v_id::text, true);
       delete from "Membership" where "businessId" = v_id;
+      delete from "Branch" where "businessId" = v_id;
       delete from "Subscription" where "businessId" = v_id;
       delete from "Business" where "id" = v_id;
     end loop;
@@ -141,6 +144,8 @@ it('what the pages read goes along an index, never through whole tables', async 
       .replaceAll('p_status', 'null::"BusinessStatus"')
       .replaceAll(/p_plan\b/g, 'null::uuid')
       .replaceAll('p_before', 'null::uuid')
+      .replaceAll('p_region', 'null::"Region"')
+      .replaceAll('p_subscription', 'null::"SubscriptionStatus"')
       .replaceAll('p_limit', '51');
     await owner.query('set local role crm_definer');
     const plan = (await owner.query(`explain (analyze, buffers) ${body}`)).rows

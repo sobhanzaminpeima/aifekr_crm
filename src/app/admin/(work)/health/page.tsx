@@ -18,7 +18,7 @@ export default async function HealthPage() {
   const { found } = await read(staff, readHealth);
   if (!found) return null;
   const t = await getT();
-  const { services, worker, deadEvents, version } = found;
+  const { services, worker, waitingEvents, deadEvents, version } = found;
   const works = (isWell: boolean) => (
     <Badge tone={isWell ? 'success' : 'danger'}>
       {t(isWell ? 'platformBusiness.health.works' : 'platformBusiness.health.down')}
@@ -62,6 +62,14 @@ export default async function HealthPage() {
         title={t('platformBusiness.health.events')}
         text={t('platformBusiness.health.eventsText')}
       >
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {t('platformBusiness.health.waiting', { count: waitingEvents.total })}
+          {waitingEvents.oldest && (
+            <span>
+              {t('platformBusiness.health.oldest')} <When at={waitingEvents.oldest} t={t} />
+            </span>
+          )}
+        </p>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           {deadEvents === null
             ? t('platformBusiness.unknown')

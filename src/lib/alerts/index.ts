@@ -44,6 +44,7 @@ export type Alerts = {
   support_requested: { business: string; person: string };
   support_ended: { business: string };
   business_suspended: { business: string };
+  business_closed: { business: string };
   business_opened: { business: string };
   plan_changed: { business: string; plan: string };
 };

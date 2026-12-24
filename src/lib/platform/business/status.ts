@@ -34,7 +34,7 @@ async function shut(
   const { id, own } = business;
   await own.business.update({ where: { id }, data: { status }, select: { id: true } });
   const supportEnded = await endSupportIn(scope, id);
-  await scope.alertOwners(id, 'business_suspended', {});
+  await scope.alertOwners(id, `business_${status}`, {});
   await writeBoth(scope, business, {
     action: status === 'closed' ? 'business.close' : 'business.suspend',
     before: { status: business.status },

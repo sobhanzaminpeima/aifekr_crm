@@ -152,3 +152,7 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-24 · A flag's share is sha256(flag:business) mod 100; an own choice wins. · Same business, same answer, and a growing share keeps who is in. · `placeOf` in `src/lib/flags`.
 - 2026-12-24 · A search by phone number is sent as a form, never in an address. · Logs keep addresses. · Use a GET form.
 - 2026-12-24 · Queue numbers reach `/admin` through Redis, written by the worker. · `/admin` needs no BullMQ. · Read the queues in `health.ts`.
+- 2026-12-24 · Closing a colleague or changing the role withdraws their approvals and ends their support access in the database itself. · Nothing of it may outlive the right, or come back with the account. · Trigger `staff_loses_work()`.
+- 2026-12-24 · Closing the account of a customer writes a line without the reason into the log of each of their businesses. · The reason may be about another business. · `set_account_status()`.
+- 2026-12-24 · Unknown addresses are led to the same place as a closed `/admin`. · A header of Next.js told them apart. · `isUnknownPage()`; a new first folder of `src/app` goes into `PAGES`.
+- 2026-12-24 · Only a platform owner ends sessions of colleagues; the technical role lost `security.end_session`. · Matches `endColleagueSession()`. · `src/lib/platform/actions.ts`.

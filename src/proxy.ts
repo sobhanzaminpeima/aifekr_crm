@@ -5,7 +5,7 @@ import { hostCookie, sentCookie } from '@/lib/http/cookies';
 import { refusal } from '@/lib/http/request-guard';
 import { areaOf, securityHeaders } from '@/lib/http/security-headers';
 import { requestLogger } from '@/lib/log';
-import { adminDoor, isAdminPath } from '@/lib/platform/door';
+import { adminDoor, isAdminPath, isUnknownPage, NOWHERE } from '@/lib/platform/door';
 
 /** Runs before every request, also for files and unknown addresses. Without a matcher, on purpose. */
 export async function proxy(request: NextRequest) {
@@ -35,7 +35,10 @@ export async function proxy(request: NextRequest) {
   passed.set('x-path', request.nextUrl.pathname + request.nextUrl.search);
   const init = { request: { headers: passed }, headers };
   // Closed: exactly the page that every unknown address gets.
-  if (isClosed) return NextResponse.rewrite(new URL('/there-is-no-such-page', request.url), init);
+  const isUnknown = area === 'page' && !isAdmin && isUnknownPage(request.nextUrl.pathname);
+  if (isClosed || (isUnknown && request.method === 'GET')) {
+    return NextResponse.rewrite(new URL(NOWHERE, request.url), init);
+  }
   const answer = NextResponse.next(init);
 
   // Only here can a page answer with a new cookie. The page itself still works with the older token.

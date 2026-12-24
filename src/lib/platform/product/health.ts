@@ -76,6 +76,7 @@ export async function readHealth(scope: PlatformScope) {
     ok,
     services,
     worker: await workerState(parseEnv(process.env).CRM_REDIS_URL, REDIS_PREFIX),
+    waitingEvents: await scope.waitingEvents(),
     // Events of businesses that failed too often and wait for somebody.
     deadEvents: await database()
       .deadOutboxEvents(1)

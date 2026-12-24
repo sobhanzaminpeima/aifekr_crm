@@ -11,7 +11,18 @@ import { dayIn, partsOf } from '@/lib/time';
 const BOTH = '01900000-0000-7000-8000-000000000001';
 const SECOND = '01900000-0000-7000-8000-000000000002';
 // The usual placeholder, and a number of the range that is reserved for films. Nothing is sent.
-const PHONES = { [BOTH]: '+989121234567', [SECOND]: '+12025550123' };
+const MANAGER = '01900000-0000-7000-8000-000000000003';
+const SELLER = '01900000-0000-7000-8000-000000000004';
+const CASHIER = '01900000-0000-7000-8000-000000000005';
+const PEOPLE = [
+  { id: BOTH, name: 'نگار راد', phone: '+989121234567' },
+  { id: SECOND, name: 'Sam Rivera', phone: '+12025550123' },
+  { id: MANAGER, name: 'آرش کیان', phone: '+12025550124' },
+  { id: SELLER, name: 'مینا سپهر', phone: '+12025550125' },
+  { id: CASHIER, name: 'پویا نیک', phone: '+12025550126' },
+];
+/** The second branch of the first shop, where the seller and the cashier work. */
+const NORTH = { id: '01900000-0000-7000-8000-0000000000a2', name: 'شعبه‌ی شمال' };
 const BUSINESSES = [
   {
     id: '01900000-0000-7000-8000-00000000000a',
@@ -19,7 +30,7 @@ const BUSINESSES = [
     region: 'iran',
     branch: 'شعبه‌ی مرکزی',
     owner: BOTH,
-    members: {},
+    members: { [MANAGER]: 'manager', [SELLER]: 'seller', [CASHIER]: 'cashier' },
   },
   {
     id: '01900000-0000-7000-8000-00000000000b',
@@ -54,10 +65,12 @@ async function asOwner(work: (owner: Client) => Promise<void>) {
 }
 
 async function seedUsers(owner: Client) {
-  for (const [id, phone] of Object.entries(PHONES)) {
-    const sql = `insert into "User" ("id", "phone") values ($1, $2)
-      on conflict ("id") do update set "phone" = excluded."phone"`;
-    await owner.query(sql, [id, phone]);
+  for (const { id, name, phone } of PEOPLE) {
+    // A name that somebody typed in the meantime stays.
+    const sql = `insert into "User" ("id", "name", "phone") values ($1, $2, $3)
+      on conflict ("id") do update
+      set "phone" = excluded."phone", "name" = coalesce("User"."name", excluded."name")`;
+    await owner.query(sql, [id, name, phone]);
   }
 }
 
@@ -71,10 +84,27 @@ async function seedMembers(owner: Client) {
       [id],
     );
     for (const [userId, role] of Object.entries(members)) {
-      const sql = `insert into "Membership" ("businessId", "userId", "role") values ($1, $2, $3)
+      const isNorth = role === 'seller' || role === 'cashier';
+      const sql = `insert into "Membership"
+          ("businessId", "userId", "role", "branchScope", "recordScope") values ($1, $2, $3, $4, $5)
         on conflict ("businessId", "userId") do update
-        set "role" = excluded."role", "status" = 'active', "recordScope" = 'all'`;
-      await owner.query(sql, [id, userId, role]);
+        set "role" = excluded."role", "status" = 'active', "branchScope" = excluded."branchScope",
+          "recordScope" = excluded."recordScope", "deactivatedAt" = null, "recordsToId" = null
+        returning "id"`;
+      const scopes = [isNorth ? 'chosen' : 'all', role === 'seller' ? 'own' : 'all'];
+      const { rows } = await owner.query(sql, [id, userId, role, ...scopes]);
+      if (!isNorth) continue;
+      await owner.query(
+        `insert into "Branch" ("id", "businessId", "name", "createdByType", "createdById")
+         values ($1, $2, $3, 'system', 'seed')
+         on conflict ("id") do update set "deletedAt" = null`,
+        [NORTH.id, id, NORTH.name],
+      );
+      await owner.query(
+        `insert into "MembershipBranch" ("businessId", "membershipId", "branchId")
+         values ($1, $2, $3) on conflict do nothing`,
+        [id, rows[0].id, NORTH.id],
+      );
     }
   }
 }

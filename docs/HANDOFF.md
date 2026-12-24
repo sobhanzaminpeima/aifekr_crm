@@ -11,17 +11,13 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 | --- | --- |
 | Part A, steps 1 and 2: roles, sign-in, businesses, plans, staff, account security | built, checked, repaired |
 | Step 3: database and guard of `/admin` | built, tests passed |
-| Step 4: pages of `/admin`, builders d, e and f by `docs/plans/02-step4.md` | built; unit, integration and build passed; the new browser tests have never run |
+| Step 4: pages of `/admin`, builders d, e and f by `docs/plans/02-step4.md` | built, checked independently, all findings repaired; unit, integration, build and all 104 browser tests passed |
 | Checker of steps 3 and 4, then repairs | open |
 | Step 5: demo data, attack tests, pictures, acceptance list | open |
 | Gate, closing, tag `crm-stage-02` | open |
 
-## Known gaps of step 4, for the repairs
-- Closing a business sends the alert `business_suspended`; it needs its own kind `business_closed` in `alert_owners()` and in the texts.
-- Health shows no waiting outbox events: `crm_platform` needs a narrow function that counts them.
-- The list of businesses filters by state and plan only; region and state of the subscription are missing in `platform_businesses()`.
-- Support visits show only numbers of branches and staff; rows need `allow_support()` and a narrow way to the names.
-- Browser tests of `/admin`: `tests/e2e/{admin-people,admin-business,support-access}.spec.ts`.
+## Known gaps of step 4
+- Support visits show only numbers of branches and staff; rows need `allow_support()` and a narrow way to the names (stage 03 opens its tables the same way).
 
 ## State file to rebuild
 `docs/STATE.json` in the format of `docs/MASTER.md` section 2: `base` is `c8e2dc2d8e5156fc1c7946aa8ad470088b319078`, `stage` is `02`, `step` is `build`; 00, 01 and 01b are `passed`, 02 is `running`.

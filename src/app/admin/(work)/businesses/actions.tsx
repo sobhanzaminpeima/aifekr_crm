@@ -40,18 +40,24 @@ const text = z.string().max(5000);
 const id = z.uuid();
 const placeOf = (business: string) => `${LIST}/${id.parse(business)}` as const;
 
-const searchForm = z.strictObject({ q: text, status: text, plan: text });
+const searchForm = z.strictObject({
+  q: text,
+  status: text,
+  plan: text,
+  region: text,
+  subscription: text,
+});
 export async function search(data: FormData): Promise<FormResult & { found?: ReactNode }> {
   const staff = await requirePlatform('business.view');
-  const { q, status, plan } = readForm(searchForm, data);
+  const { q, ...chosen } = readForm(searchForm, data);
   if (!parsePhone(q).ok) {
-    const filter = Object.entries({ q: q.trim().slice(0, 100), status, plan });
+    const filter = Object.entries({ q: q.trim().slice(0, 100), ...chosen });
     const query = new URLSearchParams(filter.filter(([, value]) => value));
     redirect(query.size > 0 ? `${LIST}?${query}` : LIST);
   }
   const t = await getT();
   const { found } = await read(staff, (scope) =>
-    listBusinesses(scope, { search: q, status, planId: plan }),
+    listBusinesses(scope, { search: q, planId: chosen.plan, ...chosen }),
   );
   const rows = found?.rows ?? [];
   if (rows.length === 0) return { errors: { q: t('platformBusiness.list.noNumber') } };
