@@ -7,9 +7,10 @@ Update at the end of each stage.
 | 01 | passed | 2026-12-23 | gate passed: 427 unit, 110 integration and 55 browser tests, build; a clean clone installs and passes `verify` | No independent review yet: it comes after 07 (owner). Lunar holidays must be entered from the official calendar. First CI run on GitHub: scans, image, types, unit and integration tests passed, the browser tests failed; they pass on Windows and in a Linux container, cause unknown. Not tested: Safari, Firefox, real phones, screen readers, a real transaction-mode pooler, `global-error.tsx`. Claiming an event takes about 170 ms with 50,000 waiting. |
 | 01b | passed | 2026-12-23 | gate passed: 519 unit, 110 integration, 57 browser tests on the production build and 264 on the preview build; 19 fixes in `docs/screens/CRITIQUE.md` | Everything is a prototype with invented data in `/preview`. The owner approved the look, and the test with three real people (`docs/screens/TRY-IT.md`) has not happened; the five tasks were tried only by us. Not tested: real phones, screen readers, Safari, Firefox, 200% text on the shared parts. Colour or spacing changes are noticed only on Windows. After an approval on a phone, what stands below moves when the next slip arrives. |
 | 02 | gate passed | 2026-12-25 | Mac gate at 4b2dfe7, 1078 unit, 517 integration, 104 production and 257 preview browser checks. See docs/plans/02-evidence.md. | Independent review outstanding. Support shows counts only. Windows pixel checks and physical devices not exercised on macOS. |
+| 03 | gate passed | 2026-12-25 | Mac gate b2edceb, 1081 unit, 537 integration, 121 production and 257 preview browser tests. See docs/plans/03-evidence.md. | Scanner double only. Real spreadsheet application and independent review pending. |
 
 ## Credentials still needed
-None up to stage 02. Later: see the table in `START-HERE.md`.
+None up to stage 03. Later: see the table in `START-HERE.md`.
 
 ## Behind feature flags
 `/showcase` and the pseudo-language: only in development, or with `CRM_SHOWCASE=on`.
