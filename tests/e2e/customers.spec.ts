@@ -389,3 +389,42 @@ for (const theme of ['light', 'dark'])
       }
     });
   }
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`agent approval and undo at ${width} in ${theme}`, async ({ page, context }) => {
+      const check = await prepare(page, context, width, theme);
+      const button = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      const open = (name: string) => page.locator('summary').filter({ hasText: name }).click();
+      await page.goto('/app/customers/new');
+      await page.getByLabel('نام مشتری یا شرکت').fill('نمونه پیگیری');
+      await button('ذخیره');
+      await expect(page.getByRole('heading', { name: 'نمونه پیگیری' })).toBeVisible();
+      await page.goto('/app/agents');
+      await open('پیشنهاد پیگیری');
+      await page.getByLabel('عنوان کار فردا').fill('پیگیری سفارش');
+      await page.getByLabel('دلیل پیشنهاد').fill('درخواست مشتری');
+      await button('پیشنهاد پیگیری');
+      await expect(page.getByRole('paragraph').filter({ hasText: 'پیگیری سفارش' })).toBeVisible();
+      await check('approval');
+      await open('ویرایش پیشنهاد');
+      await page.getByLabel('ویرایش پیشنهاد').fill('تماس فردا');
+      await button('جایگزینی پیشنهاد');
+      await expect(page.getByRole('paragraph').filter({ hasText: 'تماس فردا' })).toBeVisible();
+      await button('تأیید و اجرا');
+      await button('بازگردانی وظیفه');
+      await expect(page.getByText(/بازگردانی شد/)).toBeVisible();
+      await page.getByRole('link', { name: 'دانش کسب‌وکار' }).click();
+      await open('افزودن پاسخ');
+      await page.locator('input[name=title]:visible').fill('ساعت کاری');
+      await page.getByLabel('پاسخ', { exact: true }).fill('از نه تا پنج');
+      await button('افزودن پاسخ');
+      await expect(page.getByRole('paragraph').filter({ hasText: 'از نه تا پنج' })).toBeVisible();
+      await check('knowledge');
+      await page.getByRole('link', { name: 'محدودیت و توقف' }).click();
+      await page.locator('input[name=stop]:visible').check();
+      await button('ذخیره');
+      await expect(page.locator('summary').first()).toContainText('توقف اجرا');
+      await check('agent-limits');
+    });
+  }

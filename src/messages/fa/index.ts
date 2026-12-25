@@ -1,3 +1,4 @@
+export { agents } from './agents';
 import { ui } from './ui';
 
 export { crm } from './crm';
