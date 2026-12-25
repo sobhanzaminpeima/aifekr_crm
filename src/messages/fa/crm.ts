@@ -1,4 +1,10 @@
 export const crm = {
+  linkedPerson: 'مشتری مرتبط',
+  suggestedPerson: 'نام مشابه، پیش از اتصال بررسی کنید',
+  chatPhoto: 'عکس',
+  chatDocument: 'فایل',
+  chatVoice: 'پیام صوتی',
+
   hours: 'ساعت کاری و پاسخ‌ها',
   week: 'روزهای کاری',
   opens: 'آغاز کار',

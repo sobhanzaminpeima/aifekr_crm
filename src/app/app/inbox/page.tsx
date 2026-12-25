@@ -184,6 +184,18 @@ export default async function Inbox({
         {thread && (
           <section className="grid min-w-0 gap-4">
             <h2 className="text-lg">{title(thread.name)}</h2>
+            {!!thread.people.length && (
+              <aside className="grid gap-2">
+                <strong>
+                  {thread.contactId ? t('crm.linkedPerson') : t('crm.suggestedPerson')}
+                </strong>
+                {thread.people.map((person) => (
+                  <TextLink key={person.id} href={'/app/customers/' + person.id}>
+                    {person.name}
+                  </TextLink>
+                ))}
+              </aside>
+            )}
             {edit && (
               <details>
                 <summary className="min-h-control cursor-pointer">{t('crm.threadState')}</summary>
@@ -238,6 +250,18 @@ export default async function Inbox({
                       : t('crm.staffReply')}
                 </strong>
                 <p dir="auto" className="whitespace-pre-wrap">
+                  {typeof m.content === 'object' &&
+                    m.content &&
+                    !Array.isArray(m.content) &&
+                    m.content.type !== 'text' && (
+                      <span className="block">
+                        {m.content.type === 'voice'
+                          ? t('crm.chatVoice')
+                          : m.content.type === 'photo'
+                            ? t('crm.chatPhoto')
+                            : t('crm.chatDocument')}
+                      </span>
+                    )}
                   {z.object({ body: z.string().optional() }).parse(m.content).body}
                 </p>
                 {m.direction === 'out' && (

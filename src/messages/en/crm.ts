@@ -1,6 +1,12 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  linkedPerson: 'Linked customer',
+  suggestedPerson: 'Similar name, review before linking',
+  chatPhoto: 'Photo',
+  chatDocument: 'Document',
+  chatVoice: 'Voice message',
+
   hours: 'Working hours and replies',
   week: 'Working days',
   opens: 'Opening time',

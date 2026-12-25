@@ -1,3 +1,5 @@
+import { deliverNext } from '@/lib/channels/worker';
+import { createContact } from '@/lib/crm/contacts';
 import {
   connectChannel,
   connections,
@@ -214,4 +216,54 @@ it('sends one away reply per thread and never replies to withdrawal', async () =
     );
   await update();
   await expect(update()).rejects.toThrow('crm.conflict');
+});
+
+it('accepts only authenticated private Telegram updates for their own connection', async () => {
+  const { as, boss, branchId, businessId } = await shop();
+  const token = newToken();
+  const candidate = await as(boss, (s) => createContact(s, { branchId, name: 'visitor' }));
+  const { id, secret } = await as(boss, (s) =>
+    connectChannel(s, { medium: 'telegram', branchId, label: 'bot', token }),
+  );
+  const run = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'system', id } }, fn);
+  const message = {
+    message_id: 5,
+    text: 'sample',
+    chat: { type: 'private', id: 19 },
+    from: { is_bot: false, id: 19, first_name: 'visitor' },
+  };
+  const raw = Buffer.from(JSON.stringify({ update_id: 8, message }));
+  const request = { secret, raw, origin: null };
+  expect(
+    await run((s) => receive(s, id, { ...request, secret: newToken() }, 'telegram')),
+  ).toBeNull();
+  expect(await run((s) => receive(s, id, request, 'sms'))).toBeNull();
+  const receipt = await run((s) => receive(s, id, request, 'telegram'));
+  expect(receipt).toBeTruthy();
+  const thread = await run((s) => processReceipt(s, id, receipt!));
+  expect(await as(boss, (s) => readThread(s, thread!))).toMatchObject({
+    name: 'visitor',
+    messages: [{ content: { body: 'sample' } }],
+  });
+
+  const page = await as(boss, (s) => readThread(s, thread!));
+  expect(page.contactId).toBeNull();
+  expect(page.people.map((p) => p.id)).toEqual([candidate.id]);
+  await as(boss, (s) =>
+    reply(s, { conversationId: thread!, nonce: randomUUID(), body: 'response' }),
+  );
+  expect(await deliverNext(db, businessId, thread!, {})).toBe(false);
+  const calls: object[] = [];
+  expect(
+    await deliverNext(db, businessId, thread!, {
+      telegram: async (key, method, data) => {
+        if (key !== token) throw Error('wrong credential');
+        calls.push({ method, data });
+        return { ok: true, result: { message_id: 55 } };
+      },
+    }),
+  ).toBe(true);
+  expect(calls).toEqual([{ method: 'sendMessage', data: { chat_id: '19', text: 'response' } }]);
+  expect((await as(boss, (s) => readThread(s, thread!))).messages.at(-1)?.status).toBe('sent');
 });

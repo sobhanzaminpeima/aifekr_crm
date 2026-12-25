@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Branch working hours, holidays, one away response, local alerts and saved replies passed build, 56 integration, 10 unit and four browser checks. Apply inbox_hours.
+Authenticated Telegram private updates, delivery through an injected local transport and scoped customer suggestions passed six channel unit and six inbox integration checks. Same names do not link customers. No real Telegram call.
 
-Next work is Telegram transport, linked customers and local SMS administration. Stage 04 is still running.
+Next work is SMS delivery lanes, platform controls and remaining channel setup. Stage 04 is still running.

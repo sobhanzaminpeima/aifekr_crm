@@ -1,3 +1,4 @@
+import { telegramInbound } from './telegram';
 import { notifyAndRespond } from './hours';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -72,6 +73,7 @@ function system(s: TenantScope, id: string) {
 }
 function reader(row: { medium: string; secretHash: string; origins: string[] }) {
   return adapter({
+    decode: row.medium === 'telegram' ? telegramInbound : undefined,
     secretHash: row.secretHash,
     origins: row.medium === 'web' ? row.origins : undefined,
     capabilities: {
@@ -82,13 +84,13 @@ function reader(row: { medium: string; secretHash: string; origins: string[] }) 
     deliver: async () => ({ status: 'failed' }),
   });
 }
-export async function receive(s: TenantScope, id: string, request: Webhook) {
+export async function receive(s: TenantScope, id: string, request: Webhook, expected?: string) {
   system(s, id);
   const channel = await s.tx.channelConnection.findFirst({
     where: { id, enabled: true, deletedAt: null },
     select: { medium: true, secretHash: true, origins: true },
   });
-  if (!channel) return null;
+  if (!channel || (expected && channel.medium !== expected)) return null;
   const codec = reader(channel);
   if (!codec.verifyWebhook(request)) return null;
   const event = codec.parseInbound(request.raw);
@@ -146,11 +148,33 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
   const now = await databaseNow(tx);
   let thread = await tx.conversation.findFirst({ where: { connectionId, sender } });
   if (!thread) {
+    // Only a verified provider sender can supply an identity. A web visitor's label is never proof.
+    const medium = connection.medium;
+    const identity =
+      medium === 'telegram'
+        ? { channel: 'telegram', value: sender }
+        : medium === 'sms' && /^\+[1-9]\d{7,14}$/.test(sender)
+          ? { channel: 'phone', value: sender }
+          : null;
+    const matches = identity
+      ? await tx.contact.findMany({
+          where: {
+            deletedAt: null,
+            mergedIntoId: null,
+            identities: { some: { ...identity, deletedAt: null } },
+          },
+          take: 2,
+          select: { id: true, branchId: true },
+        })
+      : [];
+    const contactId =
+      matches.length === 1 && matches[0]?.branchId === connection.branchId ? matches[0].id : null;
     thread = await tx.conversation.create({
       data: {
         businessId,
         connectionId,
         sender,
+        contactId,
         branchId: connection.branchId,
         ownerId: connection.ownerId,
         name: event.name || sender,
@@ -283,5 +307,19 @@ export async function widgetHistory(s: TenantScope, id: string, origin: string, 
     position: r.position,
     own: r.direction === 'in',
     body: z.object({ body: z.string().optional() }).parse(r.content).body ?? '',
+  }));
+}
+
+export async function drain(s: TenantScope, id: string, receipt: string) {
+  for (let i = 0; i < 8; i++) {
+    const target = await s.tx.channelReceipt.findFirst({
+      where: { id: receipt, connectionId: id },
+      select: { processedAt: true },
+    });
+    if (target?.processedAt) return true;
+    if (!(await processReceipt(s, id))) break;
+  }
+  return !!(await s.tx.channelReceipt.count({
+    where: { id: receipt, connectionId: id, processedAt: { not: null } },
   }));
 }

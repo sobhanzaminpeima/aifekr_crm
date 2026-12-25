@@ -1,3 +1,6 @@
+import { allows, authorize } from '@/lib/access';
+import { limitTo } from '@/lib/access/records';
+import { searchText } from '@/lib/text/normalize';
 import { hours } from './hours';
 import { z } from 'zod';
 import { databaseNow, type TenantScope } from '@/lib/db';
@@ -17,11 +20,25 @@ const input = z.strictObject({
   note: z.boolean().default(false),
 });
 export async function readThread(s: TenantScope, id: string) {
-  const { grant } = await startReading(s, 'conversation.view');
+  const { grant, access } = await startReading(s, 'conversation.view');
   const thread = onlyAllowed(
     grant,
     await s.tx.conversation.findFirst({ where: { id: z.uuid().parse(id), deletedAt: null } }),
   );
+  const people = allows(access, 'customer.view')
+    ? await s.tx.contact.findMany({
+        where: {
+          ...limitTo(await authorize(s, 'customer.view')),
+          deletedAt: null,
+          mergedIntoId: null,
+          ...(thread.contactId
+            ? { id: thread.contactId }
+            : { branchId: thread.branchId, searchName: searchText(thread.name) }),
+        },
+        take: 5,
+        select: { id: true, name: true },
+      })
+    : [];
   const branch = await s.tx.branch.findFirst({
     where: { id: thread.branchId, deletedAt: null },
     select: { inboxHours: true },
@@ -44,7 +61,8 @@ export async function readThread(s: TenantScope, id: string) {
     id,
     ownerId: thread.ownerId,
     branchId: thread.branchId,
-    contactId: thread.contactId,
+    contactId: thread.contactId ? (people[0]?.id ?? null) : null,
+    people,
     replies,
     name: thread.name,
     version: thread.version,

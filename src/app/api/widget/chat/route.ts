@@ -3,7 +3,7 @@ import { database, withTenant } from '@/lib/db';
 import { hashToken, isToken } from '@/lib/accounts/token';
 import { visitorAddress } from '@/lib/accounts/address';
 import { countAll, LIMITS } from '@/lib/accounts/limits';
-import { widgetReceive, widgetHistory, processReceipt } from '@/lib/channels/receipts';
+import { widgetReceive, widgetHistory, drain } from '@/lib/channels/receipts';
 import { isForDevelopers } from '@/lib/developer';
 
 const schema = z.strictObject({
@@ -51,19 +51,7 @@ export async function POST(request: Request) {
     );
     if (!receipt) return new Response(null, { status: 403 });
     // Drain earlier deliveries after concurrent requests or a restart.
-    const done = await withTenant(ctx, async (s) => {
-      for (let i = 0; i < 8; i++) {
-        const target = await s.tx.channelReceipt.findFirst({
-          where: { id: receipt, connectionId: id },
-          select: { processedAt: true },
-        });
-        if (target?.processedAt) return true;
-        if (!(await processReceipt(s, id))) break;
-      }
-      return !!(await s.tx.channelReceipt.count({
-        where: { id: receipt, connectionId: id, processedAt: { not: null } },
-      }));
-    });
+    const done = await withTenant(ctx, (s) => drain(s, id, receipt));
     if (!done) return new Response(null, { status: 503 });
   }
   const rows = await withTenant(ctx, (s) => widgetHistory(s, id, origin, sender));

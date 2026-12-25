@@ -87,3 +87,58 @@ it('recognises explicit withdrawal without interpreting ordinary text as a comma
   expect(optedOutBy('لغو عضويت')).toBe(true);
   expect(optedOutBy('لغو سفارش')).toBe(false);
 });
+
+import { telegramInbound, telegramRequest, telegramTransport } from '@/lib/channels/telegram';
+it('decodes private Telegram messages, attachments and button clicks without trusting display names', () => {
+  const chat = { id: 42, type: 'private' },
+    from = { id: 42, is_bot: false, first_name: 'test' };
+  const base = { chat, from, message_id: 19 };
+  const decode = (fields: object) =>
+    telegramInbound({ update_id: 1, message: { ...base, ...fields } });
+  expect(decode({ text: 'hello' })).toMatchObject({
+    sender: '42',
+    messageId: '19',
+    content: { body: 'hello' },
+  });
+  expect(decode({ photo: [{ file_id: 'small' }, { file_id: 'big' }] })).toMatchObject({
+    content: { type: 'photo', file: 'big' },
+  });
+  expect(decode({ voice: { file_id: 'voice' } })).toMatchObject({ content: { type: 'voice' } });
+  expect(decode({ document: { file_id: 'file' } })).toMatchObject({ content: { type: 'file' } });
+  expect(decode({ from: { ...from, id: 55 }, text: 'other' })).toBeNull();
+  expect(
+    telegramInbound({
+      update_id: 1,
+      callback_query: { id: '5', from, message: { chat }, data: 'ok' },
+    }),
+  ).toMatchObject({ sender: '42', messageId: 'button:5', content: { body: 'ok' } });
+});
+it('uses the right Telegram method and never returns bot credentials on transport errors', async () => {
+  for (const [type, method] of [
+    ['voice', 'sendVoice'],
+    ['photo', 'sendPhoto'],
+    ['file', 'sendDocument'],
+  ] as const)
+    expect(telegramRequest({ ...message, content: { type, file: 'file' } }).method).toBe(method);
+  expect(
+    telegramRequest({
+      ...message,
+      content: { type: 'buttons', body: 'hello', buttons: [{ value: 'yes', text: 'Yes' }] },
+    }),
+  ).toMatchObject({
+    method: 'sendMessage',
+    data: { reply_markup: { inline_keyboard: [[{ callback_data: 'yes' }]] } },
+  });
+  const send = (result: unknown) => telegramTransport(secret, async () => result)(message);
+  expect(await send({ ok: true, result: { message_id: 123 } })).toEqual({
+    status: 'accepted',
+    providerId: '123',
+  });
+  expect(await send({ ok: false, error_code: 429 })).toEqual({ status: 'retry' });
+  expect(await send({ ok: false, error_code: 400 })).toEqual({ status: 'failed' });
+  expect(
+    await telegramTransport(secret, async () => {
+      throw new Error(secret);
+    })(message),
+  ).toEqual({ status: 'unknown' });
+});
