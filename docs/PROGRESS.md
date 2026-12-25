@@ -8,6 +8,7 @@ Update at the end of each stage.
 | 01b | passed | 2026-12-23 | gate passed: 519 unit, 110 integration, 57 browser tests on the production build and 264 on the preview build; 19 fixes in `docs/screens/CRITIQUE.md` | Everything is a prototype with invented data in `/preview`. The owner approved the look, and the test with three real people (`docs/screens/TRY-IT.md`) has not happened; the five tasks were tried only by us. Not tested: real phones, screen readers, Safari, Firefox, 200% text on the shared parts. Colour or spacing changes are noticed only on Windows. After an approval on a phone, what stands below moves when the next slip arrives. |
 | 02 | gate passed | 2026-12-25 | Mac gate at 4b2dfe7, 1078 unit, 517 integration, 104 production and 257 preview browser checks. See docs/plans/02-evidence.md. | Independent review outstanding. Support shows counts only. Windows pixel checks and physical devices not exercised on macOS. |
 | 03 | gate passed | 2026-12-25 | Mac gate b2edceb, 1081 unit, 537 integration, 121 production and 257 preview browser tests. See docs/plans/03-evidence.md. | Scanner double only. Real spreadsheet application and independent review pending. |
+| 04 | gate passed | 2026-12-25 | Stage 04 passed on macOS at 5e2a5d2 with 1089 unit, 544 integration, 129 production and 257 preview checks. Local channel doubles only. Apply inbox and inbox_hours migrations. | See docs/plans/04-evidence.md for gaps. |
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.

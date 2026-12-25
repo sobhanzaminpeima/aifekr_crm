@@ -7,7 +7,7 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - Stages 00 and 01 passed. The owner approved the look. Full 01b gate passed on macOS at 09bd908 (1,078 unit, 516 integration, 104 production and 257 preview browser tests).
 - Stage 02 full gate passed on macOS at 4b2dfe7. See docs/plans/02-evidence.md. 1,078 unit, 517 integration, 104 production Chromium and 257 preview checks passed. The idle session regression and the exact role inventory are included. An independent checker has not reviewed these changes.
 - Stage 03 passed on macOS at b2edceb. See docs/plans/03-evidence.md. Run npm ci and db:migrate for local development. Use fresh local databases for the full gate.
-- Restore STATE.json and private notes from the local backup. Stages through 03 passed. Stage 04 is next.
+- Restore STATE.json and private notes from the local backup. Stages through 04 passed. Stage 05 is next.
 - Support remains restricted. Private downloads stay locked without a clean scan.
 
 ## Open points
@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Channel status and local token setup passed four browser flows. See docs/plans/04-evidence.md for local proof and production limitations.
+Stage 04 passed on macOS at 5e2a5d2 with 1089 unit, 544 integration, 129 production and 257 preview checks. Local channel doubles only. Apply inbox and inbox_hours migrations.
 
-Next work is full stage 04 gate. Stage 04 is still running.
+Stage 05 starts with gateway policy, permissions and budget controls.
