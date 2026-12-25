@@ -1,3 +1,4 @@
+import { botCommand } from '@/lib/agents/bot';
 import { telegramInbound } from './telegram';
 import { notifyAndRespond } from './hours';
 import { randomUUID } from 'node:crypto';
@@ -161,6 +162,27 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
   if (!event || event.eventId !== row.eventId) throw new AppError('not_found');
   const { sender, content, messageId } = event;
   const now = await databaseNow(tx);
+  if (
+    connection.medium === 'telegram' &&
+    content.type === 'text' &&
+    (content.body.startsWith('/start ') || messageId.startsWith('button:'))
+  ) {
+    const accepted = await botCommand(
+      s,
+      connectionId,
+      sender,
+      content.body,
+      messageId.startsWith('button:'),
+    );
+    await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
+    await writeAudit(s, {
+      action: 'inbox.process',
+      targetType: 'ChannelReceipt',
+      targetId: id,
+      after: { accepted },
+    });
+    return id;
+  }
   let thread = await tx.conversation.findFirst({ where: { connectionId, sender } });
   if (!thread) {
     // Only a verified provider sender can supply an identity. A web visitor's label is never proof.

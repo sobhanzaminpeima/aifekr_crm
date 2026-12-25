@@ -1,4 +1,9 @@
 export const agents = {
+  linkBot: 'Link private chat',
+  linkHelp:
+    'Send this command privately to this bot within five minutes. A new code disconnects the existing chat.',
+  linkError: 'Check your access and bot status, then retry.',
+
   title: 'Pending approvals',
   summary: 'Agents and credits',
   task: 'Create task',

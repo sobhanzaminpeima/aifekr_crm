@@ -119,3 +119,13 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
   }
   redirect('/app/agents?tab=' + tab + '&saved=' + newToken().slice(0, 6));
 }
+
+import { startLink } from '@/lib/agents/bot';
+export async function linkBot(businessId: string, id: string) {
+  if (!isForDevelopers()) notFound();
+  const member = await requireMember();
+  if (member.businessId !== businessId) return null;
+  return withTenant({ businessId, actor: { type: 'user', id: member.person.userId } }, (s) =>
+    startLink(s, id),
+  );
+}

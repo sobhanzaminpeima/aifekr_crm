@@ -159,6 +159,8 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     agent: {
+      link: 'تغییر اتصال تلگرام',
+      buttons: 'صدور تأیید یک‌بارمصرف',
       publish: 'تأیید منبع دانش',
       credit: 'ثبت اعتبار',
       knowledge: 'ثبت دانش',

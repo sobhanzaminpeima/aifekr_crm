@@ -156,6 +156,8 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     agent: {
+      link: 'Changed Telegram link',
+      buttons: 'Issued one-time approval',
       publish: 'Approved knowledge source',
       credit: 'Recorded agent credit',
       knowledge: 'Added knowledge',

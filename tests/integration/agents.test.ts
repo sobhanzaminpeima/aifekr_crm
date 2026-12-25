@@ -226,3 +226,42 @@ it('keeps file content awaiting explicit review and out of approved answers', as
   expect(await run((s) => knowledge(s, 'hours'))).toEqual([]);
   expect(await run((s) => s.tx.agentRequest.count())).toBe(0);
 });
+
+import { startLink, buttons, botCommand, sendDecision } from '@/lib/agents/bot';
+it('binds each Telegram link and decision to one business, bot, owner and private sender', async () => {
+  const { run, input, businessId, branchId, boss } = await fixture();
+  const { id } = await run((s) =>
+    connectChannel(s, { medium: 'telegram', branchId, label: 'bot', token: newToken() }),
+  );
+  const code = await run((s) => startLink(s, id));
+  const click = (sender: string, body: string, callback = true) =>
+    db.withTenant({ businessId, actor: { type: 'system', id } }, (s) =>
+      botCommand(s, id, sender, body, callback),
+    );
+  expect(await click('22', '/start ' + code, false)).toBe(true);
+  expect(await click('23', '/start ' + code, false)).toBe(false);
+  const row = await run((s) => propose(s, input));
+  const old = await run((s) => buttons(s, row.id));
+  const pair = { accept: '', reject: '' };
+  const sent = await sendDecision(db, businessId, boss, row.id, async (_, method, data) => {
+    expect(method).toBe('sendMessage');
+    expect(data).toMatchObject({ chat_id: '22' });
+    const keys = (data as { reply_markup: { inline_keyboard: { callback_data: string }[][] } })
+      .reply_markup.inline_keyboard;
+    pair.accept = keys[0]![0]!.callback_data;
+    pair.reject = keys[1]![0]!.callback_data;
+    return { ok: true, result: { message_id: 1 } };
+  });
+  expect(sent.status).toBe('accepted');
+  expect(await click('22', old.accept)).toBe(false);
+  expect(await click('23', pair.accept)).toBe(false);
+  expect(await click('22', newToken())).toBe(false);
+  expect(await click('22', pair.accept)).toBe(true);
+  expect(await click('22', pair.reject)).toBe(false);
+  expect(await click('22', pair.accept)).toBe(false);
+  expect(await run((s) => s.tx.task.count())).toBe(1);
+  const second = await run((s) => propose(s, { ...input, eventKey: newToken() }));
+  const denied = await run((s) => buttons(s, second.id));
+  expect(await click('22', denied.reject)).toBe(true);
+  expect(await click('22', denied.accept)).toBe(false);
+});

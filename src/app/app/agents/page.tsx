@@ -1,3 +1,4 @@
+import { BotLink } from './link';
 import { notFound } from 'next/navigation';
 import { isForDevelopers } from '@/lib/developer';
 import { newToken } from '@/lib/accounts/token';
@@ -49,6 +50,13 @@ export default async function Agents({
               where: { deletedAt: null },
               orderBy: { id: 'desc' },
               take: 50,
+            })
+          : [],
+      bots:
+        tab === 'control' && manage && access.role === 'owner'
+          ? await tx.channelConnection.findMany({
+              where: { medium: 'telegram', enabled: true, deletedAt: null },
+              select: { id: true, label: true },
             })
           : [],
       policies: tab === 'control' && manage ? await tx.agentPolicy.findMany() : [],
@@ -292,6 +300,16 @@ export default async function Agents({
         ) : (
           <p>{t('ui.noPermission.title')}</p>
         ))}
+      {found.bots.map((bot) => (
+        <BotLink
+          key={bot.id}
+          id={bot.id}
+          businessId={businessId}
+          title={t('agents.linkBot') + ' · ' + bot.label}
+          help={t('agents.linkHelp')}
+          error={t('agents.linkError')}
+        />
+      ))}
       {tab === 'control' &&
         (manage ? (
           (['all', ...agents.options] as const).map((name) => {

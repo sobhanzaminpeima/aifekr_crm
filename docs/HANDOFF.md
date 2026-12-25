@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Approval, edit, task execution, undo, knowledge and stop controls passed build and four Chromium flows at 360 and 1440 in light and dark.
+Owner-only Telegram linking, private callback routing, single-use buttons and simulated delivery passed 14 agent and inbox integration checks and six audit label checks. Live transport is disconnected.
 
-Next work is one-time staff Telegram links and platform release settings. Stage 05 is still running.
+Next work is versioned releases and evaluation. Stage 05 is still running.
