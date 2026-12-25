@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Versioned releases and rollback passed local verify with 1094 unit and 553 integration tests plus five admin browser tests. External models remain disconnected.
+Replaced a synthetic shipping question that collided with a preview-only marker. Production trace scan and gateway suite passed, with no changes to the detector.
 
-Next work is full stage 05 gate. Stage 05 is still running.
+Next work is repeat full gate. Stage 05 is still running.
