@@ -14,3 +14,5 @@ None up to stage 02. Later: see the table in `START-HERE.md`.
 ## Behind feature flags
 `/showcase` and the pseudo-language: only in development, or with `CRM_SHOWCASE=on`.
 `/preview`: not a flag. It is absent from the production build; only `npm run preview` and the development server have it.
+
+Stage 03 in progress. Customer list and forms are limited to development and CRM_SHOWCASE. No pilot deployment.

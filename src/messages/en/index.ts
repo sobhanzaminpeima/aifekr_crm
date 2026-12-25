@@ -3,6 +3,7 @@ import type { Shape } from '../shape';
 
 import { ui } from './ui';
 
+export { crm } from './crm';
 export { business } from './business';
 export { platform } from './platform';
 export { platformBusiness } from './platform-business';

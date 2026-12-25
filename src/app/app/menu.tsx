@@ -1,4 +1,5 @@
-import { House } from 'lucide-react';
+import { isForDevelopers } from '@/lib/developer';
+import { House, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
 import { allows, type Action } from '@/lib/access';
@@ -14,7 +15,7 @@ export type MenuEntry = {
   href: `/app/${string}`;
   label: (t: Translate) => string;
   icon: ReactNode;
-  group: 'team' | 'settings';
+  group: 'main' | 'team' | 'settings';
   /** Who may not do this does not see the entry. The service behind the page asks again. */
   action: Action;
   /** Is this module off, the entry is not there. */
@@ -22,7 +23,18 @@ export type MenuEntry = {
 };
 
 /** Each area has its own list beside its pages, in the order of the menu. */
-const ENTRIES: readonly MenuEntry[] = [...STAFF_MENU, ...SETTINGS_MENU, ...SUPPORT_MENU];
+const ENTRIES: readonly MenuEntry[] = [
+  {
+    href: '/app/customers',
+    group: 'main',
+    label: (t) => t('crm.customers'),
+    icon: <UsersRound aria-hidden />,
+    action: 'customer.view',
+  },
+  ...STAFF_MENU,
+  ...SETTINGS_MENU,
+  ...SUPPORT_MENU,
+];
 const GROUPS = ['team', 'settings'] as const;
 
 /** The menu of this member: only what this person may see and what is on. No empty groups. */
@@ -41,7 +53,14 @@ export function menuOf(
       .map(({ href, label, icon }) => ({ href, label: label(t), icon })),
   }));
   return [
-    { items: [{ href: '/app', label: t('ui.nav.today'), icon: <House aria-hidden /> }] },
+    {
+      items: [
+        { href: '/app', label: t('ui.nav.today'), icon: <House aria-hidden /> },
+        ...seen
+          .filter((entry) => entry.group === 'main' && isForDevelopers())
+          .map(({ href, label, icon }) => ({ href, label: label(t), icon })),
+      ],
+    },
     ...groups.filter(({ items }) => items.length > 0),
   ];
 }
