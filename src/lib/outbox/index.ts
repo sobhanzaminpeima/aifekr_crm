@@ -1,4 +1,4 @@
-import type { Prisma, TenantScope } from '@/lib/db';
+import { databaseNow, type Prisma, type TenantScope } from '@/lib/db';
 
 export const MAX_ATTEMPTS = 10;
 const FIRST_RETRY_SECONDS = 10;
@@ -22,7 +22,12 @@ export type ClaimedEvent = {
 
 /** Saved in the transaction of the change it tells about. */
 export async function enqueue({ tx, businessId }: TenantScope, event: NewEvent): Promise<void> {
-  await tx.outboxEvent.createMany({ data: [{ ...event, businessId }], skipDuplicates: true });
+  // Workers compare the due time with PostgreSQL now(), even if the app clock is ahead.
+  const nextAttemptAt = await databaseNow(tx);
+  await tx.outboxEvent.createMany({
+    data: [{ ...event, businessId, nextAttemptAt }],
+    skipDuplicates: true,
+  });
 }
 
 /**
