@@ -22,7 +22,13 @@ import { Poll } from './poll';
 export default async function Inbox({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; channel?: string; q?: string; hours?: string }>;
+  searchParams: Promise<{
+    id?: string;
+    channel?: string;
+    q?: string;
+    status?: string;
+    hours?: string;
+  }>;
 }) {
   if (!isForDevelopers()) notFound();
   const t = await getT(),
@@ -57,6 +63,68 @@ export default async function Inbox({
     <div className="grid min-w-0 max-w-4xl gap-5 wrap-anywhere">
       <Poll />
       <h1 className="text-xl">{t('crm.inbox')}</h1>
+      {!!branches.length && (
+        <details open={!!q.status}>
+          <summary className="min-h-control cursor-pointer">{t('crm.channels')}</summary>
+          <div className="grid max-w-lg gap-4">
+            {channels.map((c) => (
+              <div key={c.id} className="rounded-lg border border-border p-3">
+                <strong>
+                  {c.label} ·{' '}
+                  {t(
+                    c.medium === 'web'
+                      ? 'crm.webChat'
+                      : c.medium === 'telegram'
+                        ? 'crm.telegram'
+                        : c.medium === 'sms'
+                          ? 'crm.smsChannel'
+                          : 'crm.emailChannel',
+                  )}
+                </strong>
+                <p>
+                  {!c.enabled
+                    ? t('crm.offline')
+                    : c.medium === 'web'
+                      ? t('crm.localReady')
+                      : t('crm.sandbox')}
+                </p>
+                <p>
+                  {t('crm.waitingEvents')} · {new Intl.NumberFormat(t.locale).format(c.pending)}
+                </p>
+                <p>
+                  {t('crm.failedEvents')} · {new Intl.NumberFormat(t.locale).format(c.failed)}
+                </p>
+              </div>
+            ))}
+            <p>{t('crm.sandbox')}</p>
+            <Form action={submitInbox.bind(null, business, 'channel')}>
+              <SelectField
+                name="medium"
+                label={t('crm.medium')}
+                options={[
+                  { value: 'telegram', label: t('crm.telegram') },
+                  { value: 'sms', label: t('crm.smsChannel') },
+                  { value: 'email', label: t('crm.emailChannel') },
+                ]}
+              />
+              <TextField label={t('crm.chatLabel')} name="label" required maxLength={90} />
+              <SelectField
+                label={t('crm.branch')}
+                name="branchId"
+                required
+                options={branches.map((b) => ({ value: b.id, label: b.name }))}
+              />
+              <TextField
+                name="token"
+                label={t('crm.botKey')}
+                kind="password"
+                autoComplete="new-password"
+              />
+              <SubmitButton>{t('crm.setup')}</SubmitButton>
+            </Form>
+          </div>
+        </details>
+      )}
       {!!branches.length && (
         <details open={!!q.channel || !channels.length}>
           <summary className="min-h-control cursor-pointer">{t('crm.newChat')}</summary>

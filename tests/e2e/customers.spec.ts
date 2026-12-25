@@ -300,11 +300,11 @@ for (const theme of ['light', 'dark'])
       const check = await prepare(page, context, width, theme);
       const site = 'http://localhost:3158';
       await page.goto('/app/inbox');
-      await page.getByLabel('نام کانال').fill('سایت نمونه');
+      await page.locator('input[name=label]:visible').fill('سایت نمونه');
       await page.getByLabel('نشانی سایت').fill(site);
-      await page
-        .locator('select[name=branchId]')
-        .selectOption({ index: (await page.locator('select[name=branchId] option').count()) - 1 });
+      await page.locator('select[name=branchId]:visible').selectOption({
+        index: (await page.locator('select[name=branchId]:visible option').count()) - 1,
+      });
       await page.getByRole('button', { name: 'اتصال چت وب' }).click();
       await expect(page.locator('code')).toBeVisible();
       const snippet = await page.locator('code').innerText();
@@ -372,6 +372,16 @@ for (const theme of ['light', 'dark'])
         await guest.getByRole('button', { name: 'ارسال', exact: true }).click();
         await expect(page.getByText('chat.pdf', { exact: false })).toBeVisible({ timeout: 12000 });
         await check('inbox');
+        await page.locator('summary').filter({ hasText: 'وضعیت کانال‌ها' }).click();
+        const panel = page.locator('details').filter({ hasText: 'وضعیت کانال‌ها' });
+        const testToken = newToken();
+        await panel.locator('input[name=label]').fill('ربات نمونه');
+        await panel.locator('input[name=token]').fill(testToken);
+        await panel.getByRole('button', { name: 'ثبت کانال آزمایشی' }).click();
+        await expect(page).toHaveURL(/status=1/);
+        await expect(page.getByText(/ربات نمونه/)).toBeVisible();
+        expect((await page.content()).includes(testToken)).toBe(false);
+        await check('channels');
       } finally {
         await guest.close();
         await other.close();

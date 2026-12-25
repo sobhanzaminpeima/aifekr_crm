@@ -63,10 +63,25 @@ export async function connectChannel(s: TenantScope, raw: z.input<typeof details
 }
 export async function connections(s: TenantScope) {
   await startReading(s, 'channel.connect');
-  return s.tx.channelConnection.findMany({
+  const rows = await s.tx.channelConnection.findMany({
     where: { deletedAt: null },
     select: { id: true, label: true, medium: true, enabled: true, branchId: true, origins: true },
   });
+  const results = [];
+  for (const row of rows) {
+    const pending = await s.tx.channelReceipt.count({
+      where: { connectionId: row.id, processedAt: null, deletedAt: null },
+    });
+    const failed = await s.tx.inboxMessage.count({
+      where: {
+        conversation: { connectionId: row.id },
+        status: { in: ['failed', 'unknown'] },
+        deletedAt: null,
+      },
+    });
+    results.push({ ...row, pending, failed });
+  }
+  return results;
 }
 function system(s: TenantScope, id: string) {
   if (s.actor.type !== 'system' || s.actor.id !== id) throw new AppError('access.denied');

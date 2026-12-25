@@ -1,6 +1,19 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  channels: 'Channel status',
+  sandbox: 'Local simulation. Use a test token only. No external messages are sent.',
+  botKey: 'Test bot token',
+  medium: 'Channel type',
+  setup: 'Add test channel',
+  localReady: 'Active locally',
+  offline: 'Disabled',
+  waitingEvents: 'Pending events',
+  failedEvents: 'Failed or uncertain deliveries',
+  telegram: 'Telegram',
+  smsChannel: 'SMS',
+  emailChannel: 'Email',
+
   linkedPerson: 'Linked customer',
   suggestedPerson: 'Similar name, review before linking',
   chatPhoto: 'Photo',

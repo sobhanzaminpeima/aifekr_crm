@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-The local widget accepts images and PDFs up to 512 KiB into private storage. Four full guest-staff attachment scenarios passed. Files stay locked pending a real scanner.
+Channel status and local token setup passed four browser flows. See docs/plans/04-evidence.md for local proof and production limitations.
 
-Next work is channel status and stage 04 gate. Stage 04 is still running.
+Next work is full stage 04 gate. Stage 04 is still running.

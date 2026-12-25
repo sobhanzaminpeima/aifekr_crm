@@ -11,7 +11,7 @@ import { reply, resend } from '@/lib/channels/delivery';
 import { getT } from '@/lib/i18n/server';
 export async function submitInbox(
   businessId: string,
-  mode: 'hours' | 'change' | 'web' | 'reply' | 'resend',
+  mode: 'channel' | 'hours' | 'change' | 'web' | 'reply' | 'resend',
   form: FormData,
 ) {
   if (!isForDevelopers()) notFound();
@@ -35,6 +35,17 @@ export async function submitInbox(
               .filter((line) => line.trim()),
           });
           href += '?hours=1';
+          return;
+        }
+        if (mode === 'channel') {
+          const medium = z.enum(['telegram', 'sms', 'email']).parse(get('medium'));
+          await connectChannel(s, {
+            medium,
+            branchId: get('branchId'),
+            label: get('label'),
+            ...(medium === 'telegram' ? { token: get('token') } : {}),
+          });
+          href += '?status=1';
           return;
         }
         if (mode === 'web') {

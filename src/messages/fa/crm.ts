@@ -1,4 +1,17 @@
 export const crm = {
+  channels: 'وضعیت کانال‌ها',
+  sandbox: 'اتصال آزمایشی است. کلید واقعی وارد نکنید. پیام بیرونی ارسال نمی‌شود.',
+  botKey: 'توکن ربات آزمایشی',
+  medium: 'نوع کانال',
+  setup: 'ثبت کانال آزمایشی',
+  localReady: 'فعال محلی',
+  offline: 'غیرفعال',
+  waitingEvents: 'رویدادهای منتظر پردازش',
+  failedEvents: 'ارسال‌های ناموفق یا نامشخص',
+  telegram: 'تلگرام',
+  smsChannel: 'پیامک',
+  emailChannel: 'ایمیل',
+
   linkedPerson: 'مشتری مرتبط',
   suggestedPerson: 'نام مشابه، پیش از اتصال بررسی کنید',
   chatPhoto: 'عکس',

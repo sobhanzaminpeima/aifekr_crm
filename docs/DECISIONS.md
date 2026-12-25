@@ -191,3 +191,9 @@ The local development interface resumes an interrupted upload by matching the me
 ## Customer forms and records
 
 A form definition can allow one entry per customer or several. The business lock serializes creation and version checks protect updates. Restricted fields are removed before rendering or filtering. Edits patch the submitted fields, preserving values the editor cannot see. Personal views store a filter and recheck access on every read. The customer CSV has a fixed column list and excludes custom data.
+
+## Stage 04 local channel delivery
+
+A webhook secret belongs to one connection. The web widget uses a separate cookie-free path, requires an exact configured origin and isolates each random browser token by connection and site. Its attachment limit is 512 KiB and PDFs and images remain quarantined. The admin SMS form accepts test credentials only for the local simulation. Login codes do not wait for the campaign worker. A provider rejection permits fallback, while an ambiguous result blocks another send. No live provider is enabled.
+
+Provider balances and counters for the simulation reset when the process or configuration changes. Production billing needs durable reservations. The shared staff Telegram linking and one-time confirmation flow belongs with stage 05. Until it is linked, notifications stay inside the application.
