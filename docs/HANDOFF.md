@@ -4,7 +4,7 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 
 ## Now (25 December 2026)
 - Command in force: go on by yourself **until the end of stage 07**, then stop (owner).
-- Stages 00, 01 and 01b are passed. The owner has approved the look.
+- Stages 00 and 01 passed. The owner approved the look. Recheck 01b before resuming 02: the macOS draft shortcut differed from Windows.
 - **Stage 02 is running.** Plan: `docs/plans/02.md`, table "Batches after part A".
 
 | Step of stage 02 | State |
@@ -17,6 +17,7 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 | Gate, closing, tag `crm-stage-02` | open |
 
 ## Local verification on 25 December
+- Three keyboard draft tests and 51 production browser tests passed after fixing the Mac shortcut and checking the cursor, calendar focus, emergency form and popup opacity before proceeding. Run the full 01b gate next. The 200 ms threshold and all acceptance checks remain in place.
 - Four integration checks failed when PostgreSQL ran ahead of the app clock. New branches and the two admin price views now use the database clock. Added two tests with the app clock one minute behind.
 - `npm run verify` passed (1,078 unit tests, 515 integration tests, build). All six browser tests in `business.spec.ts` and `admin-business.spec.ts` passed. The joint check of steps 3 and 4 is still next. No stage gate was run for this fix.
 

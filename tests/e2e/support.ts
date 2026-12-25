@@ -25,6 +25,14 @@ export async function choose(
  * give the `popup`, and only its own content is checked.
  */
 export async function expectAccessible(page: Page, popup?: string) {
+  // Base UI mounts an invisible popup one frame before its entrance animation starts.
+  // getAnimations() alone can return an empty list in that frame.
+  if (popup) {
+    const panel = page.locator(popup);
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute('data-starting-style');
+    await expect(panel).toHaveCSS('opacity', '1');
+  }
   // axe must not measure colours in the middle of a transition.
   await page.evaluate(() =>
     Promise.all(
