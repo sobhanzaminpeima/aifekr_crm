@@ -12,6 +12,7 @@ export type Log = 'business' | 'platform';
 /** The kinds of the filter of the owner, with the first words of the actions that belong to each. */
 export const AREAS = {
   customers: ['contact'],
+  sales: ['deal', 'task'],
   staff: ['member', 'invitation', 'role', 'ownership'],
   business: ['business', 'branch', 'module', 'flag', 'closed_day'],
   support: ['support_access'],

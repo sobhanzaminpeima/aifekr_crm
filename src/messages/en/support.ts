@@ -104,6 +104,7 @@ export const support = {
     clear: 'Remove the filters',
     list: 'What was done, the newest first',
     kinds: {
+      sales: 'Sales and tasks',
       customers: 'Customers',
       staff: 'Staff and roles',
       business: 'Business and branches',
@@ -152,6 +153,8 @@ export const support = {
       delete: 'A custom role was deleted',
     },
     ownership: { transfer: 'The business was given to another owner' },
+    deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
+    task: { create: 'Task created', complete: 'Task completed' },
     contact: {
       note: 'Customer note added',
       merge: 'Customer records merged',

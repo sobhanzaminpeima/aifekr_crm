@@ -24,6 +24,11 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  pipelineRows      Pipeline[]
+  pipelineStageRows PipelineStage[]
+  dealRows          Deal[]
+  dealHistoryRows   DealHistory[]
+  taskRows          Task[]
   contactActivities ContactActivity[]
   contacts          Contact[]
   contactIdentities ContactIdentity[]
@@ -120,6 +125,8 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  dealRows      Deal[]
+  taskRows      Task[]
   contacts      Contact[]
   id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId    String       @db.Uuid
@@ -151,6 +158,8 @@ model Membership {
 }
 
 model Branch {
+  dealRows      Deal[]
+  taskRows      Task[]
   contacts      Contact[]
   id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId    String    @db.Uuid
@@ -1254,6 +1263,8 @@ enum ContactKind {
 }
 
 model Contact {
+  dealRows       Deal[]
+  taskRows       Task[]
   mergedIntoId   String?           @db.Uuid
   mergedInto     Contact?          @relation("MergedContacts", fields: [businessId, mergedIntoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   mergedContacts Contact[]         @relation("MergedContacts")
@@ -1316,4 +1327,128 @@ model ContactActivity {
   contact    Contact  @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([businessId, contactId, id])
+}
+
+enum DealState {
+  open
+  won
+  lost
+}
+
+model Pipeline {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  name   String
+  stages PipelineStage[]
+
+  @@unique([businessId, id])
+}
+
+model PipelineStage {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  pipelineId String        @db.Uuid
+  name       String
+  position   Int
+  state      DealState
+  pipeline   Pipeline      @relation(fields: [businessId, pipelineId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  deals      Deal[]
+  history    DealHistory[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, pipelineId, position])
+}
+
+model Deal {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int        @default(1)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  title      String
+  branchId   String     @db.Uuid
+  ownerId    String     @db.Uuid
+  contactId  String     @db.Uuid
+  branch     Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner      Membership @relation(fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact    @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  stageId    String        @db.Uuid
+  stage      PipelineStage @relation(fields: [businessId, stageId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  value      BigInt
+  currency   String
+  expectedOn DateTime?     @db.Date
+  lossReason String?
+  history    DealHistory[]
+  tasks      Task[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, contactId, id])
+  @@index([businessId, branchId, id])
+  @@index([businessId, ownerId, id])
+  @@index([businessId, contactId, id])
+  @@index([businessId, stageId, updatedAt, id])
+}
+
+model DealHistory {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  dealId  String        @db.Uuid
+  stageId String        @db.Uuid
+  version Int
+  actorId String
+  reason  String?
+  deal    Deal          @relation(fields: [businessId, dealId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  stage   PipelineStage @relation(fields: [businessId, stageId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, dealId, version])
+}
+
+model Task {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int        @default(1)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  title      String
+  branchId   String     @db.Uuid
+  ownerId    String     @db.Uuid
+  contactId  String     @db.Uuid
+  branch     Branch     @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner      Membership @relation(fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact    @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  dueAt       DateTime  @db.Timestamptz(3)
+  completedAt DateTime? @db.Timestamptz(3)
+  remindAt    DateTime? @db.Timestamptz(3)
+  repeatDays  Int?
+  dealId      String?   @db.Uuid
+  deal        Deal?     @relation(fields: [businessId, contactId, dealId], references: [businessId, contactId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, branchId, id])
+  @@index([businessId, ownerId, id])
+  @@index([businessId, contactId, id])
+  @@index([businessId, ownerId, completedAt, dueAt, id])
+  @@index([businessId, completedAt, remindAt, id])
 }

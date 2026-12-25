@@ -339,6 +339,8 @@ it('crm_platform reaches only its tables and account information, never what a b
     'Contact SELECT',
     'ContactActivity SELECT',
     'ContactIdentity SELECT',
+    'Deal SELECT',
+    'DealHistory SELECT',
     'FeatureFlag INSERT',
     'FeatureFlag SELECT',
     'FeatureFlag.percent UPDATE',
@@ -364,6 +366,8 @@ it('crm_platform reaches only its tables and account information, never what a b
     'ModuleSwitch SELECT',
     'ModuleSwitch.isOn UPDATE',
     'ModuleSwitch.updatedAt UPDATE',
+    'Pipeline SELECT',
+    'PipelineStage SELECT',
     'Plan INSERT',
     'Plan SELECT',
     'Plan.isDefault UPDATE',
@@ -465,6 +469,7 @@ it('crm_platform reaches only its tables and account information, never what a b
     'SubscriptionLimit.value UPDATE',
     'SupportAccess SELECT',
     'SupportLog SELECT',
+    'Task SELECT',
   ]);
   await rolledBack(platform, async () => {
     for (const table of [

@@ -167,3 +167,7 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-25 · Contact and ContactIdentity use composite tenant keys. Two people may share a phone, so identity uniqueness applies within a contact. Company links stay inside the same business. Staff handover includes archived rows so restoration cannot reassign work to an inactive colleague. Audit entries use ids and versions and omit the raw addresses.
 - 2026-12-25 · Expose customer pages and their server actions only in development or the local showcase until stage 03 is complete. Use the active membership for every call. Reject a form opened in a different business before applying any changes.
 - 2026-12-25 · Link duplicate contacts instead of deleting records or rewriting activity. Preview and save require view, contact details, edit and delete rights and matching owner, branch, company and kind. The person confirms both versions. Merged notes and addresses keep their original parent. Undo removes the link without losing later work. An active merged set must be undone before merging its primary as a secondary record.
+
+### 03 · Sales and tasks
+
+Creating a pipeline changes definitions for the whole business and needs both field.edit and deal.edit. Each move compares a version and keeps a separate history entry. A loss requires a reason. A task repeats at the same wall time when completed, with the original lead time. Links remain on the source of a customer merge. The combined view checks the reader's grants on both the customer and the work.

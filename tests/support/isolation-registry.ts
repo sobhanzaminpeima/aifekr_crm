@@ -70,6 +70,11 @@ export const SUPPORT: Record<string, string> = {
   ...Object.fromEntries(PLATFORM_READS.map((name) => [name, ACCOUNT])),
   AuditLog: 'For the owner. The platform adds its own lines and has a log of its own.',
   Contact: 'open',
+  Pipeline: 'open',
+  PipelineStage: 'open',
+  Deal: 'open',
+  DealHistory: 'open',
+  Task: 'open',
   ContactActivity: 'open',
   ContactIdentity: 'open',
   Branch: 'Nothing to see for support before there are customers.',
@@ -247,6 +252,28 @@ export const FIXTURES: Record<string, Fixture> = {
       `insert into "ContactActivity" ("businessId", "contactId", "actorId", "action")
        values ($1, $1, 'test', 'create')`,
       [businessId],
+    ),
+  Pipeline: (c, b) =>
+    c.query(`insert into "Pipeline" ("id","businessId","name") values ($1,$1,'Test')`, [b]),
+  PipelineStage: (c, b) =>
+    c.query(
+      `insert into "PipelineStage" ("id","businessId","pipelineId","position","name","state") values ($1,$1,$1,1,'Test','open')`,
+      [b],
+    ),
+  Deal: (c, b, u) =>
+    c.query(
+      `insert into "Deal" ("id","businessId","stageId","branchId","ownerId","contactId","title","value","currency") values ($1,$1,$1,$1,$2,$1,'Test',100,'IRR')`,
+      [b, u],
+    ),
+  DealHistory: (c, b, u) =>
+    c.query(
+      `insert into "DealHistory" ("businessId","stageId","dealId","version","actorId") values ($1,$1,$1,1,$2)`,
+      [b, u],
+    ),
+  Task: (c, b, u) =>
+    c.query(
+      `insert into "Task" ("businessId","branchId","contactId","ownerId","title","dueAt") values ($1,$1,$1,$2,'Test',now())`,
+      [b, u],
     ),
   ContactIdentity: (client, businessId) =>
     client.query(

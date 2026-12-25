@@ -43,7 +43,9 @@ beforeAll(async () => {
     await owner.query('begin');
     await setTenant(owner, businessId);
     // Other tables point to the member and come before it in the alphabet.
-    const isLate = ({ name }: TenantTable) => Number(name !== 'Membership');
+    const first = ['Membership', 'Branch', 'Contact', 'Pipeline', 'PipelineStage', 'Deal'];
+    const isLate = ({ name }: TenantTable) =>
+      first.includes(name) ? first.indexOf(name) : first.length;
     for (const { name } of tables.toSorted((x, y) => isLate(x) - isLate(y))) {
       if (name !== 'Business') await FIXTURES[name]?.(owner, businessId, userId);
     }
