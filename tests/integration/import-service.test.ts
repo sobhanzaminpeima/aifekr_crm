@@ -1,0 +1,105 @@
+import { writeErrorFile } from '@/lib/import/write-csv';
+import { importErrors } from '@/lib/crm/import-service';
+import { afterAll, beforeAll, it, expect } from 'vitest';
+import type { Client } from 'pg';
+import { type TenantScope } from '@/lib/db';
+import { createContact, contacts, editContact } from '@/lib/crm/contacts';
+import { prepareImport } from '@/lib/crm/prepare-import';
+import {
+  savePreview,
+  importById,
+  requestImport,
+  importPage,
+  undoImport,
+  IMPORT_TOPIC,
+} from '@/lib/crm/import-service';
+import { EVENTS } from '@/worker/events';
+import { connect, newBusinesses, testDatabase } from '../support/database';
+import { newBranch, newMember } from '../support/members';
+const db = testDatabase(3);
+let owner: Client;
+beforeAll(async () => {
+  owner = await connect('owner');
+});
+afterAll(async () => {
+  await db.close();
+  await owner.end();
+});
+const settings = { today: '2026-12-25' as const };
+async function setup() {
+  const [businessId] = (await newBusinesses(owner, 1)) as [string];
+  const branchId = await newBranch(owner, businessId);
+  const boss = await newMember(owner, businessId, { role: 'owner' });
+  const manager = await newMember(owner, businessId, { role: 'manager' });
+  const seller = await newMember(owner, businessId, { role: 'seller', branches: [branchId] });
+  const as = <T>(id: string, fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'user', id } }, fn);
+  const own = <T>(fn: (s: TenantScope) => Promise<T>) => as(boss, fn);
+  const inTenant = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'system', id: 'worker' } }, fn);
+  return { own, as, businessId, boss, manager, seller, branchId, inTenant };
+}
+const csv = (text: string) => prepareImport({ format: 'csv', bytes: Buffer.from(text) }, settings);
+it('previews and applies a 10,000-row import, skips duplicates, retries and restores the initial records', async () => {
+  const { businessId, branchId, own, inTenant } = await setup();
+  const prior = await own((s) =>
+    createContact(s, { name: 'مشتری قبلی', branchId, emails: ['before@example.org'] }),
+  );
+  const rows = Array.from({ length: 10000 }, (_, i) => 'مشتری ' + i + ',row' + i + '@example.org');
+  rows[0] = 'سارا,before@example.org';
+  rows[1] = '1234,broken';
+  rows[2250] = 'مریم,row2@example.org';
+  rows[4000] = 'کیان,wrong';
+  const preview = await csv(['نام کامل,ایمیل', ...rows].join('\n'));
+  expect(preview.lines.length).toBe(10000);
+  expect(preview.lines[1]?.data).toBeNull();
+  expect(preview.lines[4000]?.problems).toMatchObject([{ reason: 'email_invalid' }]);
+  const { id } = await own((s) => savePreview(s, branchId, 'skip', preview));
+  expect(await own((s) => contacts(s))).toHaveLength(1);
+  await own((s) => requestImport(s, id, 1, true));
+  const event = await own((s) =>
+    s.tx.outboxEvent.findFirstOrThrow({ where: { topic: IMPORT_TOPIC, idempotencyKey: id } }),
+  );
+  expect(event.payload).toEqual({ id });
+  const handler = EVENTS.find((e) => e.topic === IMPORT_TOPIC)!;
+  const run = () =>
+    handler.run(event, { businessId, inTenant, signal: new AbortController().signal });
+  await run();
+  await run();
+  const done = await own((s) => importById(s, id));
+  expect(done).toMatchObject({ status: 'done', added: 9997, total: 10000, skipped: 2 });
+  expect(await own((s) => s.tx.contact.count({ where: { deletedAt: null } }))).toBe(9998);
+  expect(await own((s) => contacts(s, 'row2@example.org'))).toHaveLength(1);
+  const failures = await own((s) => importErrors(s, id));
+  expect(failures.lines.map((r) => r.row)).toEqual([3, 4002]);
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of writeErrorFile(failures.headers, failures.lines)) chunks.push(chunk);
+  expect(Buffer.concat(chunks).toString()).toContain('email_invalid');
+  await own((s) => undoImport(s, id, done.version, true));
+  expect((await own((s) => contacts(s))).map((r) => r.id)).toEqual([prior.id]);
+  expect((await own((s) => importById(s, id))).status).toBe('undone');
+  await run();
+  expect(await own((s) => s.tx.contact.count({ where: { deletedAt: null } }))).toBe(1);
+}, 90000);
+it('protects previews, verifies access again on delivery, and preserves edited records on undo', async () => {
+  const { own, as, branchId, manager, seller, inTenant } = await setup();
+  const preview = await csv('نام کامل,ایمیل\nمریم,sara@example.org\nنسیم,sara@example.org');
+  await expect(as(seller, (s) => savePreview(s, branchId, 'keep', preview))).rejects.toThrow(
+    'access.denied',
+  );
+  const { id } = await own((s) => savePreview(s, branchId, 'keep', preview));
+  await expect(as(seller, (s) => importErrors(s, id))).rejects.toThrow('access.denied');
+  await expect(as(manager, (s) => importById(s, id))).rejects.toThrow('not_found');
+  await expect(own((s) => requestImport(s, id, 1, false))).rejects.toThrow('access.denied');
+  await own((s) => requestImport(s, id, 1, true));
+  await expect(own((s) => requestImport(s, id, 1, true))).rejects.toThrow('crm.conflict');
+  await expect(as(seller, (s) => importPage(s, id))).rejects.toThrow('access.denied');
+  await inTenant((s) => importPage(s, id));
+  const rows = await own((s) => contacts(s));
+  expect(rows).toHaveLength(2);
+  const row = rows[0]!;
+  await own((s) => editContact(s, { id: row.id, version: 1, name: 'پس از ورود', tags: [] }));
+  const done = await own((s) => importById(s, id));
+  await expect(own((s) => undoImport(s, id, done.version, true))).rejects.toThrow('crm.conflict');
+  expect(await own((s) => contacts(s))).toHaveLength(2);
+});

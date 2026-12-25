@@ -177,3 +177,9 @@ Creating a pipeline changes definitions for the whole business and needs both fi
 Use the existing radio group to move a deal by keyboard. Clicking an option and dropping a card both submit the same versioned action. On phones the stage buttons filter a single list. A reminder inside the product is derived from the assignee's open task until completion, so refreshing creates no additional event. Sales and task links resolve the visible parent of a merged customer.
 
 The health test checks an empty queue, then two businesses with known pending, processing, done and dead events. The owner connection is also subject to row policies. A tenant-free query on that connection can never measure a nonempty platform queue.
+
+### 03 · Import processing
+
+A preview belongs to its initiating member. Store the validated data, original cells for errors and column mapping in tenant tables. Preview and error rows are closed to support. Confirming queues an outbox event containing only the batch ID. Each page of up to 500 rows rechecks the initiating user's grants under the business lock. Matches can be kept as separate records or skipped. Neither choice overwrites a customer. Undo archives the created rows in one transaction and refuses the entire operation after later edits or linked work.
+
+For XLSX, read-excel-file 9.3.32 reads detailed cells with decimal strings. Count expanded bytes and check XML coordinates before reading sheets. Reject macros and formula rows. The isolated dependency check and repository installation reported no npm advisories on 25 December.

@@ -24,23 +24,25 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
-  pipelineRows      Pipeline[]
-  pipelineStageRows PipelineStage[]
-  dealRows          Deal[]
-  dealHistoryRows   DealHistory[]
-  taskRows          Task[]
-  contactActivities ContactActivity[]
-  contacts          Contact[]
-  contactIdentities ContactIdentity[]
-  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name              String
+  customerImportRows ContactImportRow[]
+  customerImports    ContactImport[]
+  pipelineRows       Pipeline[]
+  pipelineStageRows  PipelineStage[]
+  dealRows           Deal[]
+  dealHistoryRows    DealHistory[]
+  taskRows           Task[]
+  contactActivities  ContactActivity[]
+  contacts           Contact[]
+  contactIdentities  ContactIdentity[]
+  id                 String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name               String
   /// Fixed at creation. A trigger refuses a change.
-  region            Region
+  region             Region
   /// A name from src/lib/business/industries.ts. Empty for businesses from before the question.
-  industry          String?
-  status            BusinessStatus    @default(active)
-  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  industry           String?
+  status             BusinessStatus     @default(active)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships     Membership[]
   auditLogs       AuditLog[]
@@ -125,22 +127,23 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
-  dealRows      Deal[]
-  taskRows      Task[]
-  contacts      Contact[]
-  id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId    String       @db.Uuid
-  userId        String       @db.Uuid
-  role          MemberRole
-  customRoleId  String?      @db.Uuid
-  status        MemberStatus @default(active)
-  branchScope   BranchScope  @default(all)
-  recordScope   RecordScope  @default(all)
+  customerImports ContactImport[]
+  dealRows        Deal[]
+  taskRows        Task[]
+  contacts        Contact[]
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId      String          @db.Uuid
+  userId          String          @db.Uuid
+  role            MemberRole
+  customRoleId    String?         @db.Uuid
+  status          MemberStatus    @default(active)
+  branchScope     BranchScope     @default(all)
+  recordScope     RecordScope     @default(all)
   /// Only of an inactive member: since when, and which member got the records.
-  deactivatedAt DateTime?    @db.Timestamptz(3)
-  recordsToId   String?      @db.Uuid
-  createdAt     DateTime     @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deactivatedAt   DateTime?       @db.Timestamptz(3)
+  recordsToId     String?         @db.Uuid
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
 
   business    Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user        User               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -158,17 +161,18 @@ model Membership {
 }
 
 model Branch {
-  dealRows      Deal[]
-  taskRows      Task[]
-  contacts      Contact[]
-  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId    String    @db.Uuid
-  name          String
-  createdByType ActorType
-  createdById   String
-  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt     DateTime? @db.Timestamptz(3)
+  customerImports ContactImport[]
+  dealRows        Deal[]
+  taskRows        Task[]
+  contacts        Contact[]
+  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId      String          @db.Uuid
+  name            String
+  createdByType   ActorType
+  createdById     String
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?       @db.Timestamptz(3)
 
   business    Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   memberships MembershipBranch[]
@@ -1263,26 +1267,27 @@ enum ContactKind {
 }
 
 model Contact {
-  dealRows       Deal[]
-  taskRows       Task[]
-  mergedIntoId   String?           @db.Uuid
-  mergedInto     Contact?          @relation("MergedContacts", fields: [businessId, mergedIntoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
-  mergedContacts Contact[]         @relation("MergedContacts")
-  activities     ContactActivity[]
-  id             String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId     String            @db.Uuid
-  branchId       String            @db.Uuid
-  ownerId        String            @db.Uuid
-  companyId      String?           @db.Uuid
-  kind           ContactKind       @default(person)
-  name           String
-  searchName     String
-  source         String
-  tags           String[]          @default([])
-  version        Int               @default(1)
-  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt      DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt      DateTime?         @db.Timestamptz(3)
+  customerImportRows ContactImportRow[]
+  dealRows           Deal[]
+  taskRows           Task[]
+  mergedIntoId       String?            @db.Uuid
+  mergedInto         Contact?           @relation("MergedContacts", fields: [businessId, mergedIntoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedContacts     Contact[]          @relation("MergedContacts")
+  activities         ContactActivity[]
+  id                 String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId         String             @db.Uuid
+  branchId           String             @db.Uuid
+  ownerId            String             @db.Uuid
+  companyId          String?            @db.Uuid
+  kind               ContactKind        @default(person)
+  name               String
+  searchName         String
+  source             String
+  tags               String[]           @default([])
+  version            Int                @default(1)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?          @db.Timestamptz(3)
 
   business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1451,4 +1456,49 @@ model Task {
   @@index([businessId, contactId, id])
   @@index([businessId, ownerId, completedAt, dueAt, id])
   @@index([businessId, completedAt, remindAt, id])
+}
+
+/// A preview is private to the operator. A worker reads only the approved rows.
+model ContactImport {
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String             @db.Uuid
+  actorId    String             @db.Uuid
+  branchId   String             @db.Uuid
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  version    Int                @default(1)
+  status     String             @default("preview")
+  policy     String
+  mapping    Json
+  headers    String[]
+  total      Int
+  added      Int                @default(0)
+  skipped    Int                @default(0)
+  business   Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  operator   Membership         @relation(fields: [businessId, actorId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  branch     Branch             @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  rows       ContactImportRow[]
+
+  @@unique([businessId, id])
+  @@index([businessId, actorId, createdAt])
+  @@index([businessId, branchId])
+}
+
+model ContactImportRow {
+  id         String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String        @db.Uuid
+  importId   String        @db.Uuid
+  row        Int
+  data       Json
+  problems   Json
+  original   Json
+  state      String        @default("ready")
+  contactId  String?       @db.Uuid
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  batch      ContactImport @relation(fields: [businessId, importId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact?      @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, importId, row])
+  @@index([businessId, importId, state, row])
+  @@index([businessId, contactId])
 }

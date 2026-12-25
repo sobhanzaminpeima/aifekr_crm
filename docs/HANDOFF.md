@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Sales board, linked tasks, reminders, daily overview and UTF-16 intake passed verify (1079 unit and 530 integration) and eight browser flows. The 100k benchmark passed.
+Queued import services passed typecheck, 200 unit checks and 67 integration checks. The 10,000-row case saved 9,997, skipped two duplicates, rejected one, produced a CSV of two errors, retried and undid the batch. Apply the import_customers migration and npm ci.
 
-Next work is spreadsheet preview, queued customer import and undo. Stage 03 is still running.
+Next work is import screens, mappings, authenticated downloads and browser checks. Stage 03 is still running.

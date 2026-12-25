@@ -1,4 +1,5 @@
-import type { z } from 'zod';
+import { IMPORT_TOPIC, importPage } from '@/lib/crm/import-service';
+import { z } from 'zod';
 import type { TenantScope } from '@/lib/db';
 import type { ClaimedEvent } from '@/lib/outbox';
 import type { QueueName } from './queues';
@@ -46,4 +47,16 @@ export function defineEvent<Schema extends z.ZodObject>(definition: {
 }
 
 /** Every event this worker knows. The stage that writes the first event adds its handler here. */
-export const EVENTS: EventHandler[] = [];
+export const EVENTS: EventHandler[] = [
+  defineEvent({
+    topic: IMPORT_TOPIC,
+    queue: 'reports',
+    payload: z.strictObject({ id: z.uuid() }),
+    async handle({ payload }, { inTenant, signal }) {
+      for (;;) {
+        signal.throwIfAborted();
+        if (await inTenant((scope) => importPage(scope, payload.id))) return;
+      }
+    },
+  }),
+];

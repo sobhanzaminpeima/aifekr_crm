@@ -156,6 +156,12 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     contact: {
+      preview: 'Prepared a customer import preview',
+      requestImport: 'Queued customer import',
+      importPage: 'Processed customer rows',
+      undoImport: 'Undid customer import',
+      export: 'Exported customers',
+      importErrors: 'Downloaded customer import errors',
       note: 'Customer note added',
       merge: 'Customer records merged',
       unmerge: 'Customer merge undone',
