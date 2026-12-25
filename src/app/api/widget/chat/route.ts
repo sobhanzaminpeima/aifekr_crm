@@ -1,16 +1,27 @@
+import { createHash } from 'node:crypto';
+import { privateStore } from '@/lib/files/storage';
+import { checkFile } from '@/lib/files/check';
 import { z } from 'zod';
 import { database, withTenant } from '@/lib/db';
 import { hashToken, isToken } from '@/lib/accounts/token';
 import { visitorAddress } from '@/lib/accounts/address';
 import { countAll, LIMITS } from '@/lib/accounts/limits';
-import { widgetReceive, widgetHistory, drain } from '@/lib/channels/receipts';
+import { widgetChannel, widgetReceive, widgetHistory, drain } from '@/lib/channels/receipts';
 import { isForDevelopers } from '@/lib/developer';
 
 const schema = z.strictObject({
   businessId: z.uuid(),
   id: z.uuid(),
   token: z.string().refine(isToken),
-  send: z.strictObject({ nonce: z.uuid(), body: z.string().trim().min(1).max(4096) }).optional(),
+  send: z
+    .strictObject({
+      nonce: z.uuid(),
+      body: z.string().trim().min(1).max(4096),
+      upload: z
+        .strictObject({ data: z.string().max(700000).base64(), name: z.string().max(160) })
+        .optional(),
+    })
+    .optional(),
 });
 export async function POST(request: Request) {
   if (!isForDevelopers()) return new Response(null, { status: 404 });
@@ -21,7 +32,7 @@ export async function POST(request: Request) {
     h.has('cookie') ||
     h.has('authorization') ||
     h.get('content-type') !== 'text/plain' ||
-    Number(h.get('content-length') ?? Infinity) > 20000
+    Number(h.get('content-length') ?? Infinity) > 730000
   )
     return new Response(null, { status: 403 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
@@ -46,8 +57,21 @@ export async function POST(request: Request) {
   if (limit.waitSeconds) return new Response(null, { status: 429 });
   const ctx = { businessId, actor: { type: 'system' as const, id } };
   if (send) {
+    let objectId: string | undefined;
+    if (send.upload) {
+      const bytes = Buffer.from(send.upload.data, 'base64');
+      const file = new File([bytes], send.upload.name);
+      if (await checkFile(file, { kinds: ['image', 'pdf'], maxBytes: 512 * 1024 }))
+        return new Response(null, { status: 400 });
+      if (!(await withTenant(ctx, (s) => widgetChannel(s, id, origin))))
+        return new Response(null, { status: 403 });
+      objectId = createHash('sha256').update(sender).update(send.nonce).update(bytes).digest('hex');
+      const store = privateStore();
+      await store.ensureLocal();
+      await store.write(businessId + '/inbox/' + id + '/' + objectId, bytes);
+    }
     const receipt = await withTenant(ctx, (s) =>
-      widgetReceive(s, id, origin, sender, send.nonce, send.body),
+      widgetReceive(s, id, origin, sender, send.nonce, send.body, objectId),
     );
     if (!receipt) return new Response(null, { status: 403 });
     // Drain earlier deliveries after concurrent requests or a restart.

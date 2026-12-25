@@ -364,6 +364,13 @@ for (const theme of ['light', 'dark'])
         expect(await (await otherResult).json()).toEqual([]);
         await other.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
         await expect(other.getByText(/بفرمایید/)).toHaveCount(0);
+        await guest.locator('input[type=file]').setInputFiles({
+          name: 'chat.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.from('%PDF-1.4 sample'),
+        });
+        await guest.getByRole('button', { name: 'ارسال', exact: true }).click();
+        await expect(page.getByText('chat.pdf', { exact: false })).toBeVisible({ timeout: 12000 });
         await check('inbox');
       } finally {
         await guest.close();

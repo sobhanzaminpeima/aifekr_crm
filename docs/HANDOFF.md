@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Local SMS routing passed 1089 unit, 544 integration and 24 admin browser checks. Provider settings require fresh proof. Development limits and balance simulation are process-local. No real SMS sent.
+The local widget accepts images and PDFs up to 512 KiB into private storage. Four full guest-staff attachment scenarios passed. Files stay locked pending a real scanner.
 
-Next work is widget attachments, channel status and acceptance review. Stage 04 is still running.
+Next work is channel status and stage 04 gate. Stage 04 is still running.

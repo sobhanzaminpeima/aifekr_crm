@@ -281,11 +281,17 @@ export async function widgetReceive(
   sender: string,
   nonce: string,
   body: string,
+  file?: string,
 ) {
   if (!(await widgetChannel(s, id, origin))) return null;
   const messageId = hashToken(sender + ':' + nonce);
   const raw = Buffer.from(
-    JSON.stringify({ sender, eventId: messageId, messageId, content: { type: 'text', body } }),
+    JSON.stringify({
+      sender,
+      eventId: messageId,
+      messageId,
+      content: file ? { type: 'file', file, body } : { type: 'text', body },
+    }),
   );
   const value = reader({ medium: 'web', secretHash: '', origins: [origin] }).parseInbound(raw);
   if (!value) return null;

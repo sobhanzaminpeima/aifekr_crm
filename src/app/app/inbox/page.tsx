@@ -259,7 +259,8 @@ export default async function Inbox({
                           ? t('crm.chatVoice')
                           : m.content.type === 'photo'
                             ? t('crm.chatPhoto')
-                            : t('crm.chatDocument')}
+                            : t('crm.chatDocument')}{' '}
+                        · {t('crm.locked')}
                       </span>
                     )}
                   {z.object({ body: z.string().optional() }).parse(m.content).body}
