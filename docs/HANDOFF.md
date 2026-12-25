@@ -17,4 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Stage 04 unified inbox planning. Use only local test channels and synthetic data.
+Added channel contracts, webhook secret and origin verification, withdrawal and reply policy tests. No real outbound provider is enabled.
+
+Next work is tenant receipts and ordered conversations. Stage 04 is still running.
