@@ -38,7 +38,11 @@ for (const [width, height] of Object.entries(SIZES)) {
     await choose(context, baseURL, { theme: 'light' });
     const press = (name: string | RegExp) => page.getByRole('button', { name }).first().click();
     const keep = async (name: string, fullPage = false) => {
-      await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished)));
+      // A new transition cancels the old Animation.finished promise. Check the current
+      // animations on each frame so the replacement also finishes before the picture.
+      await page.waitForFunction(() =>
+        document.getAnimations().every((animation) => animation.playState === 'finished'),
+      );
       await page.screenshot({ path: `${FOLDER}/open-${name}-${width}-light.png`, fullPage });
     };
     for (const tab of ['providers', 'models', 'limits']) {

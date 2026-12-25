@@ -163,3 +163,4 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-25 · Keep the percentage and its unit together in the preview question. The fallback font put the number on a different line from Vazirmatn. Layout shift must stay below 0.1.
 - 2026-12-25 · Audit tests use a non-hex marker and assert the exact redacted object as well as absence of the marker. The previous marker occurred inside UUIDv7 timestamps on a correctly redacted row.
 - 2026-12-25 · Both the support entry function and subsequent row policy use the same 30-minute idle rule as the platform session. Only the function owner gets the additional last-seen column. Keep this cutoff aligned with ADMIN_IDLE_SECONDS.
+- 2026-12-25 · Preview pictures wait for the current set of animations to finish on each frame. A replacement transition cancels its predecessor's finished promise, so waiting for the original set could abort before the screenshot.
