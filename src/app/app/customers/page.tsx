@@ -30,7 +30,14 @@ export default async function Customers({ searchParams }: { searchParams: Params
             select: { id: true, version: true },
           })
         : null;
-    return { business: scope.businessId, rows, undo, edit: allows(member.access, 'customer.edit') };
+    return {
+      intake:
+        allows(member.access, 'data.import') && allows(member.access, 'customer.contact_details'),
+      business: scope.businessId,
+      rows,
+      undo,
+      edit: allows(member.access, 'customer.edit'),
+    };
   });
   if (why) return <Blocked why={why} />;
   const t = await getT();
@@ -39,6 +46,9 @@ export default async function Customers({ searchParams }: { searchParams: Params
     <div className="grid max-w-4xl gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl">{t('crm.customers')}</h1>
+        {edit && found.intake && (
+          <ButtonLink href="/app/customers/import">{t('crm.intake')}</ButtonLink>
+        )}
         {edit && (
           <ButtonLink variant="primary" href="/app/customers/new">
             <Plus aria-hidden />

@@ -200,3 +200,34 @@ for (const theme of ['light', 'dark'])
       await check('agenda');
     });
   }
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`import preview and error download at ${width} in ${theme}`, async ({ page, context }) => {
+      const check = await prepare(page, context, width, theme);
+      await page.goto('/app/customers');
+      await page.getByRole('link', { name: 'ورود مشتری‌ها' }).click();
+      await page.locator('input[type=file]').setInputFiles({
+        name: 'list.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('نام کامل,ایمیل\nمریم,mary@example.org\nکیان,wrong'),
+      });
+      await page.getByRole('button', { name: 'بررسی فایل' }).click();
+      await expect(page.getByText('ستون‌های فایل')).toBeVisible();
+      await check('import-columns');
+      await page.getByRole('button', { name: 'دیدن پیش‌نمایش' }).click();
+      await expect(page.getByRole('heading', { name: 'در انتظار تأیید' })).toBeVisible();
+      await expect(page.getByText('۲ · مریم')).toBeVisible();
+      await check('import-preview');
+      const result = page.waitForEvent('download');
+      await page.getByRole('link', { name: 'دریافت خطاها' }).click();
+      const file = await result;
+      expect(file.suggestedFilename()).toBe('errors.csv');
+      const parts: Buffer[] = [];
+      for await (const block of await file.createReadStream()) parts.push(block);
+      expect(Buffer.concat(parts).toString()).toContain('email_invalid');
+      await page.getByRole('checkbox', { name: 'ورود این ردیف‌ها را تأیید می‌کنم' }).check();
+      await page.getByRole('button', { name: 'شروع ورود' }).click();
+      await expect(page.getByRole('heading', { name: 'در صف پردازش' })).toBeVisible();
+    });
+  }
