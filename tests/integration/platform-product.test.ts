@@ -289,6 +289,21 @@ describe('announcements', () => {
   const seenBy = async (id: string, userId: string) =>
     (await inPlace(id, userId, announcementsFor)).map((row) => row.id);
 
+  it('reports the database publication state even when the application clock lags', async () => {
+    const id = await draft();
+    await publish(id);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() - 300_000);
+      const page = await as('finance', (scope) => readAnnouncement(scope, id));
+      expect(page.state).toBe('shown');
+      const { rows } = await as('technical', listAnnouncements);
+      expect(rows.find((row) => row.id === id)?.state).toBe('shown');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reach the audience only after publishing, until read or withdrawn', async () => {
     const [here, abroad] = [await newPlace('iran'), await newPlace('international')];
     const colleague = await newMember(owner, here.id, { role: 'seller' });

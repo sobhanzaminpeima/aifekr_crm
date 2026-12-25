@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Customer forms, typed records and personal filters passed verify and four targeted browser runs. Apply custom_records migration.
+Announcement publication uses the database clock. The preview name label is distinct from the import vocabulary. All 16 platform product tests and both previously failing production browser checks passed.
 
-Next work is full stage 03 gate and acceptance review. Stage 03 is still running.
+Next work is rerun stage 03 gate. Stage 03 is still running.

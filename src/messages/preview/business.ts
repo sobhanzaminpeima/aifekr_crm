@@ -109,7 +109,7 @@ export const business = {
     emptyTitle: 'هنوز {one} ندارید',
     emptyText: 'اولین {one} را بسازید. هر کس هم پیام بدهد، خودش به این فهرست اضافه می‌شود.',
     columns: { name: 'نام', city: 'شهر', channel: 'از کجا آمده', next: 'قدم بعدی' },
-    fullName: 'نام و نام خانوادگی',
+    fullName: 'نام و نام خانوادگی فرد',
     phone: 'شماره‌ی موبایل',
     phoneHint: 'اگر ندارید، بعداً اضافه کنید.',
     nameProblem: 'نام را بنویسید.',

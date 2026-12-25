@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { writePlatformAudit } from '@/lib/audit';
-import { Prisma, type AnnouncementKind, type PlatformScope, type Region } from '@/lib/db';
+import {
+  databaseNow,
+  Prisma,
+  type AnnouncementKind,
+  type PlatformScope,
+  type Region,
+} from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { mayPlatform } from '@/lib/platform/actions';
 import { authorizePlatform } from '@/lib/platform/authorize';
@@ -56,7 +62,7 @@ export async function listAnnouncements(scope: PlatformScope) {
       _count: { select: { reads: true } },
     },
   });
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   return {
     canEdit: mayPlatform(me.role, 'announcement.edit'),
     rows: rows.map(({ _count, ...row }) => ({
@@ -94,7 +100,7 @@ export async function readAnnouncement(scope: PlatformScope, id: string) {
   const { _count, ...rest } = row;
   return {
     ...rest,
-    state: stateOf(row, new Date()),
+    state: stateOf(row, await databaseNow(scope.tx)),
     reads: _count.reads,
     audience: await audienceOf(scope, row),
     plans: await planNames(scope),
@@ -187,7 +193,7 @@ export async function publishAnnouncement(
 ): Promise<void> {
   await authorizePlatform(scope, 'announcement.publish', proof);
   if (!isId(id)) throw new AppError('not_found');
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   const { announcement } = scope.tx;
   const row = await announcement.findUnique({ where: { id }, select: { endsAt: true } });
   if (!row) throw new AppError('not_found');
@@ -214,7 +220,7 @@ export async function withdrawAnnouncement(
   if (!isId(id)) throw new AppError('not_found');
   const { count } = await scope.tx.announcement.updateMany({
     where: { id, publishedAt: { not: null }, withdrawnAt: null },
-    data: { withdrawnAt: new Date() },
+    data: { withdrawnAt: await databaseNow(scope.tx) },
   });
   if (count === 0) throw new AppError('announcement.over');
   await writePlatformAudit(scope, {
