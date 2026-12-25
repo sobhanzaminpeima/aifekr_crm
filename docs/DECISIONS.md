@@ -162,3 +162,4 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-25 · Use databaseNow for the first due time of an outbox event, matching the claim and retry clocks. The extra query avoids delaying immediate work when the application clock runs ahead.
 - 2026-12-25 · Keep the percentage and its unit together in the preview question. The fallback font put the number on a different line from Vazirmatn. Layout shift must stay below 0.1.
 - 2026-12-25 · Audit tests use a non-hex marker and assert the exact redacted object as well as absence of the marker. The previous marker occurred inside UUIDv7 timestamps on a correctly redacted row.
+- 2026-12-25 · Both the support entry function and subsequent row policy use the same 30-minute idle rule as the platform session. Only the function owner gets the additional last-seen column. Keep this cutoff aligned with ADMIN_IDLE_SECONDS.

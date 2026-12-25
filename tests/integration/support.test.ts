@@ -223,6 +223,25 @@ describe('support access', () => {
     expect(await look(visitor)).toBeNull();
   });
 
+  it('refuses an idle session both during a visit and at the next entry', async () => {
+    const place = await newPlace();
+    const visitor = await opened(place);
+    const { staffId, sessionId, accessId } = visitor;
+    await rolledBack(raw, async () => {
+      await actAsStaff(raw, staffId);
+      await raw.query('select enter_support($1, $2, $3)', [accessId, sessionId, 'x']);
+      await setTenant(raw, place.businessId);
+      expect(await attempt(raw, NAMES)).toEqual({ rows: 1 });
+      await owner.query(
+        `update "PlatformSession" set "lastSeenAt" = clock_timestamp() - interval '30 minutes'
+         where "id" = $1`,
+        [sessionId],
+      );
+      expect(await attempt(raw, NAMES)).toEqual({ rows: 0 });
+    });
+    expect(await look(visitor)).toBeNull();
+  });
+
   it('ends also in the middle of a visit that has begun', async () => {
     const place = await newPlace();
     const { staffId, sessionId, accessId } = await opened(place);
