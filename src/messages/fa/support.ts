@@ -159,6 +159,11 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     agent: {
+      publish: 'تأیید منبع دانش',
+      credit: 'ثبت اعتبار',
+      knowledge: 'ثبت دانش',
+      remove: 'حذف دانش',
+      run: 'اجرای عامل',
       policy: 'تغییر محدودیت عامل',
       propose: 'پیشنهاد عملیات',
       transition: 'تغییر وضعیت تأیید',

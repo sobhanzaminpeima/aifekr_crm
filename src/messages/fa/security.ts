@@ -31,6 +31,8 @@ export const security = {
     owner_phone_change_started:
       'درخواست شد شماره‌ی ورود {person} ({phone}) عوض شود. او هم صاحب «{business}» است. از خودش بپرسید؛ اگر کار او نیست، باید همین حالا لغوش کند.',
     role_changed: 'نقش شما در «{business}» عوض شد.',
+    credit_warning: 'اعتبار عامل به آستانهٔ هشدار یا سقف مصرف رسید.',
+    agent_handover: 'گفت‌وگو به پاسخ همکار نیاز دارد.',
     inbox_received: 'در «{business}» پیام تازه دارید.',
     access_opened: 'دسترسی شما به «{business}» دوباره باز شد.',
     access_closed: 'دسترسی شما به «{business}» بسته شد.',

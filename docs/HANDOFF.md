@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Agent actions passed scoped role and isolation checks, duplicate approval, expiration, stale edit, revoked permission, stop, forged payload and task undo tests. Apply agents migration.
+Ledger, handover and knowledge passed 7 agent integration and 10 gateway and audit tests. New file and page text requires human review before it can answer. HTTPS fetches pin public addresses and refuse redirects.
 
-Next work is usage, handover and grounded knowledge. Stage 05 is still running.
+Next work is approval interface and Telegram linking. Stage 05 is still running.

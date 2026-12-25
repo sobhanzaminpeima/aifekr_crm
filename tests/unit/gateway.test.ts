@@ -93,3 +93,21 @@ it('normalizes both direct provider formats without returning private metadata',
       text: 'ok',
     });
 });
+
+import { pinned, publicPage, textUpload } from '@/lib/agents/sources';
+it('allows only public pinned HTTPS destinations and bounded UTF8 text sources', async () => {
+  for (const raw of [
+    'http://shop.example',
+    'https://user@shop.example',
+    'https://127.0.0.1',
+    'https://[::1]',
+    'https://shop.example:8443',
+    'https://shop.example/?secret=1',
+  ])
+    expect(() => publicPage(raw)).toThrow('agent.source');
+  for (const address of ['127.0.0.1', '169.254.169.254', '10.0.0.1', '::1', '100.64.1.2'])
+    expect(() => pinned(['8.8.8.8', address])).toThrow('agent.source');
+  expect(pinned(['8.8.8.8'])).toBe('8.8.8.8');
+  expect(await textUpload(new File(['hello'], 'a.txt'))).toBe('hello');
+  await expect(textUpload(new File(['bad\0data'], 'a.txt'))).rejects.toThrow();
+});

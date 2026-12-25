@@ -156,6 +156,11 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     agent: {
+      publish: 'Approved knowledge source',
+      credit: 'Recorded agent credit',
+      knowledge: 'Added knowledge',
+      remove: 'Removed knowledge',
+      run: 'Ran agent',
       policy: 'Changed agent policy',
       propose: 'Proposed action',
       transition: 'Updated approval state',

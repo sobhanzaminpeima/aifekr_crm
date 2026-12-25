@@ -33,6 +33,8 @@ export const security = {
     owner_phone_change_started:
       'Somebody asked to change the sign-in number of {person} ({phone}), who is also an owner of "{business}". Please ask that person: if it was somebody else, the request must be cancelled now.',
     role_changed: 'Your role in "{business}" was changed.',
+    credit_warning: 'Agent credit reached a warning or spending limit.',
+    agent_handover: 'A conversation needs a human reply.',
     inbox_received: 'New message in {business}.',
     access_opened: 'Your access to "{business}" is open again.',
     access_closed: 'Your access to "{business}" was closed.',
