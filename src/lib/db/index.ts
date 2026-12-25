@@ -3,6 +3,7 @@ import { createClient } from './client';
 import { createDatabase, type Database } from './database';
 import { openPlatform, type Platform } from './platform';
 
+export { databaseNow } from './clock';
 export { Prisma } from './generated/client';
 export {
   openPlatform,

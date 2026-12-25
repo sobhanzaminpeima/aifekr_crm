@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import type { Client } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announcementsFor, markRead } from '@/lib/announcements';
 import { supportContact } from '@/lib/announcements/contact';
 import { createBusiness } from '@/lib/business/create';
@@ -179,6 +179,22 @@ describe('prices', () => {
         proof ? proofOf(role) : undefined,
       ),
     );
+
+  it('uses the database clock on both admin pages when the app clock is behind', async () => {
+    const planId = await newPlan();
+    await add(planId, { price: rials(125n) });
+    vi.setSystemTime(Date.now() - 60_000);
+    try {
+      const page = await as('support', (scope) => readPlan(scope, planId));
+      expect(page.prices).toMatchObject([{ state: 'now', price: rials(125n) }]);
+      const list = await as('support', listPlans);
+      expect(list.plans.find((plan) => plan.id === planId)?.prices).toMatchObject([
+        { price: rials(125n) },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('are exact whole rials, and an existing customer keeps the agreed one', async () => {
     const planId = await newPlan();

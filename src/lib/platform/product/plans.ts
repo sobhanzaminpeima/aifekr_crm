@@ -1,6 +1,6 @@
 import { writePlatformAudit } from '@/lib/audit';
 import { isModule } from '@/lib/business/modules';
-import type { PlatformScope, Region } from '@/lib/db';
+import { databaseNow, type PlatformScope, type Region } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { isCurrency, type CurrencyCode } from '@/lib/money/currency';
 import { money, type Money } from '@/lib/money/money';
@@ -67,7 +67,7 @@ export async function listPlans(scope: PlatformScope) {
       _count: { select: { subscriptions: { where: { status: { not: 'ended' } } } } },
     },
   });
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   return {
     canEdit: mayPlatform(me.role, 'plan.edit'),
     plans: plans.map(({ prices, limits, modules, _count, ...plan }) => ({
@@ -104,7 +104,7 @@ export async function readPlan(scope: PlatformScope, id: string) {
   if (!plan) throw new AppError('not_found');
   const { prices, limits, modules, _count, ...rest } = plan;
   const lines = prices.map(priceOf);
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   const counting = new Set([...countingNow(lines, now).values()].map((line) => line.id));
   return {
     ...rest,
@@ -282,10 +282,7 @@ export async function addPrice(
   if (amount < 0n || !fitsRegion(region, currency)) throw new AppError('plan.price_currency');
   await lockPlans(scope);
   const { tx } = scope;
-  // By the clock of the database, which also says which price counts now.
-  const [clock] = await tx.$queryRaw<{ now: Date }[]>`
-    select date_trunc('milliseconds', clock_timestamp()) as "now"`;
-  const { now } = clock!;
+  const now = await databaseNow(tx);
   // What was valid yesterday is history. Nobody changes it afterwards.
   if (from && from <= now) throw new AppError('plan.price_past');
   const plan = isId(planId) ? await tx.plan.findUnique({ where: { id: planId } }) : null;

@@ -2,7 +2,7 @@
 
 For another Claude on another computer. `docs/STATE.json` and `docs/private/` are not on GitHub, so this file says what is needed to go on. The conductor updates it before every push. If it disagrees with the Git history, the history is right.
 
-## Now (24 December 2026)
+## Now (25 December 2026)
 - Command in force: go on by yourself **until the end of stage 07**, then stop (owner).
 - Stages 00, 01 and 01b are passed. The owner has approved the look.
 - **Stage 02 is running.** Plan: `docs/plans/02.md`, table "Batches after part A".
@@ -15,6 +15,10 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 | Checker of steps 3 and 4, then repairs | open |
 | Step 5: demo data, attack tests, pictures, acceptance list | open |
 | Gate, closing, tag `crm-stage-02` | open |
+
+## Local verification on 25 December
+- Four integration checks failed when PostgreSQL ran ahead of the app clock. New branches and the two admin price views now use the database clock. Added two tests with the app clock one minute behind.
+- `npm run verify` passed (1,078 unit tests, 515 integration tests, build). All six browser tests in `business.spec.ts` and `admin-business.spec.ts` passed. The joint check of steps 3 and 4 is still next. No stage gate was run for this fix.
 
 ## Known gaps of step 4
 - Support visits show only numbers of branches and staff; rows need `allow_support()` and a narrow way to the names (stage 03 opens its tables the same way).
