@@ -6,7 +6,7 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - Command in force: go on by yourself **until the end of stage 07**, then stop (owner).
 - Stages 00 and 01 passed. The owner approved the look. Full 01b gate passed on macOS at 09bd908 (1,078 unit, 516 integration, 104 production and 257 preview browser tests).
 - Stage 02 full gate passed on macOS at 4b2dfe7. See docs/plans/02-evidence.md. 1,078 unit, 517 integration, 104 production Chromium and 257 preview checks passed. The idle session regression and the exact role inventory are included. An independent checker has not reviewed these changes.
-- Stage 03 is next. Start with docs/plans/03.md. Read-only source is needed beside the checkout. Use a fresh local seed for full gate runs. Keep the normal SMS and rate limits.
+- Stage 03 batch 0 in progress. Contact and identity storage, scoped domain services, audit and staff handover passed npm run verify. The first customer pages are next. Other tables, quotas, merge, imports and the remainder of docs/plans/03.md are still open. Read-only source is needed beside the checkout. Use a fresh local seed for full gate runs. Keep the normal SMS and rate limits.
 - Recreate ignored STATE.json if missing with base c8e2dc2d8e5156fc1c7946aa8ad470088b319078, stages 00, 01, 01b and 02 passed, stage 03 running, step build.
 - Support shows branch and staff counts only. Apply allow_support to eligible customer rows with explicit grants and audit in 03.
 

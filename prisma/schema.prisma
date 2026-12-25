@@ -24,15 +24,17 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
-  id        String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String
+  contacts          Contact[]
+  contactIdentities ContactIdentity[]
+  id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name              String
   /// Fixed at creation. A trigger refuses a change.
-  region    Region
+  region            Region
   /// A name from src/lib/business/industries.ts. Empty for businesses from before the question.
-  industry  String?
-  status    BusinessStatus @default(active)
-  createdAt DateTime       @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+  industry          String?
+  status            BusinessStatus    @default(active)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships     Membership[]
   auditLogs       AuditLog[]
@@ -117,6 +119,7 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  contacts      Contact[]
   id            String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId    String       @db.Uuid
   userId        String       @db.Uuid
@@ -147,6 +150,7 @@ model Membership {
 }
 
 model Branch {
+  contacts      Contact[]
   id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId    String    @db.Uuid
   name          String
@@ -231,8 +235,8 @@ model Invitation {
   customRole CustomRole?        @relation(fields: [businessId, customRoleId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   branches   InvitationBranch[]
 
-  @@index([businessId, phone])
   @@unique([businessId, id])
+  @@index([businessId, phone])
   /// For invitations_of(), which looks over all businesses.
   @@index([phone])
 }
@@ -1241,4 +1245,55 @@ model MassActionItem {
   @@id([massActionId, position])
   @@unique([massActionId, targetId])
   @@index([massActionId, status, position])
+}
+
+enum ContactKind {
+  person
+  company
+}
+
+model Contact {
+  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String      @db.Uuid
+  branchId   String      @db.Uuid
+  ownerId    String      @db.Uuid
+  companyId  String?     @db.Uuid
+  kind       ContactKind @default(person)
+  name       String
+  searchName String
+  source     String
+  tags       String[]    @default([])
+  version    Int         @default(1)
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?   @db.Timestamptz(3)
+
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  owner      Membership        @relation(fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  company    Contact?          @relation("CompanyContacts", fields: [businessId, companyId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  people     Contact[]         @relation("CompanyContacts")
+  identities ContactIdentity[]
+
+  @@unique([businessId, id])
+  @@index([businessId, deletedAt, id])
+  @@index([businessId, ownerId, deletedAt, id])
+  @@index([businessId, branchId, deletedAt, id])
+  @@index([businessId, companyId])
+  @@index([businessId, searchName, id])
+}
+
+model ContactIdentity {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  contactId  String    @db.Uuid
+  channel    String
+  value      String
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact   @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, contactId, channel, value])
+  @@index([businessId, channel, value, deletedAt])
 }

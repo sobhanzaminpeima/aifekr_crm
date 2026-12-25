@@ -102,6 +102,7 @@ export const support = {
     clear: 'برداشتن فیلترها',
     list: 'کارهای انجام‌شده، تازه‌ترین اول',
     kinds: {
+      customers: 'مشتری‌ها',
       staff: 'همکاران و نقش‌ها',
       business: 'کسب‌وکار و شعبه‌ها',
       support: 'دسترسی پشتیبانی',
@@ -150,6 +151,12 @@ export const support = {
       delete: 'یک نقش ویژه حذف شد',
     },
     ownership: { transfer: 'مالکیت کسب‌وکار به نفر دیگری داده شد' },
+    contact: {
+      create: 'مشتری ثبت شد',
+      update: 'اطلاعات مشتری تغییر کرد',
+      archive: 'مشتری بایگانی شد',
+      restore: 'مشتری از بایگانی برگشت',
+    },
     branch: {
       create: 'یک شعبه ساخته شد',
       update: 'نام یک شعبه عوض شد',

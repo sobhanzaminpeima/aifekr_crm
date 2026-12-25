@@ -336,6 +336,8 @@ it('crm_platform reaches only its tables and account information, never what a b
     'BusinessNote SELECT',
     'BusinessNote.deletedAt UPDATE',
     'BusinessNote.deletedById UPDATE',
+    'Contact SELECT',
+    'ContactIdentity SELECT',
     'FeatureFlag INSERT',
     'FeatureFlag SELECT',
     'FeatureFlag.percent UPDATE',

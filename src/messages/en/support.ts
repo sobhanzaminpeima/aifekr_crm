@@ -104,6 +104,7 @@ export const support = {
     clear: 'Remove the filters',
     list: 'What was done, the newest first',
     kinds: {
+      customers: 'Customers',
       staff: 'Staff and roles',
       business: 'Business and branches',
       support: 'Support access',
@@ -151,6 +152,12 @@ export const support = {
       delete: 'A custom role was deleted',
     },
     ownership: { transfer: 'The business was given to another owner' },
+    contact: {
+      create: 'Customer created',
+      update: 'Customer updated',
+      archive: 'Customer archived',
+      restore: 'Customer restored',
+    },
     branch: {
       create: 'A branch was made',
       update: 'The name of a branch was changed',

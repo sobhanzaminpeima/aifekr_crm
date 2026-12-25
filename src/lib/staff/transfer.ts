@@ -1,3 +1,4 @@
+import { transferContacts } from '@/lib/crm/assignment';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 
@@ -12,7 +13,7 @@ export type TransferKind = {
 };
 
 /** A module with such records adds one entry here. The first ones are customers, in stage 03. */
-export const TRANSFER_KINDS: readonly TransferKind[] = [];
+export const TRANSFER_KINDS: readonly TransferKind[] = [transferContacts];
 
 export type Counts = Readonly<Record<string, number>>;
 

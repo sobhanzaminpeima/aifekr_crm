@@ -69,6 +69,8 @@ const ACCOUNT = 'Account and usage information, which the platform always sees.'
 export const SUPPORT: Record<string, string> = {
   ...Object.fromEntries(PLATFORM_READS.map((name) => [name, ACCOUNT])),
   AuditLog: 'For the owner. The platform adds its own lines and has a log of its own.',
+  Contact: 'open',
+  ContactIdentity: 'open',
   Branch: 'Nothing to see for support before there are customers.',
   ClosedDay: 'Nothing to see for support before there are customers.',
   CustomRole: 'Nothing to see for support before there are customers.',
@@ -232,6 +234,18 @@ export const FIXTURES: Record<string, Fixture> = {
     client.query(
       `insert into "Membership" ("id", "businessId", "userId", "role") values ($1, $1, $2, 'manager')`,
       [businessId, userId],
+    ),
+  Contact: (client, businessId, userId) =>
+    client.query(
+      `insert into "Contact" ("id", "businessId", "branchId", "ownerId", "name", "searchName", "source")
+       values ($1, $1, $1, $2, 'Sample', 'sample', 'manual')`,
+      [businessId, userId],
+    ),
+  ContactIdentity: (client, businessId) =>
+    client.query(
+      `insert into "ContactIdentity" ("businessId", "contactId", "channel", "value")
+       values ($1, $1, 'email', 'sample@example.org')`,
+      [businessId],
     ),
   MembershipBranch: (client, businessId) =>
     client.query(
