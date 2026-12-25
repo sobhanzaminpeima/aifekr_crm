@@ -39,7 +39,8 @@ export function BusinessSlip({
       agent={infoOf(slip.agent)}
       when={<Clock time={slip.time} />}
       topic={slip.topic}
-      ask={withCount(slip.ask)}
+      // A percentage must stay on one line while the Persian font loads.
+      ask={withCount(slip.ask).replace(/([۰-۹]) (?=درصد)/gu, '$1\u00a0')}
       to={slip.to}
       facts={
         risky && [
