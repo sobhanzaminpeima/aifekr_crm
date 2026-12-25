@@ -252,6 +252,7 @@ it('crm_definer has only the table rights its functions need', async () => {
     'PlatformSession.endedAt SELECT',
     'PlatformSession.expiresAt SELECT',
     'PlatformSession.id SELECT',
+    'PlatformSession.lastSeenAt SELECT', // 30-minute inactivity cutoff on support visits
     'PlatformSession.staffId SELECT',
     'PlatformStaff.id SELECT',
     'PlatformStaff.isEmergency SELECT',
