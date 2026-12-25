@@ -1,3 +1,6 @@
+import { assist, advice } from '@/lib/team/assist';
+import { readThread } from '@/lib/channels/delivery';
+import { publishKnowledge, removeKnowledge } from '@/lib/agents/knowledge';
 import { createContact } from '@/lib/crm/contacts';
 import { newToken } from '@/lib/accounts/token';
 import type { Client } from 'pg';
@@ -188,6 +191,19 @@ it('keeps knowledge tenant-local and never executes customer text or an injected
   };
   await run((s) => addKnowledge(s, { title: 'hours', body: 'nine', source: 'approved' }));
   expect(await other.run((s) => knowledge(s, 'hours'))).toHaveLength(0);
+  const learn = await request('hours');
+  await run((s) => assist(s, ...learn, 'correct', 'ten'));
+  const correction = await run((s) =>
+    s.tx.knowledgeEntry.findFirstOrThrow({ where: { state: 'review' } }),
+  );
+  expect((await run((s) => knowledge(s, 'hours')))[0]?.body).toBe('nine');
+  await run((s) => publishKnowledge(s, correction.id, correction.version));
+  await run((s) => assist(s, ...learn, 'analyse', ''));
+  expect((await run(async (s) => advice(s, await readThread(s, learn[0]))))?.source?.body).toBe(
+    'ten',
+  );
+  expect(await other.run((s) => knowledge(s, 'hours'))).toEqual([]);
+  await run((s) => removeKnowledge(s, correction.id, correction.version + 1));
   const good = await request('hours');
   expect((await run((s) => answer(s, ...good, result))).source?.body).toBe('nine');
   for (const text of [

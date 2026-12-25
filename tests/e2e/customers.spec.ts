@@ -347,6 +347,8 @@ for (const theme of ['light', 'dark'])
         await expect(guest.getByText(/سفارش من/)).toBeVisible();
         await page.getByRole('link', { name: /بازدیدکننده/ }).click({ timeout: 12000 });
         await expect(page.getByText('سفارش من آماده است؟')).toBeVisible();
+        await expect(page.getByRole('button', { name: /بررسی پاسخ یا ارجاع/ })).toBeVisible();
+        await check('assist');
         await page.getByLabel('متن پیام').fill('برای بررسی انبار');
         await page.getByLabel('یادداشت داخلی').check();
         await page.getByRole('button', { name: 'ارسال', exact: true }).click();

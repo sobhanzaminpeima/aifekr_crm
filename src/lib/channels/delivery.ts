@@ -51,6 +51,7 @@ export async function readThread(s: TenantScope, id: string) {
     select: {
       id: true,
       position: true,
+      dedupe: true,
       direction: true,
       content: true,
       status: true,
@@ -69,7 +70,7 @@ export async function readThread(s: TenantScope, id: string) {
     state: thread.state,
     humanOnly: thread.humanOnly,
     optedOut: thread.optedOut,
-    messages: messages.reverse(),
+    messages: messages.reverse().map(({ dedupe, ...m }) => ({ ...m, away: dedupe === 'away' })),
   };
 }
 export async function reply(s: TenantScope, raw: z.input<typeof input>) {

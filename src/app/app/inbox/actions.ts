@@ -1,4 +1,5 @@
 'use server';
+import { assist } from '@/lib/team/assist';
 import { setHours, changeThread } from '@/lib/channels/hours';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -11,7 +12,8 @@ import { reply, resend } from '@/lib/channels/delivery';
 import { getT } from '@/lib/i18n/server';
 export async function submitInbox(
   businessId: string,
-  mode: 'channel' | 'hours' | 'change' | 'web' | 'reply' | 'resend',
+  mode:
+    'channel' | 'hours' | 'change' | 'web' | 'reply' | 'resend' | 'analyse' | 'record' | 'correct',
   form: FormData,
 ) {
   if (!isForDevelopers()) notFound();
@@ -62,7 +64,15 @@ export async function submitInbox(
           return;
         }
         const conversationId = z.uuid().parse(get('id'));
-        if (mode === 'change')
+        if (mode === 'analyse' || mode === 'record' || mode === 'correct')
+          await assist(
+            s,
+            conversationId,
+            get('message'),
+            mode,
+            mode === 'analyse' ? '' : get('body'),
+          );
+        else if (mode === 'change')
           await changeThread(s, conversationId, Number(get('version')), {
             state: get('state'),
             ownerId: get('ownerId'),

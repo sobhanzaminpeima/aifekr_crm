@@ -1,3 +1,4 @@
+import { advice } from '@/lib/team/assist';
 import { hours } from '@/lib/channels/hours';
 import { listStaff } from '@/lib/staff/people';
 import { Button } from '@/components/ui/button';
@@ -37,13 +38,22 @@ export default async function Inbox({
     const rows = await conversations(s, typeof q.q === 'string' ? q.q.slice(0, 90).trim() : '');
     const selected = rows.find((r) => r.id === q.id);
     const manage = allows(access, 'channel.connect');
+    const thread = selected ? await readThread(s, selected.id) : null;
     return {
+      tip:
+        thread &&
+        allows(access, 'agent.view') &&
+        allows(access, 'agent.edit') &&
+        allows(access, 'conversation.reply')
+          ? await advice(s, thread)
+          : null,
+      correct: allows(access, 'knowledge.edit'),
       staff:
         selected && allows(access, 'staff.view')
           ? (await listStaff(s)).members.filter((m) => m.isActive && m.name)
           : [],
       rows,
-      thread: selected ? await readThread(s, selected.id) : null,
+      thread,
       business: s.businessId,
       edit: allows(access, 'conversation.reply'),
       channels: manage ? await connections(s) : [],
@@ -56,7 +66,14 @@ export default async function Inbox({
     };
   });
   if (why) return <Blocked why={why} />;
-  const { business, rows, thread, branches, channels, edit } = found;
+  const fieldLabels = {
+    name: t('agents.extractName'),
+    phone: t('agents.extractPhone'),
+    budget: t('agents.extractBudget'),
+    need: t('agents.extractNeed'),
+    next: t('agents.extractNext'),
+  };
+  const { tip, business, rows, thread, branches, channels, edit } = found;
   const title = (name: string) =>
     name.length === 43 ? t('crm.visitor') + ' ' + name.slice(-5) : name;
   return (
@@ -355,6 +372,77 @@ export default async function Inbox({
                 )}
               </div>
             ))}
+            {thread.humanOnly && <p>{t('agents.humanSummary')}</p>}
+            {tip && (
+              <section className="grid gap-3 rounded-md border border-border p-3">
+                <h3>{t('agents.responder')}</h3>
+                {tip.voice && (
+                  <p>
+                    {t('agents.voice')} · {tip.voice}
+                  </p>
+                )}
+                {tip.question && <p>{tip.question}</p>}
+                {tip.source && (
+                  <>
+                    <p>{tip.source.body}</p>
+                    <p>
+                      {t('agents.source')} · {tip.source.source}
+                    </p>
+                  </>
+                )}
+                {tip.canAsk && (
+                  <Form action={submitInbox.bind(null, business, 'analyse')}>
+                    <input type="hidden" name="id" value={thread.id} />
+                    <input type="hidden" name="message" value={tip.id} />
+                    <SubmitButton>{t('agents.suggestReply')}</SubmitButton>
+                  </Form>
+                )}
+                {tip.fields.length > 0 && (
+                  <>
+                    <h3>
+                      {t('agents.recorder')} · {t('agents.source')} {tip.id.slice(-6)}
+                    </h3>
+                    {tip.fields.map((f, i) => (
+                      <p key={i}>
+                        {fieldLabels[f.key]} · {f.value} · {t('agents.confidence')} {f.confidence}%
+                      </p>
+                    ))}
+                    {thread.contactId && (
+                      <Form action={submitInbox.bind(null, business, 'record')}>
+                        <input type="hidden" name="id" value={thread.id} />
+                        <input type="hidden" name="message" value={tip.id} />
+                        <TextField
+                          label={t('agents.next')}
+                          name="body"
+                          defaultValue={tip.fields.find((f) => f.key === 'next')?.value ?? ''}
+                          maxLength={200}
+                          required
+                        />
+                        <SubmitButton>{t('agents.draft')}</SubmitButton>
+                      </Form>
+                    )}
+                    <TextLink href="/app/agents">{t('agents.openQueue')}</TextLink>
+                  </>
+                )}
+                {found.correct && (
+                  <details>
+                    <summary className="min-h-control cursor-pointer">{t('agents.wrong')}</summary>
+                    <Form action={submitInbox.bind(null, business, 'correct')}>
+                      <input type="hidden" name="id" value={thread.id} />
+                      <input type="hidden" name="message" value={tip.id} />
+                      <TextArea
+                        name="body"
+                        required
+                        maxLength={4096}
+                        label={t('agents.response')}
+                      />
+                      <SubmitButton>{t('agents.pendingReview')}</SubmitButton>
+                    </Form>
+                    <TextLink href="/app/agents?tab=knowledge">{t('agents.knowledge')}</TextLink>
+                  </details>
+                )}
+              </section>
+            )}
             {thread.optedOut && <p>{t('crm.noReply')}</p>}
             {edit && (
               <Form
@@ -368,7 +456,10 @@ export default async function Inbox({
                 <Composer
                   label={t('crm.message')}
                   pick={t('crm.pickReply')}
-                  replies={thread.replies}
+                  replies={[
+                    ...(tip?.source ? [tip.source.body] : tip?.question ? [tip.question] : []),
+                    ...thread.replies,
+                  ]}
                 />
                 {thread.optedOut ? (
                   <input type="hidden" name="note" value="on" />

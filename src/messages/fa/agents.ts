@@ -1,4 +1,16 @@
 export const agents = {
+  suggestReply: 'بررسی پاسخ یا ارجاع به همکار',
+  wrong: 'گزارش پاسخ نادرست و پیشنهاد اصلاح',
+  pendingReview: 'ثبت برای بررسی در دانش کسب‌وکار',
+  extractName: 'نام',
+  extractPhone: 'تلفن',
+  extractNeed: 'نیاز',
+  extractBudget: 'بودجهٔ مشتری',
+  extractNext: 'گام بعد',
+  confidence: 'اطمینان تخمینی',
+  humanSummary: 'ادامه با همکار است. آخرین پیام مشتری را بررسی کنید.',
+  openQueue: 'دیدن موارد منتظر تأیید',
+
   install: 'تأیید و ساخت مسیر و فرم',
   channel: 'مشتری‌ها از چه راهی با شما تماس می‌گیرند؟',
   product: 'چه کالا یا خدمتی ارائه می‌کنید؟',

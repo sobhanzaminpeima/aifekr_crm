@@ -1,4 +1,16 @@
 export const agents = {
+  suggestReply: 'Check for an answer or hand over',
+  wrong: 'Report an incorrect answer and suggest a correction',
+  pendingReview: 'Submit for knowledge review',
+  extractName: 'Name',
+  extractPhone: 'Phone',
+  extractNeed: 'Need',
+  extractBudget: 'Customer budget',
+  extractNext: 'Next step',
+  confidence: 'Estimated confidence',
+  humanSummary: 'A teammate should review the latest customer message.',
+  openQueue: 'Review pending changes',
+
   install: 'Approve and create pipeline and form',
   channel: 'How do customers reach you?',
   product: 'What do you sell or provide?',

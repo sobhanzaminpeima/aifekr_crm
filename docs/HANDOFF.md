@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-All 17 tenant templates installed idempotently with isolated example data. Four Chromium business creation, setup and board flows passed across clinic, legal and online sales.
+Inbox suggestions, private correction approval and removal, recorder extraction and away-message distinction passed 15 integration tests, the extraction test and four Chromium inbox flows.
 
-Next work is responder, recorder and approved corrections. Stage 06 is still running.
+Next work is daily reporting, owner queries and evaluation. Stage 06 is still running.

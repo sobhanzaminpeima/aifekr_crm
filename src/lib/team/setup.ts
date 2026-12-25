@@ -114,3 +114,11 @@ export async function clearSample(s: TenantScope) {
     after: { sample: false },
   });
 }
+
+export async function profile(s: TenantScope) {
+  await startReading(s, 'agent.view');
+  const row = await s.tx.agentPolicy.findFirst({ where: { name } });
+  if (!row) return null;
+  const { voice, template, hour } = snapshot.parse(row.settings);
+  return { voice, template, hour };
+}

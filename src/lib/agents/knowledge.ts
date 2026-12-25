@@ -33,12 +33,14 @@ export async function addKnowledge(s: TenantScope, raw: z.input<typeof article>,
 export async function knowledge(s: TenantScope, term = '') {
   await startReading(s, 'agent.view');
   const query = searchText(term.slice(0, 300));
-  return s.tx.knowledgeEntry.findMany({
+  const rows = await s.tx.knowledgeEntry.findMany({
     where: { deletedAt: null, state: 'ready', ...(term ? { search: query } : {}) },
     take: 50,
     orderBy: { id: 'desc' },
     select: { id: true, source: true, title: true, body: true, version: true, state: true },
   });
+  const correction = term && rows.find((r) => r.source.startsWith('correction:'));
+  return correction ? [correction] : rows;
 }
 export async function removeKnowledge(s: TenantScope, id: string, version: number) {
   await startWork(s, 'knowledge.edit');
