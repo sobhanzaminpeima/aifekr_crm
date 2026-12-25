@@ -156,6 +156,10 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     contact: {
+      define: 'Created record type',
+      entry: 'Created custom entry',
+      revise: 'Updated custom entry',
+      view: 'Saved personal view',
       fileStart: 'Started file upload',
       filePart: 'Uploaded file part',
       fileScan: 'Checked attachment',

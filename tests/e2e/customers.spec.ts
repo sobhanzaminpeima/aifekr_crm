@@ -259,3 +259,36 @@ test('a private attachment stays locked without a scanner', async ({ page, conte
   await expect(page.getByRole('link', { name: 'sample.pdf' })).toHaveCount(0);
   await check('files');
 });
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`custom records at ${width} in ${theme}`, async ({ page, context }) => {
+      const check = await prepare(page, context, width, theme);
+      const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+      const records = '/app/customers/records';
+      await page.goto(records);
+      await page.getByLabel('نام فرم').fill('مشخصات خودرو');
+      await page.getByLabel('عنوان فیلد').fill('رنگ بدنه');
+      await check('define');
+      await click('تعریف فرم');
+      await expect(page.getByRole('heading', { name: 'مشخصات خودرو' })).toBeVisible();
+      await page.goto('/app/customers/new');
+      await page.getByLabel('نام مشتری یا شرکت').fill('مالک خودرو');
+      await click('ذخیره');
+      await page.locator('summary').filter({ hasText: 'ثبت مورد جدید' }).click();
+      await page.getByLabel('رنگ بدنه').fill('آبی');
+      await click('ذخیره');
+      await expect(page.getByText('آبی', { exact: true })).toBeVisible();
+      await check('entry');
+      await page.goto(records);
+      await page.getByLabel('فیلتر بر اساس').selectOption({ label: 'رنگ بدنه' });
+      await page.getByLabel('عبارت جست‌وجو').fill('آبی');
+      await click('جست‌وجو');
+      await expect(page.getByRole('link', { name: 'مالک خودرو' })).toBeVisible();
+      await page.getByLabel('نام نما').fill('خودروهای آبی');
+      await click('ذخیره‌ی نما');
+      await page.getByRole('link', { name: 'خودروهای آبی' }).click();
+      await expect(page.getByRole('link', { name: 'مالک خودرو' })).toBeVisible();
+      await check('view');
+    });
+  }

@@ -187,3 +187,7 @@ For XLSX, read-excel-file 9.3.32 reads detailed cells with decimal strings. Coun
 ### 03 · Private attachments
 
 The local development interface resumes an interrupted upload by matching the member, business, customer and file digest. Each part goes to private S3-compatible storage. The 512 KiB part size fits the current same-origin request limit. The download handler rechecks customer access before redeeming a 60-second storage URL server-side. The browser never sees that credential. No scanner means a locked attachment. Tests inject clean and blocked results and use the actual local storage. The production scanner and separate download host remain unconfigured.
+
+## Customer forms and records
+
+A form definition can allow one entry per customer or several. The business lock serializes creation and version checks protect updates. Restricted fields are removed before rendering or filtering. Edits patch the submitted fields, preserving values the editor cannot see. Personal views store a filter and recheck access on every read. The customer CSV has a fixed column list and excludes custom data.

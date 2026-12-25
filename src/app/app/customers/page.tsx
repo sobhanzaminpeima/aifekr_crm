@@ -48,6 +48,7 @@ export default async function Customers({ searchParams }: { searchParams: Params
     <div className="grid max-w-4xl gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl">{t('crm.customers')}</h1>
+        <TextLink href="/app/customers/records">{t('crm.records')}</TextLink>
         {found.download && (
           <a className="underline" href={'/app/customers/export?business=' + business}>
             {t('crm.exportCSV')}

@@ -219,3 +219,67 @@ it('watches and mentions follow current access and never grant a customer', asyn
   await as(boss, (s) => archiveContact(s, { id, version: 1 }, true, true));
   expect((await as(manager, teamFeed)).mentions).toEqual([]);
 });
+
+it('checks custom field visibility on writes, lists and saved filters and preserves hidden values', async () => {
+  const { defineKind, saveEntry, recordSheet, findEntries, rememberView, myViews } =
+    await import('@/lib/crm/custom');
+  const { as, boss, branchId, businessId } = await shop();
+  const seller = await newMember(owner, businessId, { role: 'seller', branches: [branchId] });
+  const { id: contactId } = await as(seller, (s) => createContact(s, { name: 'مریم', branchId }));
+  const spec = {
+    name: 'مشخصات',
+    single: true,
+    fields: [
+      { label: 'شهر', type: 'text' as const },
+      { label: 'سقف', type: 'money' as const, restricted: true },
+      { label: 'نوع', type: 'choice' as const, choices: ['خرید', 'فروش'] },
+      { label: 'زمان', type: 'date' as const },
+      { label: 'تعداد', type: 'number' as const },
+      { label: 'طرف', type: 'relation' as const },
+      { label: 'سند', type: 'file' as const },
+    ],
+  };
+  await expect(as(seller, (s) => defineKind(s, spec))).rejects.toThrow('access.denied');
+  const { id: kindId } = await as(boss, (s) => defineKind(s, spec));
+  const entry = {
+    kindId,
+    contactId,
+    data: { f0: 'شيراز', f1: '۱۲۳۴', f2: 'خرید', f3: '2026-12-25', f4: '۴', f5: contactId },
+  };
+  const id = await as(boss, (s) => saveEntry(s, entry));
+  const selected = await as(seller, (s) => recordSheet(s, contactId));
+  expect(selected.types[0]!.fields.map((f) => f.label)).not.toContain('سقف');
+  expect(selected.entries[0]!.fields).not.toHaveProperty('f1');
+  await expect(as(seller, (s) => saveEntry(s, { ...entry, id, version: 1 }))).rejects.toThrow(
+    'access.denied',
+  );
+  const hidden = { kindId, field: 'f1', term: '1234' };
+  await expect(as(seller, (s) => findEntries(s, hidden))).rejects.toThrow('access.denied');
+  await expect(as(seller, (s) => rememberView(s, hidden, 'test'))).rejects.toThrow('access.denied');
+  const city = { kindId, field: 'f0', term: 'شیراز' };
+  await as(seller, (s) => rememberView(s, city, 'شهر'));
+  expect(await as(seller, myViews)).toHaveLength(1);
+  expect(await as(boss, myViews)).toHaveLength(0);
+  expect(await as(seller, (s) => findEntries(s, city))).toMatchObject([{ id: contactId }]);
+  await as(seller, (s) =>
+    saveEntry(s, { kindId, contactId, id, version: 1, data: { f0: 'مشهد' } }),
+  );
+  expect((await as(boss, (s) => recordSheet(s, contactId))).entries[0]!.fields).toMatchObject({
+    f0: 'مشهد',
+    f1: '1234',
+    f4: '4',
+  });
+  await expect(as(boss, (s) => saveEntry(s, { ...entry, id, version: 1 }))).rejects.toThrow(
+    'crm.conflict',
+  );
+  for (const data of [
+    { f2: 'نامعتبر' },
+    { f6: contactId },
+    { f3: '2026-02-30' },
+    { f5: businessId },
+  ] as Record<string, string>[]) {
+    await expect(
+      as(boss, (s) => saveEntry(s, { kindId, contactId, id, version: 2, data })),
+    ).rejects.toThrow();
+  }
+});

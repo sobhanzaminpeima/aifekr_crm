@@ -75,6 +75,9 @@ export const SUPPORT: Record<string, string> = {
   Deal: 'open',
   DealHistory: 'open',
   Task: 'open',
+  RecordKind: 'Private field definitions.',
+  CustomerEntry: 'Field visibility must be checked for every reader.',
+  EntryView: 'Personal filters of the operator.',
   ContactWatch: 'Private subscriptions of each member.',
   CustomerFile: 'Private customer attachments. No support downloads.',
   ContactActivity: 'open',
@@ -260,6 +263,21 @@ export const FIXTURES: Record<string, Fixture> = {
     c.query(
       `insert into "ContactImportRow" ("businessId","importId",row,data,original,problems) values($1,$1,1,'{}','[]','[]')`,
       [b],
+    ),
+  RecordKind: (c, b) =>
+    c.query(
+      `insert into "RecordKind" ("businessId",id,name,single,fields) values ($1,$1,'test',false,'[]')`,
+      [b],
+    ),
+  CustomerEntry: (c, b) =>
+    c.query(
+      `insert into "CustomerEntry" ("businessId","kindId","contactId",data,search) values($1,$1,$1,'{}','{}')`,
+      [b],
+    ),
+  EntryView: (c, b, u) =>
+    c.query(
+      `insert into "EntryView" ("businessId","kindId","userId",name,field,term) values($1,$1,$2,'test','f0','test')`,
+      [b, u],
     ),
   ContactWatch: (c, b, u) =>
     c.query(`insert into "ContactWatch" ("businessId","contactId","userId") values($1,$1,$2)`, [

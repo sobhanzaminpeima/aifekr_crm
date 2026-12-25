@@ -24,6 +24,9 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  recordKinds        RecordKind[]
+  customerEntries    CustomerEntry[]
+  entryViews         EntryView[]
   customerFiles      CustomerFile[]
   customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
@@ -129,6 +132,7 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  entryViews       EntryView[]
   customerFiles    CustomerFile[]
   customerMentions ContactActivity[]
   customerWatches  ContactWatch[]
@@ -1272,6 +1276,7 @@ enum ContactKind {
 }
 
 model Contact {
+  customerEntries    CustomerEntry[]
   customerFiles      CustomerFile[]
   customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
@@ -1553,4 +1558,65 @@ model CustomerFile {
   @@unique([businessId, id])
   @@unique([businessId, contactId, actorId, digest])
   @@index([businessId, actorId])
+}
+
+model RecordKind {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  name    String
+  single  Boolean
+  fields  Json
+  entries CustomerEntry[]
+  views   EntryView[]
+
+  @@unique([businessId, id])
+  @@index([businessId, deletedAt, id])
+}
+
+model CustomerEntry {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  kindId    String     @db.Uuid
+  contactId String     @db.Uuid
+  data      Json
+  search    Json
+  kind      RecordKind @relation(fields: [businessId, kindId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact   Contact    @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, kindId, id])
+  @@index([businessId, contactId, kindId])
+}
+
+model EntryView {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  kindId String     @db.Uuid
+  userId String     @db.Uuid
+  name   String
+  field  String
+  term   String
+  kind   RecordKind @relation(fields: [businessId, kindId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  member Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, userId, kindId, id])
 }

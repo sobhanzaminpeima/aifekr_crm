@@ -1,3 +1,6 @@
+import { recordSheet } from '@/lib/crm/custom';
+import { contacts } from '@/lib/crm/contacts';
+import { RecordSheet } from '../records/sheet';
 import { Attachment } from '../files/upload';
 import { customerFiles } from '@/lib/files/customer';
 import { linkedWork } from '@/lib/crm/sales';
@@ -40,6 +43,7 @@ export default async function Customer({
   const { why, found } = await look(async (scope, member) => {
     try {
       const row = await contactById(scope, id);
+      const sheet = await recordSheet(scope, id);
       const merge =
         allows(member.access, 'customer.delete') &&
         allows(member.access, 'customer.edit') &&
@@ -53,6 +57,10 @@ export default async function Customer({
         work: await linkedWork(scope, id),
         newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
         newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
+        sheet,
+        people: sheet.types.some((k) => k.fields.some((f) => f.type === 'relation'))
+          ? await contacts(scope)
+          : [],
         files: await customerFiles(scope, id),
         watch: await watchState(scope, id),
         colleagues:
@@ -93,6 +101,15 @@ export default async function Customer({
           <p className="text-secondary wrap-anywhere">{row.tags.join(' · ')}</p>
         )}
       </header>
+      <RecordSheet
+        sheet={found.sheet}
+        people={found.people}
+        business={business}
+        edit={edit}
+        contactId={id}
+        zone={zone}
+        files={found.files.filter((f) => f.status === 'clean')}
+      />
       <Form action={saveCustomer.bind(null, business, 'watch')}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="version" value={found.watch.version} />
