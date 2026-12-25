@@ -23,7 +23,11 @@ import {
 import { addKnowledge, publishKnowledge, removeKnowledge } from '@/lib/agents/knowledge';
 import { fetchPage, textUpload } from '@/lib/agents/sources';
 
+import { install, clearSample } from '@/lib/team/setup';
+import { INDUSTRIES } from '@/lib/business/industries';
 type Mode =
+  | 'install'
+  | 'clearSample'
   | 'accept'
   | 'reject'
   | 'edit'
@@ -55,6 +59,21 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
       tab = 'knowledge';
     } else
       await withTenant(ctx, async (s) => {
+        if (mode === 'install' || mode === 'clearSample') {
+          tab = 'setup';
+          if (mode === 'install')
+            await install(s, {
+              industry: z.enum(INDUSTRIES).parse(get('industry')),
+              channel: get('channel'),
+              product: get('product'),
+              team: get('colleagues'),
+              voice: get('voice'),
+              hour: Number(toLatinDigits(get('hour'))),
+              version: Number(get('version')),
+            });
+          else await clearSample(s);
+          return;
+        }
         if (mode === 'draft') {
           const dueAt = new Date((await databaseNow(s.tx)).getTime() + 86400000).toISOString();
           await propose(s, {

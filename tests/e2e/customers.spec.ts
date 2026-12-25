@@ -428,3 +428,39 @@ for (const theme of ['light', 'dark'])
       await check('agent-limits');
     });
   }
+for (const [industry, label, stage, theme, width] of [
+  ['clinic', 'بیمار', 'پیشنهاد زمان', 'light', 360],
+  ['legal', 'موکل', 'هماهنگی جلسه', 'dark', 1440],
+  ['online_business', 'خریدار', 'تأیید پرداخت', 'light', 1440],
+  ['clinic', 'بیمار', 'پیشنهاد زمان', 'dark', 360],
+] as const) {
+  test(`industry setup ${industry} in ${theme} at ${width}`, async ({ page, context }) => {
+    const check = await prepare(page, context, width, theme);
+    await page.goto('/signin/new-business');
+    await page.getByRole('textbox', { name: 'نام کسب‌وکار' }).fill('تیم آزمایشی ' + width);
+    await page.getByRole('combobox', { name: 'نوع کار' }).selectOption(industry);
+    await page.getByRole('radio', { name: /^ایران/ }).check();
+    await page.getByRole('button', { name: 'ساختن کسب‌وکار' }).click();
+    await expect(page).toHaveURL('/app');
+    await page.goto('/app/agents?tab=setup');
+    await expect(page.getByText(label, { exact: false }).first()).toBeVisible();
+    await expect(page.getByText(stage, { exact: true })).toBeVisible();
+    await check('setup');
+    for (const [k, v] of Object.entries({
+      channel: 'تلفنی',
+      product: 'مشاوره',
+      colleagues: 'همکار',
+      voice: 'رسمی',
+    }))
+      await page.locator('input[name=' + k + ']').fill(v);
+    await page.getByRole('button', { name: 'تأیید و ساخت مسیر و فرم' }).click();
+    await expect(page.getByText(/مسیر و فرم آماده/)).toBeVisible();
+    await check('installed');
+    await page.getByRole('button', { name: 'حذف نمونه' }).click();
+    await expect(page.getByRole('button', { name: 'حذف نمونه' })).toHaveCount(0);
+    await page.goto('/app/deals');
+    await expect(
+      page.getByText(stage, { exact: false }).filter({ visible: true }).first(),
+    ).toBeVisible();
+  });
+}

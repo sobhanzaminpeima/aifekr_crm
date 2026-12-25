@@ -1,3 +1,4 @@
+import { setupView } from '@/lib/team/setup';
 import { BotLink } from './link';
 import { notFound } from 'next/navigation';
 import { isForDevelopers } from '@/lib/developer';
@@ -18,7 +19,7 @@ import { Blocked } from '../settings/blocked';
 import { zoneFor } from '../deals/work';
 import { submitAgent } from './actions';
 
-const tabs = ['title', 'knowledge', 'control', 'runs'] as const;
+const tabs = ['title', 'knowledge', 'control', 'runs', 'setup'] as const;
 export default async function Agents({
   searchParams,
 }: {
@@ -34,6 +35,8 @@ export default async function Agents({
       kb = allows(access, 'knowledge.edit');
     const { tx, businessId } = s;
     return {
+      setup: tab === 'setup' && access.role === 'owner' && manage ? await setupView(s) : null,
+      owner: access.role === 'owner',
       manage,
       kb,
       businessId,
@@ -108,12 +111,77 @@ export default async function Agents({
         </p>
       </header>
       <nav aria-label={t('agents.summary')} className="flex flex-wrap gap-4">
-        {tabs.map((k) => (
-          <TextLink key={k} href={'/app/agents?tab=' + k}>
-            {t(`agents.${k}`)}
-          </TextLink>
-        ))}
+        {tabs
+          .filter((k) => k !== 'setup' || found.owner)
+          .map((k) => (
+            <TextLink key={k} href={'/app/agents?tab=' + k}>
+              {t(`agents.${k}`)}
+            </TextLink>
+          ))}
       </nav>
+      {found.setup && (
+        <section className="grid gap-4">
+          <h2 className="text-lg">
+            {t(found.setup.saved ? 'agents.installed' : 'agents.preview')} ·{' '}
+            {t(`business.industries.${found.setup.key}`)}
+          </h2>
+          <p>
+            {found.setup.preview.label} · {found.setup.preview.name}
+          </p>
+          <ol className="list-decimal ps-6">
+            {found.setup.preview.open.map((v) => (
+              <li key={v}>{v}</li>
+            ))}
+          </ol>
+          <p>
+            {found.setup.preview.won} / {found.setup.preview.lost}
+          </p>
+          <p>
+            {t('agents.fields')} · {found.setup.preview.fields.join(' / ')}
+          </p>
+          <p>{found.setup.preview.question}</p>
+          {found.setup.saved ? (
+            <>
+              <TextLink href="/app/deals">
+                {t('agents.pipeline')} · {found.setup.preview.open[1]} ·{' '}
+                {formatNumber(found.setup.count, t.locale)}
+              </TextLink>
+              {found.setup.saved.sample && (
+                <Form action={act('clearSample')}>
+                  <p>{t('agents.sample')}</p>
+                  <blockquote>{found.setup.preview.reply}</blockquote>
+                  <SubmitButton>{t('agents.clearSample')}</SubmitButton>
+                </Form>
+              )}
+              <h3>{t('agents.checklist')}</h3>
+              <TextLink href="/app/customers/import">{t('agents.bring')}</TextLink>
+              <TextLink href="/app/agents?tab=knowledge">{t('agents.entry')}</TextLink>
+              <TextLink href="/app/agents?tab=control">{t('agents.control')}</TextLink>
+            </>
+          ) : (
+            <>
+              <p>{found.setup.preview.reply}</p>
+              <TextLink href="/app/settings/business">{t('agents.changeIndustry')}</TextLink>
+              <Form action={act('install')}>
+                <input type="hidden" name="industry" value={found.setup.key} />
+                <input type="hidden" name="version" value={found.setup.preview.version} />
+                {(['channel', 'product', 'colleagues', 'voice', 'hour'] as const).map((key) => (
+                  <TextField
+                    key={key}
+                    name={key}
+                    label={t(`agents.${key}`)}
+                    required
+                    maxLength={key === 'hour' ? 2 : 200}
+                    defaultValue={key === 'hour' ? '8' : ''}
+                  />
+                ))}
+                <SubmitButton>{t('agents.install')}</SubmitButton>
+              </Form>
+            </>
+          )}
+        </section>
+      )}
+
       {tab === 'title' && (
         <>
           {!!people.length && (

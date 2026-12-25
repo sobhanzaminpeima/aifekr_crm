@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Stage 05 passed on macOS at 376e807 with 1094 unit, 553 integration, 137 production and 257 preview checks. Live models and Telegram remain disconnected.
+All 17 tenant templates installed idempotently with isolated example data. Four Chromium business creation, setup and board flows passed across clinic, legal and online sales.
 
-Stage 06 starts with industry templates and first agents.
+Next work is responder, recorder and approved corrections. Stage 06 is still running.

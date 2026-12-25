@@ -1,4 +1,20 @@
 export const agents = {
+  install: 'Approve and create pipeline and form',
+  channel: 'How do customers reach you?',
+  product: 'What do you sell or provide?',
+  colleagues: 'Who works with you?',
+  voice: 'Preferred tone',
+  hour: 'Daily report hour from 0 to 23',
+  preview: 'Suggested for your industry',
+  installed: 'Pipeline and form ready',
+  fields: 'Form fields',
+  sample: 'Example excluded from totals',
+  clearSample: 'Remove example',
+  checklist: 'Getting started',
+  bring: 'Import customers',
+  changeIndustry: 'Change industry in settings',
+  pipeline: 'Pipeline',
+
   simulation: 'Simulation only, real quality unmeasured',
   blocked: 'Inactive draft, evaluation incomplete',
 

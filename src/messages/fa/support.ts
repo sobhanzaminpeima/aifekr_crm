@@ -159,6 +159,8 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     agent: {
+      install: 'نصب الگوی صنف',
+      clearSample: 'حذف نمونهٔ تمرینی',
       link: 'تغییر اتصال تلگرام',
       buttons: 'صدور تأیید یک‌بارمصرف',
       publish: 'تأیید منبع دانش',

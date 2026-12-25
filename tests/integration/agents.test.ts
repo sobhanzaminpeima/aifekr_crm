@@ -265,3 +265,32 @@ it('binds each Telegram link and decision to one business, bot, owner and privat
   expect(await click('22', denied.reject)).toBe(true);
   expect(await click('22', denied.accept)).toBe(false);
 });
+
+import { install, setupView, templates, clearSample } from '@/lib/team/setup';
+import { INDUSTRIES } from '@/lib/business/industries';
+it('installs all seventeen industry snapshots once and keeps edits separate from the example', async () => {
+  expect(new Set(Object.values(templates).map((t) => t.pack))).toHaveLength(6);
+  for (const industry of INDUSTRIES) {
+    const { run, businessId } = await fixture();
+    await inBusiness(owner, businessId, () =>
+      owner.query('update "Business" set industry=$1 where id=$2', [industry, businessId]),
+    );
+    const input = {
+      industry,
+      version: 1,
+      team: 'staff',
+      voice: 'plain',
+      product: 'product',
+      channel: 'web',
+      hour: 8,
+    };
+    const saved = await run((s) => install(s, input));
+    expect(saved.template).toEqual(templates[industry]);
+    expect((await run((s) => install(s, { ...input, voice: 'changed' }))).voice).toBe('plain');
+    await run(clearSample);
+    expect((await run(setupView)).saved?.sample).toBe(false);
+    expect(
+      await run((s) => s.tx.pipelineStage.count({ where: { pipelineId: saved.pipelineId } })),
+    ).toBe(5);
+  }
+});
