@@ -17,7 +17,7 @@ const join = (parts: readonly Uint8Array[]): Uint8Array => {
 };
 
 /** The encoding that the first bytes prove; null: a program, a picture; undefined: not known yet. */
-function fromHead(head: Uint8Array): Encoding | null | undefined {
+export function fromHead(head: Uint8Array): Encoding | null | undefined {
   if (head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) return 'utf-8';
   if (head[0] === 0xff && head[1] === 0xfe) return 'utf-16le';
   if (head[0] === 0xfe && head[1] === 0xff) return 'utf-16be';

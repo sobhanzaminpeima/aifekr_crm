@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Deal and task services, transfer and merged customer links passed 92 integration checks plus audit text and translation checks. Apply the deals_tasks migration.
+Sales board, linked tasks, reminders, daily overview and UTF-16 intake passed verify (1079 unit and 530 integration) and eight browser flows. The 100k benchmark passed.
 
-Next work is sales board, task calendar, reminders and dashboard. Stage 03 is still running.
+Next work is spreadsheet preview, queued customer import and undo. Stage 03 is still running.

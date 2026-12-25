@@ -241,7 +241,7 @@ export const ui = {
     choose: { one: 'انتخاب فایل', other: 'انتخاب فایل‌ها' },
     drop: 'یا فایل را اینجا رها کنید',
     limit: '{kinds}، تا {size}',
-    kinds: { image: 'عکس', sheet: 'فایل اکسل یا CSV', pdf: 'فایل PDF' },
+    kinds: { contacts: 'مخاطبان تلفن', image: 'عکس', sheet: 'فایل اکسل یا CSV', pdf: 'فایل PDF' },
     or: '{first} یا {rest}',
     sizes: { kb: '{count} کیلوبایت', mb: '{count} مگابایت' },
     chosen: 'فایل‌های انتخاب‌شده',

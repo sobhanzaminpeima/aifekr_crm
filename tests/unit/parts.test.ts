@@ -78,6 +78,21 @@ describe('files', () => {
   ])('%s: %#', async (name, bytes, problem) => {
     expect(await checkFile(file(name, bytes), rules)).toBe(problem);
   });
+  it('recognises marked and unmarked UTF-16 tables and phone contacts without admitting binary files', async () => {
+    const text = Buffer.from('نام,تلفن\r\nسارا,۰۹۱۲۱۲۳۴۵۶۷', 'utf16le');
+    for (const bytes of [
+      text,
+      Buffer.from(text).swap16(),
+      Buffer.concat([Buffer.from([255, 254]), text]),
+    ]) {
+      expect(await checkFile(file('مشتری.csv', [...bytes]), rules)).toBeNull();
+    }
+    const cards = { ...rules, kinds: ['contacts'] as const };
+    expect(await checkFile(file('phone.vcf', 'BEGIN:VCARD\nFN:Sara\nEND:VCARD'), cards)).toBeNull();
+    expect(await checkFile(file('phone.vcf', '%PDF-'), cards)).toBe('content');
+    expect(await checkFile(file('phone.vcf', [255, 254, 0, 0]), cards)).toBe('content');
+    expect(await checkFile(file('phone.csv', [255, 254, 1]), rules)).toBe('content');
+  });
   it('the zero byte is found only as a whole byte', async () => {
     // 0x10 0x01 has two zeros beside each other, but no zero byte.
     expect(await checkFile(file('a.csv', [0x61, 0x10, 0x01]), rules)).toBeNull();

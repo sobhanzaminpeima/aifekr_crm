@@ -30,10 +30,10 @@ import {
 import { readSettings, saveContact } from '@/lib/platform/product/settings';
 import { platformProofOf } from '@/lib/platform/proof';
 import { heartbeatKey, queueCountsKey } from '@/worker/heartbeat';
-import { connect, newUser, testDatabase, urls } from '../support/database';
-import { newMember } from '../support/members';
+import { connect, newBusinesses, newUser, testDatabase, urls } from '../support/database';
+import { inBusiness, newMember } from '../support/members';
 import { emptyPlatform, newStaff, removeTestPlans } from '../support/platform';
-import { newPrefix, redisUrl, removeKeys } from '../support/worker';
+import { emptyOutbox, newPrefix, redisUrl, removeKeys } from '../support/worker';
 
 const FREE = '01900000-0000-7000-8000-000000000101';
 const platform = openPlatform(urls.platform, 4);
@@ -388,6 +388,10 @@ describe('settings and health', () => {
   });
 
   it('health shows states and numbers, but no address and no name of a computer', async () => {
+    // The owner connection has forced tenant isolation too. A bare SELECT sees
+    // no events, even if earlier test files left pending work. Check both an
+    // empty queue and an exact cross-business aggregate with known fixtures.
+    await emptyOutbox(owner);
     const page = await as('technical', readHealth);
     expect(page.services).toEqual({ database: 'ok', redis: 'ok', storage: 'ok' });
     // The same numbers as the table itself has.
@@ -399,6 +403,38 @@ describe('settings and health', () => {
     expect(page.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(JSON.stringify(page)).not.toMatch(/127\.0\.0\.1|localhost|:\/\//);
     await expect(as('finance', readHealth)).rejects.toThrow('access.denied');
+    const businesses = await newBusinesses(owner, 2);
+    const expected: Date[] = [];
+    try {
+      for (const [index, id] of businesses.entries()) {
+        await inBusiness(owner, id, async () => {
+          const { rows } = await owner.query<{ nextAttemptAt: Date; status: string }>(
+            `
+          insert into "OutboxEvent" ("businessId",topic,payload,"idempotencyKey",status,"nextAttemptAt")
+          values ($1,'test','{}','waiting',$2,now() - $3::interval),
+                 ($1,'test','{}','finished','done',now()-interval '1 day'),
+                 ($1,'test','{}','failed','dead',now()-interval '1 day')
+          returning status,"nextAttemptAt"`,
+            [id, index === 0 ? 'pending' : 'processing', index === 0 ? '1 minute' : '2 minutes'],
+          );
+          expected.push(
+            ...rows
+              .filter((r) => r.status === 'pending' || r.status === 'processing')
+              .map((r) => r.nextAttemptAt),
+          );
+        });
+      }
+      expect(expected).toHaveLength(2);
+      const loaded = await as('technical', readHealth);
+      expect(loaded.waitingEvents).toEqual({
+        total: 2,
+        oldest: new Date(Math.min(...expected.map((d) => d.getTime()))),
+      });
+      expect(JSON.stringify(loaded)).not.toContain(businesses[0]);
+      expect(JSON.stringify(loaded)).not.toContain(businesses[1]);
+    } finally {
+      await emptyOutbox(owner);
+    }
   });
 
   it('reads the sign of life and the queues of the workers', async () => {

@@ -1,3 +1,4 @@
+import { linkedWork } from '@/lib/crm/sales';
 import { TextArea } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/button';
 import { messagesOf } from '@/messages';
@@ -44,6 +45,9 @@ export default async function Customer({
       });
       return {
         zone: zoneOfRegion(business.region),
+        work: await linkedWork(scope, id),
+        newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
+        newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
         events: await timeline(scope, id, before),
         preview: merge ? await previewMerge(scope, id) : null,
         row,
@@ -78,6 +82,46 @@ export default async function Customer({
           <p className="text-secondary wrap-anywhere">{row.tags.join(' · ')}</p>
         )}
       </header>
+      <div className="flex flex-wrap gap-2">
+        {found.newDeal && (
+          <ButtonLink href={'/app/deals?customer=' + id}>{t('crm.newDeal')}</ButtonLink>
+        )}
+        {found.newTask && (
+          <ButtonLink href={'/app/tasks?customer=' + id}>{t('crm.newTask')}</ButtonLink>
+        )}
+      </div>
+      {!!found.work.deals.length && (
+        <section className="grid gap-2">
+          <h2 className="text-lg">{t('crm.deals')}</h2>
+          {found.work.deals.map((d) => (
+            <TextLink
+              key={d.id}
+              href={
+                '/app/deals?pipeline=' + d.stage.pipelineId + '&focus=' + d.id + '#deal-' + d.id
+              }
+            >
+              {d.title} · {d.stage.name}
+            </TextLink>
+          ))}
+        </section>
+      )}
+      {!!found.work.tasks.length && (
+        <section className="grid gap-2">
+          <h2 className="text-lg">{t('crm.tasks')}</h2>
+          {found.work.tasks.map((d) => (
+            <p key={d.id} className="wrap-anywhere">
+              {d.completedAt ? (
+                <s>{d.title}</s>
+              ) : (
+                <TextLink href={'/app/tasks?day=' + dayIn(d.dueAt, zone) + '#task-' + d.id}>
+                  {d.title}
+                </TextLink>
+              )}{' '}
+              · {formatDay(dayIn(d.dueAt, zone), t.locale)}
+            </p>
+          ))}
+        </section>
+      )}
       {(await searchParams).saved === '1' && <p role="status">{t('crm.saved')}</p>}
       {row.identities && (
         <section className="grid gap-3">

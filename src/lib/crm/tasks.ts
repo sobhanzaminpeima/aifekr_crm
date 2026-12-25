@@ -5,7 +5,7 @@ import { writeAudit } from '@/lib/audit';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { startWork } from '@/lib/staff/work';
-import { customerForWork, title } from './sales';
+import { customerForWork, title, linkCustomers } from './sales';
 import { addDays, instantOf, wallClock } from '@/lib/time';
 
 const taskInput = z.strictObject({
@@ -135,12 +135,13 @@ export async function tasks(scope: TenantScope, from?: Date, to?: Date) {
       version: true,
       title: true,
       dueAt: true,
+      contactId: true,
       remindAt: true,
       repeatDays: true,
       ownerId: true,
     },
   });
-  return rows.map((row) => ({
+  return (await linkCustomers(scope, rows)).map((row) => ({
     ...row,
     due: row.dueAt <= now,
     reminder: !!row.remindAt && row.remindAt <= now,

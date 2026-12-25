@@ -240,7 +240,12 @@ export const ui = {
     choose: { one: 'Choose a file', other: 'Choose files' },
     drop: 'or drop the file here',
     limit: '{kinds}, up to {size}',
-    kinds: { image: 'Photo', sheet: 'Excel or CSV file', pdf: 'PDF file' },
+    kinds: {
+      contacts: 'Phone contacts',
+      image: 'Photo',
+      sheet: 'Excel or CSV file',
+      pdf: 'PDF file',
+    },
     or: '{first} or {rest}',
     sizes: { kb: '{count} KB', mb: '{count} MB' },
     chosen: 'Chosen files',

@@ -175,7 +175,7 @@ export async function moveDeal(scope: TenantScope, raw: z.input<typeof transitio
 
 export async function board(scope: TenantScope, pipelineId: string, before?: string) {
   const grant = await authorize(scope, 'deal.view');
-  return scope.tx.deal.findMany({
+  const rows = await scope.tx.deal.findMany({
     where: {
       ...limitTo(grant),
       stage: { pipelineId: z.uuid().parse(pipelineId), deletedAt: null },
@@ -188,6 +188,7 @@ export async function board(scope: TenantScope, pipelineId: string, before?: str
       id: true,
       title: true,
       version: true,
+      contactId: true,
       stageId: true,
       value: true,
       currency: true,
@@ -200,6 +201,35 @@ export async function board(scope: TenantScope, pipelineId: string, before?: str
       },
     },
   });
+  return linkCustomers(scope, rows);
+}
+
+export async function linkCustomers<T extends { contactId: string }>(
+  scope: TenantScope,
+  rows: T[],
+) {
+  const grant = grantOf(await accessOf(scope), 'customer.view');
+  const where = grant ? { ...limitTo(grant), deletedAt: null } : null;
+  const byId = new Map<string, { id: string; name: string }>();
+  if (where && rows.length) {
+    const visible = await scope.tx.contact.findMany({
+      where: { ...where, id: { in: rows.map((r) => r.contactId) } },
+      select: { id: true, name: true, mergedIntoId: true },
+    });
+    const parents = visible.flatMap((c) => (c.mergedIntoId ? [c.mergedIntoId] : []));
+    if (parents.length) {
+      const linked = await scope.tx.contact.findMany({
+        where: { ...where, id: { in: parents }, mergedIntoId: null },
+        select: { id: true, name: true },
+      });
+      for (const row of linked) byId.set(row.id, row);
+    }
+    for (const c of visible) {
+      const person = c.mergedIntoId ? byId.get(c.mergedIntoId) : { id: c.id, name: c.name };
+      if (person) byId.set(c.id, person);
+    }
+  }
+  return rows.map(({ contactId, ...row }) => ({ ...row, customer: byId.get(contactId) ?? null }));
 }
 
 // A reversible merge leaves foreign keys on the original record. Each type of work

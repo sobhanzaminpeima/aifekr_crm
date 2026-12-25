@@ -1,3 +1,5 @@
+import { fromHead } from '../import/decode';
+
 /**
  * What may be chosen, checked in the browser: the ending of the name, the size, and the first bytes,
  * so that a renamed program is found before anything is sent. It only saves people time. The server
@@ -17,6 +19,7 @@ const KINDS = {
     types: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'],
     starts: ['504b0304'],
   },
+  contacts: { endings: ['vcf', 'vcard'], types: ['text/vcard', 'text/x-vcard'], starts: [] },
   pdf: { endings: ['pdf'], types: ['application/pdf'], starts: ['255044462d'] },
 } as const satisfies Record<string, Kind>;
 
@@ -46,10 +49,21 @@ export async function checkFile(file: File, rules: FileRules): Promise<FileProbl
   if (!kind) return 'type';
   if (file.size === 0) return 'empty';
   if (file.size > rules.maxBytes) return 'large';
+  if (ending === 'csv' || kind === 'contacts') {
+    const bytes = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    const encoding = fromHead(bytes);
+    if (encoding === null) return 'content';
+    if (encoding === 'utf-16le' || encoding === 'utf-16be') {
+      if (file.size % 2 !== 0) return 'content';
+      const text = new TextDecoder(encoding).decode(bytes, { stream: file.size > bytes.length });
+      if (text.includes('\0') || text.includes('\ufffd')) return 'content';
+      // Without a mark, require a delimiter or line break as evidence of a table.
+      if (bytes[0] !== 0xff && bytes[0] !== 0xfe && !/[\r\n\t,;]/.test(text)) return 'content';
+      return null;
+    }
+    return bytes.includes(0) ? 'content' : null;
+  }
   const start = await startOf(file);
-  // Text has no signature, but it never has a zero byte. Excel can save CSV as UTF-16; we cannot
-  // read that, and it has zero bytes too.
-  if (ending === 'csv') return /^(?:..)*?00/.test(start) ? 'content' : null;
   return KINDS[kind].starts.some((bytes) => new RegExp(`^${bytes}`).test(start)) ? null : 'content';
 }
 

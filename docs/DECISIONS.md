@@ -171,3 +171,9 @@ Format: date · decision · reason · how to reverse it.
 ### 03 · Sales and tasks
 
 Creating a pipeline changes definitions for the whole business and needs both field.edit and deal.edit. Each move compares a version and keeps a separate history entry. A loss requires a reason. A task repeats at the same wall time when completed, with the original lead time. Links remain on the source of a customer merge. The combined view checks the reader's grants on both the customer and the work.
+
+### 03 · Board, calendar and health checks
+
+Use the existing radio group to move a deal by keyboard. Clicking an option and dropping a card both submit the same versioned action. On phones the stage buttons filter a single list. A reminder inside the product is derived from the assignee's open task until completion, so refreshing creates no additional event. Sales and task links resolve the visible parent of a merged customer.
+
+The health test checks an empty queue, then two businesses with known pending, processing, done and dead events. The owner connection is also subject to row policies. A tenant-free query on that connection can never measure a nonempty platform queue.

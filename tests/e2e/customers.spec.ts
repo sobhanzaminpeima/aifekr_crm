@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page, type BrowserContext } from '@playwright/test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
 import { connect, newBusinesses, urls } from '../support/database';
@@ -35,48 +35,52 @@ test.afterAll(() => {
   else server.kill();
 });
 
+async function prepare(page: Page, context: BrowserContext, width: number, theme: string) {
+  const owner = await connect('owner');
+  const token = newToken();
+  try {
+    const [business] = (await newBusinesses(owner, 1)) as [string];
+    await newBranch(owner, business);
+    const userId = await newMember(owner, business, { role: 'owner' });
+    const { rows } = await owner.query(
+      `insert into "Session" ("userId","currentBusinessId","expiresAt","provedAt","provedWith")
+ values ($1,$2,now()+interval '1 hour',now(),'passkey') returning "id"::text`,
+      [userId, business],
+    );
+    await owner.query('insert into "SessionToken" ("sessionId","tokenHash") values ($1,$2)', [
+      rows[0].id,
+      hashToken(token),
+    ]);
+  } finally {
+    await owner.end();
+  }
+  await context.addCookies([
+    {
+      name: '__Host-crm-session',
+      value: token,
+      path: '/',
+      domain: 'localhost',
+      httpOnly: true,
+      secure: true,
+    },
+  ]);
+  await choose(context, address, { theme });
+  await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+  const check = async (name: string) => {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expectNoSideScroll(page);
+    await expectAccessible(page);
+    await page.screenshot({
+      path: `test-results/look/customer-${name}-${width}-${theme}.png`,
+      fullPage: true,
+    });
+  };
+  return check;
+}
 for (const theme of ['light', 'dark'])
   for (const width of [360, 1440]) {
     test(`customer lifecycle at ${width} in ${theme}`, async ({ page, context }) => {
-      const owner = await connect('owner');
-      const token = newToken();
-      try {
-        const [business] = (await newBusinesses(owner, 1)) as [string];
-        await newBranch(owner, business);
-        const userId = await newMember(owner, business, { role: 'owner' });
-        const { rows } = await owner.query(
-          `insert into "Session" ("userId","currentBusinessId","expiresAt","provedAt","provedWith")
- values ($1,$2,now()+interval '1 hour',now(),'passkey') returning "id"::text`,
-          [userId, business],
-        );
-        await owner.query('insert into "SessionToken" ("sessionId","tokenHash") values ($1,$2)', [
-          rows[0].id,
-          hashToken(token),
-        ]);
-      } finally {
-        await owner.end();
-      }
-      await context.addCookies([
-        {
-          name: '__Host-crm-session',
-          value: token,
-          path: '/',
-          domain: 'localhost',
-          httpOnly: true,
-          secure: true,
-        },
-      ]);
-      await choose(context, address, { theme });
-      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
-      const check = async (name: string) => {
-        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        await expectNoSideScroll(page);
-        await expectAccessible(page);
-        await page.screenshot({
-          path: `test-results/look/customer-${name}-${width}-${theme}.png`,
-          fullPage: true,
-        });
-      };
+      const check = await prepare(page, context, width, theme);
       await page.goto('/app');
       await page.getByRole('link', { name: 'مشتری‌ها', exact: true }).first().click();
       await expect(page.getByText('هنوز مشتری‌ای ثبت نشده است.')).toBeVisible();
@@ -126,5 +130,73 @@ for (const theme of ['light', 'dark'])
       await page.getByRole('button', { name: 'برگرداندن ادغام' }).click();
       await expect(page.getByRole('heading', { name: 'پرونده‌های مشابه' })).toBeVisible();
       await expect(page.getByText('خرید حضوری', { exact: true })).toHaveCount(0);
+    });
+    test(`sales and agenda at ${width} in ${theme}`, async ({ page, context }) => {
+      const check = await prepare(page, context, width, theme);
+      await page.goto('/app');
+      await expect(page.getByText('فرصت‌های باز · ۰')).toBeVisible();
+      await check('today');
+      await page.getByRole('link', { name: 'فرصت‌های باز · ۰' }).click();
+      await page.getByLabel('نام قیف').fill('فروش مستقیم');
+      await check('pipeline');
+      await page.getByRole('button', { name: 'ساخت قیف فروش' }).click();
+      await expect(page.getByRole('link', { name: 'فروش مستقیم' })).toBeVisible();
+      await page.getByRole('link', { name: 'افزودن فرصت فروش' }).click();
+      await page.getByRole('link', { name: 'افزودن مشتری' }).click();
+      await page.getByLabel('نام مشتری یا شرکت').fill('نسترن');
+      await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'نسترن' })).toBeVisible();
+      const customer = page.url();
+      await page.getByRole('link', { name: 'افزودن فرصت فروش' }).click();
+      await page.getByLabel('عنوان فرصت').fill('سفارش میز');
+      await page.getByLabel('مبلغ', { exact: false }).fill('۱۲۰۰۰۰');
+      await page.locator('input[name="expected"]').fill('۱۴۰۵/۱۲/۲۹');
+      await check('newDeal');
+      await page.getByRole('button', { name: 'افزودن فرصت فروش' }).click();
+      const card = page.getByRole('article').filter({ hasText: 'سفارش میز' });
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('۱۲۰٬۰۰۰');
+      await expect(card.getByRole('link', { name: 'نسترن' })).toHaveAttribute(
+        'href',
+        new URL(customer).pathname,
+      );
+      await check('board');
+      if (width === 1440) {
+        const step = page
+          .locator('section')
+          .filter({ has: page.getByRole('heading', { name: 'پیشنهاد قیمت', exact: true }) });
+        await card.dragTo(step);
+        await expect(step.getByRole('article')).toBeVisible();
+      }
+      await card.locator('summary').filter({ hasText: 'انتقال' }).press('Enter');
+      const target = card.getByRole('radio', { name: 'فروش ناموفق' });
+      await page.keyboard.press('Tab');
+      await expect(card.getByRole('radio', { checked: true })).toBeFocused();
+      for (let i = 0; i < (width === 1440 ? 3 : 4); i++) await page.keyboard.press('ArrowDown');
+      await expect(target).toBeChecked();
+      await card.getByRole('button', { name: 'انتقال' }).press('Enter');
+      await expect(card.getByText('برای ثبت فروش ناموفق، دلیل را بنویسید.')).toBeVisible();
+      await card.getByLabel('دلیل فروش ناموفق').fill('تأخیر در ارسال');
+      await card.getByRole('button', { name: 'انتقال' }).press('Enter');
+      await expect(card.getByText('تأخیر در ارسال', { exact: true })).toBeVisible();
+      await page.goto(customer);
+      await expect(page.getByText('سفارش میز · فروش ناموفق')).toBeVisible();
+      await page.getByRole('link', { name: 'افزودن کار' }).click();
+      await page.getByLabel('عنوان کار').fill('یادآوری تماس');
+      await page.getByLabel('فرصت فروش مرتبط').selectOption({ label: 'سفارش میز' });
+      await page.locator('input[name="due"]').fill('۱۴۰۴/۱۲/۲۹');
+      await page.getByLabel('ساعت سررسید').fill('۰۹:۳۰');
+      await page.getByLabel('چند دقیقه زودتر').fill('۱۵');
+      await page.getByLabel('هر چند روز').fill('۱');
+      await check('newTask');
+      await page.getByRole('button', { name: 'افزودن کار' }).click();
+      await expect(page.getByRole('heading', { name: 'یادآوری تماس' })).toBeVisible();
+      await expect(page.getByText('یادآوری', { exact: true })).toBeVisible();
+      await check('day');
+      await page.getByRole('button', { name: 'انجام شد', exact: true }).click();
+      await expect(page.getByText('کار انجام شد.')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'یادآوری تماس' })).toHaveCount(1);
+      await expect(page.getByText(/۱ فروردین ۱۴۰۵/)).toBeVisible();
+      await check('agenda');
     });
   }

@@ -1,5 +1,5 @@
 import { isForDevelopers } from '@/lib/developer';
-import { House, UsersRound } from 'lucide-react';
+import { House, UsersRound, Columns3, CalendarCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
 import { allows, type Action } from '@/lib/access';
@@ -30,6 +30,20 @@ const ENTRIES: readonly MenuEntry[] = [
     label: (t) => t('crm.customers'),
     icon: <UsersRound aria-hidden />,
     action: 'customer.view',
+  },
+  {
+    href: '/app/deals',
+    group: 'main',
+    label: (t) => t('crm.deals'),
+    icon: <Columns3 aria-hidden />,
+    action: 'deal.view',
+  },
+  {
+    href: '/app/tasks',
+    group: 'main',
+    label: (t) => t('crm.tasks'),
+    icon: <CalendarCheck aria-hidden />,
+    action: 'task.view',
   },
   ...STAFF_MENU,
   ...SETTINGS_MENU,

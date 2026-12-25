@@ -141,3 +141,26 @@ it('refuses pipeline changes by a seller and preserves work across merge and und
   expect((await as(seller, (s) => linkedWork(s, other.id))).tasks).toMatchObject([{ id: item.id }]);
   expect((await as(seller, (s) => linkedWork(s, contactId))).deals).toMatchObject([{ id }]);
 });
+
+it('scopes the daily report and shows a single in-product reminder until completion', async () => {
+  const { overview } = await import('@/lib/crm/today');
+  const { as, seller, second, contactId } = await setup();
+  const dayReport = (actor: string) => as(actor, (s) => overview(s, 'Asia/Tehran'));
+  const task = await as(seller, (s) =>
+    createTask(s, {
+      title: 'جلسه',
+      contactId,
+      dueAt: new Date(),
+      remindAt: new Date(Date.now() - 900000),
+    }),
+  );
+  expect(await dayReport(seller)).toMatchObject({
+    open: 1,
+    fresh: 1,
+    due: 1,
+    reminders: [{ id: task.id }],
+  });
+  expect(await dayReport(second)).toMatchObject({ open: 0, fresh: 0, due: 0, reminders: [] });
+  await as(seller, (s) => completeTask(s, task.id, 1));
+  expect(await dayReport(seller)).toMatchObject({ due: 0, reminders: [] });
+});

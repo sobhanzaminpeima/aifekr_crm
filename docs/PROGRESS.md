@@ -15,4 +15,4 @@ None up to stage 02. Later: see the table in `START-HERE.md`.
 `/showcase` and the pseudo-language: only in development, or with `CRM_SHOWCASE=on`.
 `/preview`: not a flag. It is absent from the production build; only `npm run preview` and the development server have it.
 
-Stage 03 in progress. Customer list and forms are limited to development and CRM_SHOWCASE. No pilot deployment.
+Stage 03 in progress. The customer, deal, task and daily overview screens are limited to development and CRM_SHOWCASE. The first board, per-day task list, in-product reminders and handover work with tenant data. See docs/plans/03-performance.md for timing. Imports, private files, custom objects and fields, saved views, watchers and the remaining acceptance checks are still open. No pilot deployment.
