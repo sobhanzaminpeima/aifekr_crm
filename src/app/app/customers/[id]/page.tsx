@@ -1,3 +1,11 @@
+import { TextArea } from '@/components/ui/text-field';
+import { TextLink } from '@/components/ui/button';
+import { messagesOf } from '@/messages';
+import { dayIn, formatDay, formatTime } from '@/lib/time';
+import { actionText } from '@/lib/support/describe';
+import { timeline } from '@/lib/crm/history';
+import { previewMerge } from '@/lib/crm/merge';
+import { zoneOfRegion } from '../../support-access/work';
 import { isForDevelopers } from '@/lib/developer';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -17,15 +25,27 @@ export default async function Customer({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; before?: string }>;
 }) {
   if (!isForDevelopers()) notFound();
   const id = z.uuid().safeParse((await params).id).data;
   if (!id) notFound();
+  const before = z.uuid().safeParse((await searchParams).before).data;
   const { why, found } = await look(async (scope, member) => {
     try {
       const row = await contactById(scope, id);
+      const merge =
+        allows(member.access, 'customer.delete') &&
+        allows(member.access, 'customer.edit') &&
+        allows(member.access, 'customer.contact_details');
+      const business = await scope.tx.business.findUniqueOrThrow({
+        where: { id: scope.businessId },
+        select: { region: true },
+      });
       return {
+        zone: zoneOfRegion(business.region),
+        events: await timeline(scope, id, before),
+        preview: merge ? await previewMerge(scope, id) : null,
         row,
         business: scope.businessId,
         edit: allows(member.access, 'customer.edit'),
@@ -39,7 +59,7 @@ export default async function Customer({
   if (why) return <Blocked why={why} />;
   if (!found) notFound();
   const t = await getT();
-  const { business, row, edit, archive } = found;
+  const { business, row, edit, archive, zone, events, preview } = found;
   const revision = (
     <>
       <input type="hidden" name="id" value={row.id} />
@@ -102,6 +122,78 @@ export default async function Customer({
           </Form>
         </details>
       )}
+      {preview &&
+        [false, true].map((undo) => {
+          const group = undo ? preview.merged : preview.candidates;
+          if (!group.length) return null;
+          return (
+            <section key={String(undo)} className="grid gap-3 border-t border-border pt-4">
+              <h2 className="text-lg">{t(undo ? 'crm.merged' : 'crm.duplicates')}</h2>
+              {!undo && <p className="text-secondary">{t('crm.explanation')}</p>}
+              {group.map((item) => (
+                <details key={item.id}>
+                  <summary className="min-h-control cursor-pointer wrap-anywhere">
+                    {item.name}
+                  </summary>
+                  {item.tags.length > 0 && <p className="wrap-anywhere">{item.tags.join(' · ')}</p>}
+                  <ul>
+                    {item.identities.map((identity) => (
+                      <li className="wrap-anywhere" key={identity.channel + identity.value}>
+                        <bdi dir="ltr">{identity.value}</bdi>
+                      </li>
+                    ))}
+                  </ul>
+                  <Form action={saveCustomer.bind(null, business, undo ? 'unmerge' : 'merge')}>
+                    {revision}
+                    <input type="hidden" name="other" value={item.id} />
+                    <input type="hidden" name="otherVersion" value={item.version} />
+                    <label className="flex min-h-control items-center gap-2">
+                      <input type="checkbox" name="confirmed" value="yes" required />
+                      {t(undo ? 'crm.undoYes' : 'crm.mergeYes')}
+                    </label>
+                    <div>
+                      <SubmitButton variant="secondary">
+                        {t(undo ? 'crm.unmerge' : 'crm.merge')}
+                      </SubmitButton>
+                    </div>
+                  </Form>
+                </details>
+              ))}
+            </section>
+          );
+        })}
+      <section className="grid gap-4 border-t border-border pt-4">
+        <h2 className="text-lg">{t('crm.history')}</h2>
+        {edit && (
+          <Form key={events[0]?.id} action={saveCustomer.bind(null, business, 'note')}>
+            <input type="hidden" name="id" value={id} />
+            <TextArea label={t('crm.note')} name="note" rows={3} maxLength={4000} required />
+            <div>
+              <SubmitButton>{t('crm.addNote')}</SubmitButton>
+            </div>
+          </Form>
+        )}
+        <ol className="divide-y divide-border">
+          {events.map((event) => (
+            <li key={event.id} className="grid gap-1 py-3">
+              <time className="text-sm text-secondary" dateTime={event.createdAt.toISOString()}>
+                {formatDay(dayIn(event.createdAt, zone), t.locale)} ·{' '}
+                {formatTime(event.createdAt, t.locale, zone)}
+              </time>
+              <p className="whitespace-pre-line wrap-anywhere">
+                {event.note ??
+                  actionText(messagesOf[t.locale], 'business', 'contact.' + event.action) ??
+                  t('crm.event')}
+              </p>
+            </li>
+          ))}
+        </ol>
+        {events.length === 50 && (
+          <TextLink href={'/app/customers/' + id + '?before=' + events.at(-1)!.id}>
+            {t('crm.earlier')}
+          </TextLink>
+        )}
+      </section>
       {archive && (
         <details className="border-t border-border py-3">
           <summary className="min-h-control cursor-pointer text-danger">{t('crm.archive')}</summary>

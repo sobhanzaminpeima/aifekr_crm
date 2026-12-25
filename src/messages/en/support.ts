@@ -153,6 +153,10 @@ export const support = {
     },
     ownership: { transfer: 'The business was given to another owner' },
     contact: {
+      note: 'Customer note added',
+      merge: 'Customer records merged',
+      unmerge: 'Customer merge undone',
+
       create: 'Customer created',
       update: 'Customer updated',
       archive: 'Customer archived',

@@ -1,6 +1,20 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  note: 'Note',
+  addNote: 'Add note',
+  history: 'Customer history',
+  earlier: 'Earlier activity',
+  duplicates: 'Possible duplicates',
+  merged: 'Merged records',
+  merge: 'Merge into this customer',
+  unmerge: 'Undo merge',
+  explanation:
+    'Contact details and history from both records appear here. The current name and tags stay unchanged.',
+  mergeYes: 'Confirm merging these records',
+  undoYes: 'Confirm separating these records',
+  event: 'Customer event',
+
   customers: 'Customers',
   add: 'Add customer',
   name: 'Customer or company name',

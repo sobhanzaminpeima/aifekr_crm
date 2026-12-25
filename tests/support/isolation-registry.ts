@@ -70,6 +70,7 @@ export const SUPPORT: Record<string, string> = {
   ...Object.fromEntries(PLATFORM_READS.map((name) => [name, ACCOUNT])),
   AuditLog: 'For the owner. The platform adds its own lines and has a log of its own.',
   Contact: 'open',
+  ContactActivity: 'open',
   ContactIdentity: 'open',
   Branch: 'Nothing to see for support before there are customers.',
   ClosedDay: 'Nothing to see for support before there are customers.',
@@ -240,6 +241,12 @@ export const FIXTURES: Record<string, Fixture> = {
       `insert into "Contact" ("id", "businessId", "branchId", "ownerId", "name", "searchName", "source")
        values ($1, $1, $1, $2, 'Sample', 'sample', 'manual')`,
       [businessId, userId],
+    ),
+  ContactActivity: (client, businessId) =>
+    client.query(
+      `insert into "ContactActivity" ("businessId", "contactId", "actorId", "action")
+       values ($1, $1, 'test', 'create')`,
+      [businessId],
     ),
   ContactIdentity: (client, businessId) =>
     client.query(

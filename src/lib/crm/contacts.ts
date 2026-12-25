@@ -1,3 +1,4 @@
+import { activity } from './history';
 import { recipientBranches } from './assignment';
 import { z } from 'zod';
 import { allows, authorize } from '@/lib/access';
@@ -80,7 +81,13 @@ export async function createContact(scope: TenantScope, raw: z.input<typeof inpu
     if (
       data.kind !== 'person' ||
       !(await tx.contact.findFirst({
-        where: { ...limitTo(read), id: data.companyId, kind: 'company', deletedAt: null },
+        where: {
+          ...limitTo(read),
+          id: data.companyId,
+          mergedIntoId: null,
+          kind: 'company',
+          deletedAt: null,
+        },
         select: { id: true },
       }))
     )
@@ -103,6 +110,7 @@ export async function createContact(scope: TenantScope, raw: z.input<typeof inpu
     await tx.contactIdentity.createMany({
       data: identities.map((item) => ({ ...item, businessId, contactId: row.id })),
     });
+  await activity(scope, row.id, 'create');
   await writeAudit(scope, {
     action: 'contact.create',
     targetType: 'Contact',
@@ -115,22 +123,30 @@ export async function createContact(scope: TenantScope, raw: z.input<typeof inpu
 export async function contactById(scope: TenantScope, id: string) {
   const { access, grant } = await startReading(scope, 'customer.view');
   const details = allows(access, 'customer.contact_details');
+  const select = {
+    ...summary,
+    source: true,
+    identities: details
+      ? {
+          where: { deletedAt: null },
+          select: { channel: true, value: true },
+          orderBy: { id: 'asc' as const },
+        }
+      : false,
+  };
+  const visible = { ...limitTo(grant), deletedAt: null };
   const row = await scope.tx.contact.findFirst({
-    where: { ...limitTo(grant), id: z.uuid().parse(id), deletedAt: null },
-    select: {
-      ...summary,
-      source: true,
-      identities: details
-        ? {
-            where: { deletedAt: null },
-            select: { channel: true, value: true },
-            orderBy: { id: 'asc' },
-          }
-        : false,
-    },
+    where: { ...visible, id: z.uuid().parse(id), mergedIntoId: null },
+    select: { ...select, mergedContacts: { where: visible, select, orderBy: { id: 'asc' } } },
   });
   if (!row) throw new AppError('not_found');
-  return row;
+  const { mergedContacts, ...primary } = row;
+  if (!details) return primary;
+  const values = [...row.identities, ...mergedContacts.flatMap((c) => c.identities)];
+  return {
+    ...primary,
+    identities: [...new Map(values.map((v) => [v.channel + ':' + v.value, v])).values()],
+  };
 }
 
 export async function contacts(scope: TenantScope, query = '', before?: string) {
@@ -156,12 +172,21 @@ export async function contacts(scope: TenantScope, query = '', before?: string) 
         },
       ]
     : [];
+  const matches = [{ searchName: { contains: escaped } }, ...match];
   return scope.tx.contact.findMany({
     where: {
       ...limitTo(grant),
       deletedAt: null,
+      mergedIntoId: null,
       ...(before ? { id: { lt: z.uuid().parse(before) } } : {}),
-      ...(term ? { OR: [{ searchName: { contains: escaped } }, ...match] } : {}),
+      ...(term
+        ? {
+            OR: [
+              ...matches,
+              { mergedContacts: { some: { ...limitTo(grant), deletedAt: null, OR: matches } } },
+            ],
+          }
+        : {}),
     },
     orderBy: { id: 'desc' },
     take: 50,
@@ -177,15 +202,16 @@ export async function editContact(
   const { id, version, ...data } = revision.extend(fields.shape).parse(raw);
   const { tags, ...name } = normalized(data);
   const changed = await scope.tx.contact.updateMany({
-    where: { ...limitTo(grant), id, version, deletedAt: null },
+    where: { ...limitTo(grant), id, version, mergedIntoId: null, deletedAt: null },
     data: { ...name, ...(raw.tags === undefined ? {} : { tags }), version: { increment: 1 } },
   });
   if (!changed.count) {
     const visible = await scope.tx.contact.count({
-      where: { ...limitTo(grant), id, deletedAt: null },
+      where: { ...limitTo(grant), id, mergedIntoId: null, deletedAt: null },
     });
     throw new AppError(visible ? 'contact.conflict' : 'not_found');
   }
+  await activity(scope, id, 'update');
   await writeAudit(scope, {
     action: 'contact.update',
     targetType: 'Contact',
@@ -206,10 +232,17 @@ export async function archiveContact(
   const { grant } = await startWork(scope, 'customer.delete');
   const { id, version } = revision.parse(raw);
   const changed = await scope.tx.contact.updateMany({
-    where: { ...limitTo(grant), id, version, deletedAt: archive ? null : { not: null } },
+    where: {
+      ...limitTo(grant),
+      id,
+      version,
+      mergedIntoId: null,
+      deletedAt: archive ? null : { not: null },
+    },
     data: { deletedAt: archive ? await databaseNow(scope.tx) : null, version: { increment: 1 } },
   });
   if (!changed.count) throw new AppError('not_found');
+  await activity(scope, id, archive ? 'archive' : 'restore');
   await writeAudit(scope, {
     action: archive ? 'contact.archive' : 'contact.restore',
     targetType: 'Contact',

@@ -1,3 +1,5 @@
+import { addNote, timeline } from '@/lib/crm/history';
+import { previewMerge, mergePair } from '@/lib/crm/merge';
 import { countRecords, giveRecords } from '@/lib/staff/transfer';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -125,4 +127,73 @@ it('transfers active and archived contacts together only to a colleague with the
     version: 2,
     ownerId: boss,
   });
+});
+
+it('previews shared normalized addresses, keeps the full history and reverses the merge', async () => {
+  const { boss, branchId, as } = await shop();
+  const first = await as(boss, (s) =>
+    createContact(s, { branchId, name: 'علی', phones: ['۰۹۱۲۱۲۳۴۵۶۷'] }),
+  );
+  const other = await as(boss, (s) =>
+    createContact(s, {
+      branchId,
+      name: 'علی احمدی',
+      phones: ['+989121234567'],
+      emails: ['Ali@example.com'],
+    }),
+  );
+  await as(boss, (s) => addNote(s, first.id, 'یک'));
+  await as(boss, (s) => addNote(s, other.id, 'دو'));
+  const preview = await as(boss, (s) => previewMerge(s, first.id));
+  expect(preview.candidates.map((c) => c.id)).toEqual([other.id]);
+  const link = {
+    id: first.id,
+    other: other.id,
+    version: 1,
+    otherVersion: 1,
+    undo: false,
+    confirmed: true,
+  } as const;
+  await expect(as(boss, (s) => mergePair(s, { ...link, version: 2 }))).rejects.toThrow(
+    'contact.conflict',
+  );
+  await as(boss, (s) => mergePair(s, link));
+  expect(await as(boss, (s) => contacts(s, 'ali@example.com'))).toMatchObject([{ id: first.id }]);
+  expect(await as(boss, (s) => contacts(s, 'احمدی'))).toMatchObject([{ id: first.id }]);
+  const visible = await as(boss, (s) => contactById(s, first.id));
+  expect(visible.identities).toHaveLength(2);
+  await expect(as(boss, (s) => contactById(s, other.id))).rejects.toThrow('not_found');
+  const notes = async (id: string) =>
+    (await as(boss, (s) => timeline(s, id))).map((r) => r.note).filter(Boolean);
+  expect(await notes(first.id)).toEqual(['دو', 'یک']);
+  await as(boss, (s) => addNote(s, first.id, 'سه'));
+  await as(boss, (s) => mergePair(s, { ...link, version: 2, otherVersion: 2, undo: true }));
+  expect(await notes(first.id)).toEqual(['سه', 'یک']);
+  expect(await notes(other.id)).toEqual(['دو']);
+  expect((await as(boss, (s) => contactById(s, first.id))).identities).toHaveLength(1);
+  expect(await as(boss, (s) => contacts(s))).toHaveLength(2);
+});
+it('does not expose duplicates, notes or identity data from another assignee', async () => {
+  const { as, boss, branchId, businessId } = await shop();
+  const seller = await newMember(owner, businessId, { role: 'seller', branches: [branchId] });
+  const create = (user: string) =>
+    as(user, (s) => createContact(s, { name: 'خریدار', branchId, emails: ['A@EXAMPLE.ORG'] }));
+  const own = await create(seller);
+  const hidden = await create(boss);
+  await expect(as(seller, (s) => timeline(s, hidden.id))).rejects.toThrow('not_found');
+  await expect(as(seller, (s) => addNote(s, hidden.id, 'متن'))).rejects.toThrow('not_found');
+  await expect(as(seller, (s) => previewMerge(s, own.id))).rejects.toThrow('access.denied');
+  expect((await as(boss, (s) => previewMerge(s, own.id))).candidates).toHaveLength(0);
+  await expect(
+    as(boss, (s) =>
+      mergePair(s, {
+        id: own.id,
+        other: hidden.id,
+        version: 1,
+        otherVersion: 1,
+        confirmed: true,
+        undo: false,
+      }),
+    ),
+  ).rejects.toThrow('not_found');
 });

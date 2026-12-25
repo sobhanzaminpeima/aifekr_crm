@@ -24,6 +24,7 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  contactActivities ContactActivity[]
   contacts          Contact[]
   contactIdentities ContactIdentity[]
   id                String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
@@ -1253,20 +1254,24 @@ enum ContactKind {
 }
 
 model Contact {
-  id         String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId String      @db.Uuid
-  branchId   String      @db.Uuid
-  ownerId    String      @db.Uuid
-  companyId  String?     @db.Uuid
-  kind       ContactKind @default(person)
-  name       String
-  searchName String
-  source     String
-  tags       String[]    @default([])
-  version    Int         @default(1)
-  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt  DateTime?   @db.Timestamptz(3)
+  mergedIntoId   String?           @db.Uuid
+  mergedInto     Contact?          @relation("MergedContacts", fields: [businessId, mergedIntoId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  mergedContacts Contact[]         @relation("MergedContacts")
+  activities     ContactActivity[]
+  id             String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId     String            @db.Uuid
+  branchId       String            @db.Uuid
+  ownerId        String            @db.Uuid
+  companyId      String?           @db.Uuid
+  kind           ContactKind       @default(person)
+  name           String
+  searchName     String
+  source         String
+  tags           String[]          @default([])
+  version        Int               @default(1)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?         @db.Timestamptz(3)
 
   business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   branch     Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1276,6 +1281,7 @@ model Contact {
   identities ContactIdentity[]
 
   @@unique([businessId, id])
+  @@index([businessId, mergedIntoId])
   @@index([businessId, deletedAt, id])
   @@index([businessId, ownerId, deletedAt, id])
   @@index([businessId, branchId, deletedAt, id])
@@ -1296,4 +1302,18 @@ model ContactIdentity {
 
   @@unique([businessId, contactId, channel, value])
   @@index([businessId, channel, value, deletedAt])
+}
+
+model ContactActivity {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  contactId  String   @db.Uuid
+  actorId    String
+  action     String
+  note       String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact  @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, contactId, id])
 }

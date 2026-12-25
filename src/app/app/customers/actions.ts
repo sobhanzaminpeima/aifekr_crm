@@ -7,6 +7,8 @@ import { withTenant } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { readForm } from '@/lib/http/read-form';
+import { addNote } from '@/lib/crm/history';
+import { mergePair } from '@/lib/crm/merge';
 import { createContact, editContact, archiveContact } from '@/lib/crm/contacts';
 
 const list = z
@@ -32,7 +34,7 @@ const confirm = z.strictObject({ ...revision, confirmed: z.literal('yes') });
 
 export async function saveCustomer(
   business: string,
-  mode: 'create' | 'edit' | 'archive' | 'restore',
+  mode: 'create' | 'edit' | 'archive' | 'restore' | 'note' | 'merge' | 'unmerge',
   data: FormData,
 ) {
   if (!isForDevelopers()) notFound();
@@ -52,6 +54,22 @@ export async function saveCustomer(
           const changes = readForm(update, data);
           await editContact(scope, changes);
           return '/app/customers/' + changes.id + '?saved=1';
+        }
+        if (mode === 'note') {
+          const { id, note } = readForm(
+            z.strictObject({ id: z.uuid(), note: z.string().max(4000) }),
+            data,
+          );
+          await addNote(scope, id, note);
+          return '/app/customers/' + id + '?saved=1';
+        }
+        if (mode === 'merge' || mode === 'unmerge') {
+          const pair = readForm(
+            confirm.extend({ other: z.uuid(), otherVersion: revision.version }),
+            data,
+          );
+          await mergePair(scope, { ...pair, confirmed: true, undo: mode === 'unmerge' });
+          return '/app/customers/' + pair.id;
         }
         if (mode !== 'archive' && mode !== 'restore') throw new AppError('access.denied');
         const { id, version } = readForm(confirm, data);

@@ -1,0 +1,14 @@
+BEGIN;
+LOCK TABLE "Contact", "ContactActivity" IN ACCESS EXCLUSIVE MODE;
+ALTER TABLE "ContactActivity" NO FORCE ROW LEVEL SECURITY;
+ALTER TABLE "Contact" NO FORCE ROW LEVEL SECURITY;
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM "ContactActivity") OR EXISTS (SELECT FROM "Contact" WHERE "mergedIntoId" IS NOT NULL) THEN
+    RAISE EXCEPTION 'Archive customer history and undo merges first';
+  END IF;
+END $$;
+ALTER TABLE "Contact" FORCE ROW LEVEL SECURITY;
+DROP TABLE "ContactActivity";
+ALTER TABLE "Contact" DROP COLUMN "mergedIntoId";
+COMMIT;
