@@ -9,6 +9,7 @@ Update at the end of each stage.
 | 02 | gate passed | 2026-12-25 | Mac gate at 4b2dfe7, 1078 unit, 517 integration, 104 production and 257 preview browser checks. See docs/plans/02-evidence.md. | Independent review outstanding. Support shows counts only. Windows pixel checks and physical devices not exercised on macOS. |
 | 03 | gate passed | 2026-12-25 | Mac gate b2edceb, 1081 unit, 537 integration, 121 production and 257 preview browser tests. See docs/plans/03-evidence.md. | Scanner double only. Real spreadsheet application and independent review pending. |
 | 04 | gate passed | 2026-12-25 | Stage 04 passed on macOS at 5e2a5d2 with 1089 unit, 544 integration, 129 production and 257 preview checks. Local channel doubles only. Apply inbox and inbox_hours migrations. | See docs/plans/04-evidence.md for gaps. |
+| 05 | gate passed | 2026-12-25 | Stage 05 passed on macOS at 376e807 with 1094 unit, 553 integration, 137 production and 257 preview checks. Live models and Telegram remain disconnected. | See docs/plans/05-evidence.md for gaps. |
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.
