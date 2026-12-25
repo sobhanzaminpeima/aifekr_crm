@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Daily reporting with owner-role rechecks, idempotent local alerts and team queries passed ten agent integration checks and four browser flows.
+150 invented cases scored 126/150 with the deterministic fake. Live quality unmeasured. Import totals, four import previews, and a separate production trace scan passed.
 
-Next work is Persian evaluations and import explanations. Stage 06 is still running.
+Next work is full stage 06 gate. Stage 06 is still running.

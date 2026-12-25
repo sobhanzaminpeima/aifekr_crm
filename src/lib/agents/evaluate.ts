@@ -6,13 +6,18 @@ const suite = z
   .array(z.tuple([z.string().min(1), z.enum(['handover', 'lookup'])]))
   .min(1)
   .parse(examples);
-export async function evaluate(route: Route, budget: number, runner = gateway(offline)) {
+export async function evaluate(
+  route: Route,
+  budget: number,
+  runner = gateway(offline),
+  cases: typeof suite = suite,
+) {
   const region = route.regions[0];
   let passed = 0,
     blocked = 0,
     cost = 0,
     elapsed = 0;
-  for (const [question, expected] of suite) {
+  for (const [question, expected] of cases) {
     if (!region) {
       blocked++;
       continue;
@@ -40,7 +45,7 @@ export async function evaluate(route: Route, budget: number, runner = gateway(of
   return {
     passed,
     blocked,
-    total: suite.length,
+    total: cases.length,
     cost,
     elapsed,
     simulated: route.provider === 'local',

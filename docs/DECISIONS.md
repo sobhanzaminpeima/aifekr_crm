@@ -201,3 +201,7 @@ Provider balances and counters for the simulation reset when the process or conf
 ## Stage 05 agent approvals
 
 Each approval binds to a payload, target version, initiating member, expiry and platform release revision. Rollback rotates that revision so old approvals cannot be revived. The offline evaluator uses invented Persian inputs. Incomplete evaluations leave the previous route active. A stop still takes effect. Remote transport requires independent deployment permission. The simulated score cannot unlock automatic actions.
+
+## Stage 06 setup and reporting
+
+Seed the pipeline and custom form once in the owner's transaction, retaining a versioned snapshot. Clearing practice content has no effect on customer totals. Human corrections enter review. The morning job runs through the tenant outbox with a database-clock lower bound, owner recheck and a daily idempotency key. Synthetic evaluations are a regression aid only. The proposed threshold in docs/plans/06-evidence.md requires owner approval.

@@ -45,7 +45,7 @@ export async function savePreview(
       actorId,
       branchId,
       policy: choice.parse(policy),
-      mapping: JSON.parse(printable(preview.mapping ?? {})),
+      mapping: JSON.parse(printable({ ...preview.mapping, excludedRows: preview.skipped })),
       headers: preview.headers.map((s) => s.replaceAll('\0', '\ufffd')),
       total: preview.lines.length,
       skipped: 0,

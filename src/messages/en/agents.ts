@@ -1,4 +1,10 @@
 export const agents = {
+  excluded: 'Excluded on read, outside data rows',
+  invalidRows: 'Invalid',
+  unprocessed: 'Awaiting processing',
+  cleaning:
+    'Extra spaces are trimmed and phone numbers normalized. A field issue may still allow the row to import. Review rejected rows in the error file.',
+
   askLead: 'Ask your team lead',
   promptLead: 'For example, who is still waiting this week?',
   waiting: 'Unanswered in the latest 100 conversations this week',

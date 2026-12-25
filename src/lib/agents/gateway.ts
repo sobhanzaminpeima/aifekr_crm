@@ -1,3 +1,4 @@
+import { sensitive } from '../team/recorder';
 import topics from './public-questions.json';
 import { z } from 'zod';
 
@@ -133,7 +134,10 @@ export function gateway(env: Deployment, call: Call = fetch) {
         const { text, tokens } =
           route.provider === 'local'
             ? {
-                text: topics.some((term) => req.prompt.includes(term)) ? 'lookup' : 'handover',
+                text:
+                  !sensitive(req.prompt) && topics.some((term) => req.prompt.includes(term))
+                    ? 'lookup'
+                    : 'handover',
                 tokens: 1,
               }
             : await remote(route, env[route.provider]!.key!, req.prompt, call);

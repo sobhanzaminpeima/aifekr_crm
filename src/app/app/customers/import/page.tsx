@@ -46,7 +46,18 @@ export default async function Imports({
           where: { importId: selected.id, NOT: { problems: { equals: [] } } },
         })
       : 0;
+    const invalid = selected
+      ? await scope.tx.contactImportRow.count({
+          where: { importId: selected.id, state: 'invalid' },
+        })
+      : 0;
+    const excluded = selected
+      ? z.object({ excludedRows: z.int().nonnegative() }).safeParse(selected.mapping).data
+          ?.excludedRows
+      : undefined;
     return {
+      invalid,
+      excluded,
       recent,
       selected,
       rows,
@@ -92,6 +103,14 @@ export default async function Imports({
               {number(selected.skipped)}
             </p>
           )}
+          <p>
+            {t('agents.excluded')} · {found.excluded === undefined ? '—' : number(found.excluded)}
+          </p>
+          <p>
+            {t('agents.invalidRows')} · {number(found.invalid)} / {t('agents.unprocessed')} ·{' '}
+            {number(selected.total - found.invalid - selected.skipped - selected.added)}
+          </p>
+          <p>{t('agents.cleaning')}</p>
           <h3>{t('crm.reviewRows')}</h3>
           <ol className="divide-y divide-border">
             {rows.map((r) => (
