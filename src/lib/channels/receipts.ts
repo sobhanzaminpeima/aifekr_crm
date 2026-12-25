@@ -1,3 +1,4 @@
+import { notifyAndRespond } from './hours';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { databaseNow, type TenantScope } from '@/lib/db';
@@ -183,11 +184,13 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
           source: 'stop_keyword',
         })),
       });
+    const away = await notifyAndRespond(s, thread, connection.medium, now, stop);
     await tx.conversation.update({
       where: { id: conversationId },
       data: {
         version: { increment: 1 },
-        nextPosition: { increment: 1 },
+        nextPosition: { increment: away ? 2 : 1 },
+        ...(away ? { awaySent: true } : {}),
         lastInbound: now,
         state: 'open',
         ...(stop ? { optedOut: true } : {}),
@@ -203,10 +206,28 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
   });
   return conversationId;
 }
-export async function conversations(s: TenantScope) {
+export async function conversations(s: TenantScope, term = '') {
   const { grant } = await startReading(s, 'conversation.view');
   return s.tx.conversation.findMany({
-    where: { ...limitTo(grant), deletedAt: null },
+    where: {
+      ...limitTo(grant),
+      deletedAt: null,
+      ...(term
+        ? {
+            OR: [
+              { name: { contains: cleanLine(term) } },
+              {
+                messages: {
+                  some: {
+                    deletedAt: null,
+                    content: { path: ['body'], string_contains: cleanLine(term) },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    },
     orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
     take: 100,
     select: {

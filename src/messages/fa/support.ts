@@ -159,6 +159,9 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     inbox: {
+      hours: 'تنظیم ساعت کاری',
+      away: 'ارسال پاسخ خودکار',
+      change: 'تغییر گفت‌وگو',
       reply: 'ثبت پاسخ یا یادداشت',
       delivery: 'تغییر وضعیت ارسال',
       resend: 'ارسال دوباره',

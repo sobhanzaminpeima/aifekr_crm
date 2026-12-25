@@ -156,6 +156,9 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     inbox: {
+      hours: 'Set branch hours',
+      away: 'Sent away message',
+      change: 'Changed conversation',
       reply: 'Added reply or note',
       delivery: 'Changed delivery status',
       resend: 'Retried delivery',

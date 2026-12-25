@@ -1,4 +1,5 @@
 'use server';
+import { setHours, changeThread } from '@/lib/channels/hours';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
 import { isForDevelopers } from '@/lib/developer';
@@ -10,7 +11,7 @@ import { reply, resend } from '@/lib/channels/delivery';
 import { getT } from '@/lib/i18n/server';
 export async function submitInbox(
   businessId: string,
-  mode: 'web' | 'reply' | 'resend',
+  mode: 'hours' | 'change' | 'web' | 'reply' | 'resend',
   form: FormData,
 ) {
   if (!isForDevelopers()) notFound();
@@ -23,6 +24,19 @@ export async function submitInbox(
       { businessId, actor: { type: 'user', id: member.person.userId } },
       async (s) => {
         const get = (key: string) => z.string().parse(form.get(key));
+        if (mode === 'hours') {
+          await setHours(s, get('branchId'), Number(get('version')), {
+            days: form.getAll('day').map(Number),
+            opens: get('opens'),
+            closes: get('closes'),
+            away: get('away'),
+            replies: get('replies')
+              .split(/\r?\n/)
+              .filter((line) => line.trim()),
+          });
+          href += '?hours=1';
+          return;
+        }
         if (mode === 'web') {
           const site = new URL(z.url().parse(get('origin').trim()));
           if (site.username || site.password || site.pathname !== '/' || site.search || site.hash)
@@ -37,7 +51,13 @@ export async function submitInbox(
           return;
         }
         const conversationId = z.uuid().parse(get('id'));
-        if (mode === 'resend') await resend(s, conversationId, z.uuid().parse(get('message')));
+        if (mode === 'change')
+          await changeThread(s, conversationId, Number(get('version')), {
+            state: get('state'),
+            ownerId: get('ownerId'),
+            humanOnly: form.has('humanOnly'),
+          });
+        else if (mode === 'resend') await resend(s, conversationId, z.uuid().parse(get('message')));
         else if (mode === 'reply')
           await reply(s, {
             conversationId,
@@ -50,6 +70,7 @@ export async function submitInbox(
       },
     );
   } catch (e) {
+    if (e instanceof AppError && e.code === 'crm.conflict') return { message: t('crm.conflict') };
     if (e instanceof z.ZodError || e instanceof AppError) return { message: t('crm.chatError') };
     throw e;
   }

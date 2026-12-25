@@ -162,3 +162,56 @@ it('holds subsequent replies behind an outage, allows safe retry and excludes st
   const detail = await as(boss, (s) => readThread(s, conversationId));
   expect(detail.messages.map((m) => m.status)).toEqual(['received', 'internal', 'sent', 'sending']);
 });
+
+import { openAt, setHours, changeThread } from '@/lib/channels/hours';
+const schedule = {
+  opens: '09:00',
+  closes: '17:00',
+  days: [0, 1, 2, 3, 4, 5],
+  away: 'We are closed',
+  replies: ['Thank you'],
+};
+it('observes local weekday, inclusive start, exclusive closing time and holidays', () => {
+  const zone = 'Asia/Tehran';
+  expect(openAt(schedule, new Date('2026-12-26T05:30:00Z'), zone, false)).toBe(true);
+  expect(openAt(schedule, new Date('2026-12-26T05:30:00Z'), zone, true)).toBe(false);
+  expect(openAt(schedule, new Date('2026-12-26T13:30:00Z'), zone, false)).toBe(false);
+  expect(openAt(schedule, new Date('2026-12-25T05:30:00Z'), zone, false)).toBe(false);
+});
+it('sends one away reply per thread and never replies to withdrawal', async () => {
+  const { as, businessId, branchId, boss } = await shop();
+  await as(boss, (s) => setHours(s, branchId, 1, { ...schedule, days: [] }));
+  await expect(as(boss, (s) => setHours(s, branchId, 1, schedule))).rejects.toThrow('crm.conflict');
+  const origin = 'https://shop.example';
+  const { id, secret } = await as(boss, (s) =>
+    connectChannel(s, { label: 'shop', medium: 'web', branchId, origins: [origin] }),
+  );
+  const run = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'system', id } }, fn);
+  for (const [sender, body] of [
+    ['visitor', 'first'],
+    ['visitor', 'second'],
+    ['other', 'stop'],
+  ]) {
+    const raw = Buffer.from(
+      JSON.stringify({ sender, eventId: body, messageId: body, content: { type: 'text', body } }),
+    );
+    const receipt = await run((s) => receive(s, id, { raw, origin, secret }));
+    await run((s) => processReceipt(s, id, receipt!));
+  }
+  const outgoing = await run((s) => s.tx.inboxMessage.findMany({ where: { direction: 'out' } }));
+  expect(outgoing).toMatchObject([
+    { position: 2, status: 'sent', content: { body: schedule.away } },
+  ]);
+  const thread = (await as(boss, conversations)).find((t) => !t.optedOut)!;
+  const update = () =>
+    as(boss, (s) =>
+      changeThread(s, thread.id, thread.version, {
+        state: 'pending',
+        ownerId: boss,
+        humanOnly: true,
+      }),
+    );
+  await update();
+  await expect(update()).rejects.toThrow('crm.conflict');
+});

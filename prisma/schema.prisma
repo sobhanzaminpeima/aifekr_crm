@@ -177,6 +177,8 @@ model Membership {
 }
 
 model Branch {
+  inboxVersion       Int                 @default(1)
+  inboxHours         Json?
   conversations      Conversation[]
   channelConnections ChannelConnection[]
   customerImports    ContactImport[]

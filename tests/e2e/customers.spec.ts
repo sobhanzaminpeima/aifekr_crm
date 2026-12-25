@@ -309,6 +309,12 @@ for (const theme of ['light', 'dark'])
       await expect(page.locator('code')).toBeVisible();
       const snippet = await page.locator('code').innerText();
       await check('widget-setup');
+      await page.locator('summary').filter({ hasText: 'ساعت کاری و پاسخ‌ها' }).click();
+      await page.getByLabel('پاسخ خارج از ساعت کاری').fill('پیام شما دریافت شد.');
+      await page.getByLabel('پاسخ‌های آماده').fill('آماده است، بفرمایید.');
+      await check('hours');
+      await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+      await expect(page).toHaveURL(/hours=1/);
       const guest = await browser.newPage({ viewport: { width, height: 740 } });
       const other = await browser.newPage();
       const shop = createServer((_request, response) => {
@@ -345,7 +351,8 @@ for (const theme of ['light', 'dark'])
         await page.getByLabel('یادداشت داخلی').check();
         await page.getByRole('button', { name: 'ارسال', exact: true }).click();
         await expect(page.getByText('برای بررسی انبار')).toBeVisible();
-        await page.getByLabel('متن پیام').fill('آماده است، بفرمایید.');
+        await page.getByLabel('انتخاب پاسخ آماده').selectOption({ label: 'آماده است، بفرمایید.' });
+        await expect(page.getByLabel('متن پیام')).toHaveValue('آماده است، بفرمایید.');
         await page.getByRole('button', { name: 'ارسال', exact: true }).click();
         await expect(guest.getByText(/بفرمایید/)).toBeVisible({ timeout: 12000 });
         await expect(guest.getByText(/بررسی انبار/)).toHaveCount(0);

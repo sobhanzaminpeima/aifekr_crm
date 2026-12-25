@@ -31,6 +31,7 @@ export const security = {
     owner_phone_change_started:
       'درخواست شد شماره‌ی ورود {person} ({phone}) عوض شود. او هم صاحب «{business}» است. از خودش بپرسید؛ اگر کار او نیست، باید همین حالا لغوش کند.',
     role_changed: 'نقش شما در «{business}» عوض شد.',
+    inbox_received: 'در «{business}» پیام تازه دارید.',
     access_opened: 'دسترسی شما به «{business}» دوباره باز شد.',
     access_closed: 'دسترسی شما به «{business}» بسته شد.',
     ownership_received: 'شما حالا صاحب «{business}» هستید.',

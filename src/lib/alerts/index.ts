@@ -7,6 +7,7 @@ type Nothing = Record<string, never>;
  * messages under security.alerts. Phone numbers only masked, see maskPhone().
  */
 export type Alerts = {
+  inbox_received: { business: string };
   new_device: { device: string };
   password_changed: Nothing;
   password_removed: Nothing;

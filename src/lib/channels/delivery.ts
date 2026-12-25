@@ -1,3 +1,4 @@
+import { hours } from './hours';
 import { z } from 'zod';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { writeAudit } from '@/lib/audit';
@@ -21,6 +22,11 @@ export async function readThread(s: TenantScope, id: string) {
     grant,
     await s.tx.conversation.findFirst({ where: { id: z.uuid().parse(id), deletedAt: null } }),
   );
+  const branch = await s.tx.branch.findFirst({
+    where: { id: thread.branchId, deletedAt: null },
+    select: { inboxHours: true },
+  });
+  const replies = branch?.inboxHours ? hours.parse(branch.inboxHours).replies : [];
   const messages = await s.tx.inboxMessage.findMany({
     where: { conversationId: id, deletedAt: null },
     orderBy: { position: 'desc' },
@@ -36,6 +42,10 @@ export async function readThread(s: TenantScope, id: string) {
   });
   return {
     id,
+    ownerId: thread.ownerId,
+    branchId: thread.branchId,
+    contactId: thread.contactId,
+    replies,
     name: thread.name,
     version: thread.version,
     state: thread.state,
@@ -108,7 +118,7 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
   const now = await databaseNow(tx);
   if (!item || item.status !== 'queued' || item.nextAttemptAt > now) return null;
   const policy: Policy = {
-    actor: 'staff',
+    actor: item.dedupe === 'away' ? 'automation' : 'staff',
     purpose: 'inquiry',
     consent: 'unknown',
     optedOut: thread.optedOut,

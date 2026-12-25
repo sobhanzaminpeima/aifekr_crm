@@ -1,3 +1,8 @@
+import { hours } from '@/lib/channels/hours';
+import { listStaff } from '@/lib/staff/people';
+import { Button } from '@/components/ui/button';
+import { TextArea } from '@/components/ui/text-field';
+import { Composer } from './composer';
 import { randomUUID } from 'node:crypto';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -17,16 +22,20 @@ import { Poll } from './poll';
 export default async function Inbox({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string; channel?: string }>;
+  searchParams: Promise<{ id?: string; channel?: string; q?: string; hours?: string }>;
 }) {
   if (!isForDevelopers()) notFound();
   const t = await getT(),
     q = await searchParams;
   const { why, found } = await look(async (s, { access }) => {
-    const rows = await conversations(s);
+    const rows = await conversations(s, typeof q.q === 'string' ? q.q.slice(0, 90).trim() : '');
     const selected = rows.find((r) => r.id === q.id);
     const manage = allows(access, 'channel.connect');
     return {
+      staff:
+        selected && allows(access, 'staff.view')
+          ? (await listStaff(s)).members.filter((m) => m.isActive && m.name)
+          : [],
       rows,
       thread: selected ? await readThread(s, selected.id) : null,
       business: s.businessId,
@@ -35,7 +44,7 @@ export default async function Inbox({
       branches: manage
         ? await s.tx.branch.findMany({
             where: { deletedAt: null },
-            select: { id: true, name: true },
+            select: { id: true, name: true, inboxHours: true, inboxVersion: true },
           })
         : [],
     };
@@ -87,6 +96,82 @@ export default async function Inbox({
           </div>
         </details>
       )}
+      {!!branches.length && (
+        <details open={!!q.hours}>
+          <summary className="min-h-control cursor-pointer">{t('crm.hours')}</summary>
+          {branches.map((b) => {
+            const settings = b.inboxHours
+              ? hours.parse(b.inboxHours)
+              : {
+                  days: [0, 1, 2, 3, 4, 5],
+                  opens: '09:00',
+                  closes: '17:00',
+                  away: '',
+                  replies: [],
+                };
+            return (
+              <div key={b.id + b.inboxVersion} className="max-w-lg py-3">
+                <h2>{b.name}</h2>
+                <Form action={submitInbox.bind(null, business, 'hours')}>
+                  <input type="hidden" name="branchId" value={b.id} />
+                  <input type="hidden" name="version" value={b.inboxVersion} />
+                  <fieldset className="flex flex-wrap gap-3">
+                    <legend>{t('crm.week')}</legend>
+                    {Array.from({ length: 7 }, (_, i) => (
+                      <Checkbox
+                        key={i}
+                        name="day"
+                        value={String(i)}
+                        defaultChecked={settings.days.includes(i)}
+                        label={new Intl.DateTimeFormat(t.locale, {
+                          weekday: 'long',
+                          timeZone: 'UTC',
+                        }).format(new Date(Date.UTC(2026, 11, 26 + i)))}
+                      />
+                    ))}
+                  </fieldset>
+                  <TextField
+                    label={t('crm.opens')}
+                    name="opens"
+                    kind="code"
+                    defaultValue={settings.opens}
+                    required
+                  />
+                  <TextField
+                    label={t('crm.closes')}
+                    name="closes"
+                    kind="code"
+                    defaultValue={settings.closes}
+                    required
+                  />
+                  <TextArea
+                    label={t('crm.away')}
+                    name="away"
+                    defaultValue={settings.away}
+                    maxLength={1024}
+                    required
+                  />
+                  <TextArea
+                    label={t('crm.canned')}
+                    name="replies"
+                    defaultValue={settings.replies.join('\n')}
+                  />
+                  <SubmitButton>{t('ui.save')}</SubmitButton>
+                </Form>
+              </div>
+            );
+          })}
+        </details>
+      )}
+      <form action="/app/inbox" className="flex flex-wrap items-end gap-2">
+        <TextField
+          label={t('crm.findChat')}
+          name="q"
+          maxLength={90}
+          defaultValue={typeof q.q === 'string' ? q.q : ''}
+        />
+        <Button type="submit">{t('crm.find')}</Button>
+      </form>
       <div className="grid min-w-0 gap-5 md:grid-cols-[14rem_minmax(0,1fr)]">
         <nav aria-label={t('crm.inbox')} className="grid content-start gap-3">
           {!rows.length && <p>{t('crm.emptyInbox')}</p>}
@@ -99,6 +184,50 @@ export default async function Inbox({
         {thread && (
           <section className="grid min-w-0 gap-4">
             <h2 className="text-lg">{title(thread.name)}</h2>
+            {edit && (
+              <details>
+                <summary className="min-h-control cursor-pointer">{t('crm.threadState')}</summary>
+                <Form
+                  key={thread.id + thread.version}
+                  action={submitInbox.bind(null, business, 'change')}
+                >
+                  <input name="id" type="hidden" value={thread.id} />
+                  <input name="version" type="hidden" value={thread.version} />
+                  <SelectField
+                    name="state"
+                    label={t('crm.threadState')}
+                    defaultValue={thread.state}
+                    options={[
+                      { value: 'open', label: t('crm.activeChat') },
+                      { value: 'pending', label: t('crm.waitingChat') },
+                      { value: 'closed', label: t('crm.closedChat') },
+                    ]}
+                  />
+                  <SelectField
+                    name="ownerId"
+                    label={t('crm.responsible')}
+                    defaultValue={thread.ownerId}
+                    options={[
+                      {
+                        value: thread.ownerId,
+                        label:
+                          found.staff.find((m) => m.userId === thread.ownerId)?.name ||
+                          t('crm.currentStaff'),
+                      },
+                      ...found.staff
+                        .filter((m) => m.userId !== thread.ownerId)
+                        .map((m) => ({ value: m.userId, label: m.name! })),
+                    ]}
+                  />
+                  <Checkbox
+                    name="humanOnly"
+                    label={t('crm.human')}
+                    defaultChecked={thread.humanOnly}
+                  />
+                  <SubmitButton>{t('ui.save')}</SubmitButton>
+                </Form>
+              </details>
+            )}
             {thread.messages.map((m) => (
               <div key={m.id} className="rounded-lg border border-border p-3">
                 <strong>
@@ -143,7 +272,11 @@ export default async function Inbox({
               >
                 <input type="hidden" name="id" value={thread.id} />
                 <input type="hidden" name="nonce" value={randomUUID()} />
-                <TextField name="body" label={t('crm.message')} required maxLength={4096} />
+                <Composer
+                  label={t('crm.message')}
+                  pick={t('crm.pickReply')}
+                  replies={thread.replies}
+                />
                 {thread.optedOut ? (
                   <input type="hidden" name="note" value="on" />
                 ) : (

@@ -1,6 +1,22 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  hours: 'Working hours and replies',
+  week: 'Working days',
+  opens: 'Opening time',
+  closes: 'Closing time',
+  away: 'Away message',
+  canned: 'Saved replies, one per line',
+  pickReply: 'Pick a saved reply',
+  threadState: 'Conversation status',
+  responsible: 'Assignee',
+  currentStaff: 'Current assignee',
+  human: 'Human replies only',
+  activeChat: 'Open',
+  waitingChat: 'Pending',
+  closedChat: 'Closed',
+  findChat: 'Search messages',
+
   inbox: 'Inbox',
   webChat: 'Live chat',
   message: 'Message',
