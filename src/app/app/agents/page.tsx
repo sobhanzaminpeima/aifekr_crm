@@ -1,3 +1,4 @@
+import { briefing, topics } from '@/lib/team/lead';
 import { setupView } from '@/lib/team/setup';
 import { BotLink } from './link';
 import { notFound } from 'next/navigation';
@@ -19,15 +20,16 @@ import { Blocked } from '../settings/blocked';
 import { zoneFor } from '../deals/work';
 import { submitAgent } from './actions';
 
-const tabs = ['title', 'knowledge', 'control', 'runs', 'setup'] as const;
+const tabs = ['title', 'knowledge', 'control', 'runs', 'lead', 'setup'] as const;
 export default async function Agents({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; saved?: string }>;
+  searchParams: Promise<{ tab?: string; topic?: string; saved?: string }>;
 }) {
   if (!isForDevelopers()) notFound();
   const t = await getT(),
     query = await searchParams,
+    topic = topics.safeParse(query.topic).data,
     tab = tabs.find((k) => k === query.tab) ?? 'title';
   const { why, found } = await look(async (s, { access }) => {
     await authorize(s, 'agent.view');
@@ -35,6 +37,7 @@ export default async function Agents({
       kb = allows(access, 'knowledge.edit');
     const { tx, businessId } = s;
     return {
+      report: tab === 'lead' && access.role === 'owner' ? await briefing(s) : null,
       setup: tab === 'setup' && access.role === 'owner' && manage ? await setupView(s) : null,
       owner: access.role === 'owner',
       manage,
@@ -112,13 +115,59 @@ export default async function Agents({
       </header>
       <nav aria-label={t('agents.summary')} className="flex flex-wrap gap-4">
         {tabs
-          .filter((k) => k !== 'setup' || found.owner)
+          .filter((k) => (k !== 'setup' && k !== 'lead') || found.owner)
           .map((k) => (
             <TextLink key={k} href={'/app/agents?tab=' + k}>
               {t(`agents.${k}`)}
             </TextLink>
           ))}
       </nav>
+      {tab === 'lead' && found.report && (
+        <section className="grid gap-4">
+          <Form action={act('ask')}>
+            <TextField
+              name="question"
+              label={t('agents.askLead')}
+              hint={t('agents.promptLead')}
+              required
+              maxLength={250}
+            />
+            <SubmitButton>{t('agents.askLead')}</SubmitButton>
+          </Form>
+          {topic === 'unknown' && <p>{t('agents.unknown')}</p>}
+          <h2>
+            {t('agents.daily')} · {formatDay(found.report.day, t.locale)}
+          </h2>
+          {(!topic || topic === 'work') && (
+            <TextLink href="/app/tasks">
+              {t('agents.work')} · {formatNumber(found.report.due ?? 0, t.locale)}
+            </TextLink>
+          )}
+          {(!topic || topic === 'sales') && (
+            <TextLink href="/app/deals">
+              {t('agents.salesCount')} · {formatNumber(found.report.open ?? 0, t.locale)}
+            </TextLink>
+          )}
+          {(!topic || topic === 'queue') && (
+            <TextLink href="/app/agents">
+              {t('agents.queue')} · {formatNumber(found.report.queue, t.locale)}
+            </TextLink>
+          )}
+          {(!topic || topic === 'waiting') && (
+            <>
+              <TextLink href="/app/inbox">
+                {t('agents.waiting')} · {formatNumber(found.report.waiting.length, t.locale)}
+              </TextLink>
+              {found.report.waiting.map((r) => (
+                <TextLink key={r.id} href={'/app/inbox?id=' + r.id}>
+                  {r.name || r.id.slice(-6)}
+                </TextLink>
+              ))}
+            </>
+          )}
+        </section>
+      )}
+
       {found.setup && (
         <section className="grid gap-4">
           <h2 className="text-lg">

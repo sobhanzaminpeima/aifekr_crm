@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Inbox suggestions, private correction approval and removal, recorder extraction and away-message distinction passed 15 integration tests, the extraction test and four Chromium inbox flows.
+Daily reporting with owner-role rechecks, idempotent local alerts and team queries passed ten agent integration checks and four browser flows.
 
-Next work is daily reporting, owner queries and evaluation. Stage 06 is still running.
+Next work is Persian evaluations and import explanations. Stage 06 is still running.

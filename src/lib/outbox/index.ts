@@ -21,9 +21,14 @@ export type ClaimedEvent = {
 };
 
 /** Saved in the transaction of the change it tells about. */
-export async function enqueue({ tx, businessId }: TenantScope, event: NewEvent): Promise<void> {
+export async function enqueue(
+  { tx, businessId }: TenantScope,
+  event: NewEvent,
+  due?: Date,
+): Promise<void> {
   // Workers compare the due time with PostgreSQL now(), even if the app clock is ahead.
-  const nextAttemptAt = await databaseNow(tx);
+  const now = await databaseNow(tx);
+  const nextAttemptAt = due && due > now ? due : now;
   await tx.outboxEvent.createMany({
     data: [{ ...event, businessId, nextAttemptAt }],
     skipDuplicates: true,

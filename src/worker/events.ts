@@ -1,3 +1,4 @@
+import { REPORT, reportInput, morning } from '@/lib/team/lead';
 import { IMPORT_TOPIC, importPage } from '@/lib/crm/import-service';
 import { z } from 'zod';
 import type { TenantScope } from '@/lib/db';
@@ -48,6 +49,14 @@ export function defineEvent<Schema extends z.ZodObject>(definition: {
 
 /** Every event this worker knows. The stage that writes the first event adds its handler here. */
 export const EVENTS: EventHandler[] = [
+  defineEvent({
+    topic: REPORT,
+    queue: 'reports',
+    payload: reportInput,
+    async handle({ payload }, { inTenant }) {
+      await inTenant((s) => morning(s, payload));
+    },
+  }),
   defineEvent({
     topic: IMPORT_TOPIC,
     queue: 'reports',

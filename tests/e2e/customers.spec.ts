@@ -458,6 +458,15 @@ for (const [industry, label, stage, theme, width] of [
     await page.getByRole('button', { name: 'تأیید و ساخت مسیر و فرم' }).click();
     await expect(page.getByText(/مسیر و فرم آماده/)).toBeVisible();
     await check('installed');
+    await page.goto('/app/agents?tab=lead');
+    await check('lead');
+    await page
+      .locator('input[name=question]')
+      .fill('مشتری‌هایی که این هفته جواب ندادیم کی‌ها هستن؟');
+    await page.getByRole('button', { name: 'از سرپرست بپرسید' }).click();
+    await expect(page).toHaveURL(/topic=waiting/);
+    await expect(page.getByRole('link', { name: /بی‌پاسخ در/ })).toBeVisible();
+    await page.goto('/app/agents?tab=setup');
     await page.getByRole('button', { name: 'حذف نمونه' }).click();
     await expect(page.getByRole('button', { name: 'حذف نمونه' })).toHaveCount(0);
     await page.goto('/app/deals');

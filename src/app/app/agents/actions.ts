@@ -25,7 +25,9 @@ import { fetchPage, textUpload } from '@/lib/agents/sources';
 
 import { install, clearSample } from '@/lib/team/setup';
 import { INDUSTRIES } from '@/lib/business/industries';
+import { classify } from '@/lib/team/lead';
 type Mode =
+  | 'ask'
   | 'install'
   | 'clearSample'
   | 'accept'
@@ -59,6 +61,11 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
       tab = 'knowledge';
     } else
       await withTenant(ctx, async (s) => {
+        if (mode === 'ask') {
+          await authorize(s, 'agent.view');
+          tab = 'lead&topic=' + classify(get('question'));
+          return;
+        }
         if (mode === 'install' || mode === 'clearSample') {
           tab = 'setup';
           if (mode === 'install')

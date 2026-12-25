@@ -1,4 +1,13 @@
 export const agents = {
+  askLead: 'Ask your team lead',
+  promptLead: 'For example, who is still waiting this week?',
+  waiting: 'Unanswered in the latest 100 conversations this week',
+  work: 'Tasks due today',
+  queue: 'Pending approvals among the latest 50',
+  salesCount: 'Open deals',
+  unknown: 'Ask about unanswered messages, tasks, sales or approvals.',
+  daily: 'Daily report',
+
   suggestReply: 'Check for an answer or hand over',
   wrong: 'Report an incorrect answer and suggest a correction',
   pendingReview: 'Submit for knowledge review',

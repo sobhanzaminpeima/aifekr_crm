@@ -1,3 +1,4 @@
+import { schedule } from './lead';
 import { z } from 'zod';
 import { INDUSTRIES } from '@/lib/business/industries';
 import { startWork, startReading } from '@/lib/staff/work';
@@ -97,6 +98,7 @@ export async function install(s: TenantScope, raw: z.input<typeof interview>) {
     targetId: row.id,
     after: { industry: key, version: preview.version },
   });
+  await schedule(s, input.hour);
   return settings;
 }
 export async function clearSample(s: TenantScope) {

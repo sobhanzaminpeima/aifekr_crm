@@ -310,3 +310,17 @@ it('installs all seventeen industry snapshots once and keeps edits separate from
     ).toBe(5);
   }
 });
+
+import { morning, briefing, schedule } from '@/lib/team/lead';
+it('deduplicates owner morning alerts and reports only real current totals', async () => {
+  const { run, boss, businessId, input } = await fixture();
+  await run((s) => propose(s, input));
+  expect(await run(briefing)).toMatchObject({ queue: 1, waiting: [], due: 0 });
+  await run((s) => schedule(s, 8));
+  const deliver = () =>
+    db.withTenant({ actor: { type: 'system', id: businessId }, businessId }, (s) =>
+      morning(s, { userId: boss, hour: 8 }),
+    );
+  await Promise.all([deliver(), deliver()]);
+  expect(await run((s) => s.tx.agentRun.count({ where: { outcome: 'reported' } }))).toBe(1);
+});
