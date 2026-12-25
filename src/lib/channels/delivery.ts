@@ -1,0 +1,206 @@
+import { z } from 'zod';
+import { databaseNow, type TenantScope } from '@/lib/db';
+import { writeAudit } from '@/lib/audit';
+import { lockBusiness } from '@/lib/business/lock';
+import { startReading, startWork } from '@/lib/staff/work';
+import { onlyAllowed } from '@/lib/access/records';
+import { AppError } from '@/lib/errors';
+import { cleanText } from '@/lib/text/normalize';
+import { refusal, type Adapter, type Delivery, type Policy } from '.';
+
+const text = z.string().max(4096).transform(cleanText).pipe(z.string().min(1));
+const input = z.strictObject({
+  conversationId: z.uuid(),
+  nonce: z.uuid(),
+  body: text,
+  note: z.boolean().default(false),
+});
+export async function readThread(s: TenantScope, id: string) {
+  const { grant } = await startReading(s, 'conversation.view');
+  const thread = onlyAllowed(
+    grant,
+    await s.tx.conversation.findFirst({ where: { id: z.uuid().parse(id), deletedAt: null } }),
+  );
+  const messages = await s.tx.inboxMessage.findMany({
+    where: { conversationId: id, deletedAt: null },
+    orderBy: { position: 'desc' },
+    take: 100,
+    select: {
+      id: true,
+      position: true,
+      direction: true,
+      content: true,
+      status: true,
+      createdAt: true,
+    },
+  });
+  return {
+    id,
+    name: thread.name,
+    version: thread.version,
+    state: thread.state,
+    humanOnly: thread.humanOnly,
+    optedOut: thread.optedOut,
+    messages: messages.reverse(),
+  };
+}
+export async function reply(s: TenantScope, raw: z.input<typeof input>) {
+  const { grant } = await startWork(s, 'conversation.reply');
+  const { conversationId, nonce, body, note } = input.parse(raw);
+  const { tx, businessId } = s;
+  const thread = onlyAllowed(
+    grant,
+    await tx.conversation.findFirst({
+      where: { id: conversationId, deletedAt: null },
+      include: { connection: { select: { medium: true, enabled: true, deletedAt: true } } },
+    }),
+  );
+  const dedupe = (note ? 'note:' : 'reply:') + s.actor.id + ':' + nonce;
+  const previous = await tx.inboxMessage.findFirst({ where: { conversationId, dedupe } });
+  if (previous) return previous.id;
+  if (!note && (thread.optedOut || !thread.connection.enabled || thread.connection.deletedAt))
+    throw new AppError('access.denied');
+  const status = note ? 'internal' : thread.connection.medium === 'web' ? 'sent' : 'queued';
+  const { id } = await tx.inboxMessage.create({
+    data: {
+      businessId,
+      conversationId,
+      position: thread.nextPosition,
+      direction: note ? 'note' : 'out',
+      dedupe,
+      content: { type: 'text', body },
+      status,
+    },
+    select: { id: true },
+  });
+  await tx.conversation.update({
+    where: { id: conversationId },
+    data: { nextPosition: { increment: 1 }, version: { increment: 1 } },
+  });
+  await writeAudit(s, {
+    action: 'inbox.reply',
+    targetType: 'InboxMessage',
+    targetId: id,
+    after: { conversationId, status },
+  });
+  return id;
+}
+function worker(s: TenantScope, id: string) {
+  if (s.actor.type !== 'system' || s.actor.id !== id) throw new AppError('access.denied');
+}
+export async function claim(s: TenantScope, conversationId: string, adapter: Adapter) {
+  worker(s, conversationId);
+  await lockBusiness(s);
+  const { tx } = s;
+  const thread = await tx.conversation.findFirst({
+    where: { id: conversationId, deletedAt: null, connection: { enabled: true, deletedAt: null } },
+  });
+  if (!thread) return null;
+  const item = await tx.inboxMessage.findFirst({
+    where: {
+      conversationId,
+      direction: 'out',
+      deletedAt: null,
+      status: { notIn: ['sent', 'cancelled'] },
+    },
+    orderBy: { position: 'asc' },
+  });
+  const now = await databaseNow(tx);
+  if (!item || item.status !== 'queued' || item.nextAttemptAt > now) return null;
+  const policy: Policy = {
+    actor: 'staff',
+    purpose: 'inquiry',
+    consent: 'unknown',
+    optedOut: thread.optedOut,
+    humanOnly: thread.humanOnly,
+    lastInbound: thread.lastInbound,
+  };
+  const content = z.strictObject({ type: z.literal('text'), body: text }).parse(item.content);
+  const blocked = refusal(adapter.capabilities, policy, content.type, now);
+  const status = blocked ? 'cancelled' : 'sending';
+  const row = await tx.inboxMessage.update({
+    where: { id: item.id },
+    data: { status, attempts: { increment: 1 }, version: { increment: 1 } },
+  });
+  await writeAudit(s, {
+    action: 'inbox.delivery',
+    targetType: 'InboxMessage',
+    targetId: item.id,
+    before: { status: item.status },
+    after: { status },
+  });
+  return blocked
+    ? null
+    : {
+        message: { id: item.id, recipient: thread.sender, content },
+        policy,
+        now,
+        version: row.version,
+      };
+}
+export async function settle(
+  s: TenantScope,
+  conversationId: string,
+  id: string,
+  version: number,
+  result: Delivery,
+) {
+  worker(s, conversationId);
+  await lockBusiness(s);
+  const { tx } = s;
+  const item = await tx.inboxMessage.findFirst({
+    where: { id, conversationId, version, status: 'sending' },
+  });
+  if (!item) return false;
+  const now = await databaseNow(tx);
+  const status =
+    result.status === 'accepted'
+      ? 'sent'
+      : result.status === 'retry'
+        ? item.attempts < 3
+          ? 'queued'
+          : 'failed'
+        : result.status;
+  await tx.inboxMessage.update({
+    where: { id },
+    data: {
+      version: { increment: 1 },
+      status,
+      ...(result.status === 'accepted' ? { providerId: result.providerId } : {}),
+      nextAttemptAt: new Date(now.getTime() + 1000 * 2 ** item.attempts),
+    },
+  });
+  await writeAudit(s, {
+    action: 'inbox.delivery',
+    targetType: 'InboxMessage',
+    targetId: id,
+    before: { status: item.status },
+    after: { status },
+  });
+  return true;
+}
+export async function resend(s: TenantScope, conversationId: string, id: string) {
+  const { grant } = await startWork(s, 'conversation.reply');
+  const { tx } = s;
+  const thread = onlyAllowed(
+    grant,
+    await tx.conversation.findFirst({ where: { id: conversationId, deletedAt: null } }),
+  );
+  if (thread.optedOut) throw new AppError('access.denied');
+  const { count } = await tx.inboxMessage.updateMany({
+    where: { id, conversationId, direction: 'out', status: 'failed' },
+    data: {
+      status: 'queued',
+      attempts: 0,
+      nextAttemptAt: await databaseNow(tx),
+      version: { increment: 1 },
+    },
+  });
+  if (!count) throw new AppError('not_found');
+  await writeAudit(s, {
+    action: 'inbox.resend',
+    targetType: 'InboxMessage',
+    targetId: id,
+    after: { status: 'queued' },
+  });
+}

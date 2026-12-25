@@ -156,6 +156,9 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     inbox: {
+      reply: 'Added reply or note',
+      delivery: 'Changed delivery status',
+      resend: 'Retried delivery',
       connect: 'Connected channel',
       receive: 'Received channel event',
       process: 'Processed inbound message',

@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Channel storage passed verify, 1085 unit and 539 integration checks. Apply the inbox migration. Encrypted receipts deduplicate by event and message. No public endpoint yet.
+Reply and note permissions, ordered retry, failed resend and stale callback protection passed the inbox integration suite. Provider transport is local only.
 
-Next work is staff replies and ordered delivery. Stage 04 is still running.
+Next work is web widget and staff inbox. Stage 04 is still running.
