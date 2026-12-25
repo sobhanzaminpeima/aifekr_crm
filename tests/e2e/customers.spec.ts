@@ -102,6 +102,13 @@ for (const theme of ['light', 'dark'])
       await page.getByRole('button', { name: 'جست‌وجو', exact: true }).click();
       await expect(page).toHaveURL(/\?q=/);
       await check('list');
+      const exporting = page.waitForEvent('download');
+      await page.getByRole('link', { name: 'خروجی مشتری‌ها' }).click();
+      const downloaded = await exporting;
+      expect(downloaded.suggestedFilename()).toBe('customers.csv');
+      const chunks: Buffer[] = [];
+      for await (const chunk of await downloaded.createReadStream()) chunks.push(chunk);
+      expect(Buffer.concat(chunks).toString()).toContain('رضا کریمی');
       await page.getByRole('link', { name: 'رضا کریمی' }).click();
       await page.locator('summary').filter({ hasText: 'بایگانی مشتری' }).click();
       await page.getByRole('checkbox', { name: 'این مشتری به بایگانی منتقل شود؟' }).check();

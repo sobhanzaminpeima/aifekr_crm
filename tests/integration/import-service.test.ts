@@ -1,3 +1,6 @@
+import { csvLine } from '@/lib/import/write-csv';
+import { requireProof } from '@/lib/accounts/proof';
+import { exportPage } from '@/lib/crm/export-customers';
 import { writeErrorFile } from '@/lib/import/write-csv';
 import { importErrors } from '@/lib/crm/import-service';
 import { afterAll, beforeAll, it, expect } from 'vitest';
@@ -102,4 +105,17 @@ it('protects previews, verifies access again on delivery, and preserves edited r
   const done = await own((s) => importById(s, id));
   await expect(own((s) => undoImport(s, id, done.version, true))).rejects.toThrow('crm.conflict');
   expect(await own((s) => contacts(s))).toHaveLength(2);
+});
+it('requires a fresh proof of the exporting member and protects CSV cells', async () => {
+  const { own, as, boss, seller, branchId } = await setup();
+  const proof = (userId: string) =>
+    requireProof({ sessionId: 's', userId, name: null, businessId: null, provedNow: true });
+  await own((s) => createContact(s, { name: '=SUM(1)', branchId, tags: ['+tag'] }));
+  await expect(as(seller, (s) => exportPage(s, proof(seller)))).rejects.toThrow('access.denied');
+  await expect(own((s) => exportPage(s, proof(seller)))).rejects.toThrow('proof.needed');
+  const data = await own((s) => exportPage(s, proof(boss)));
+  expect(data.lines).toHaveLength(1);
+  expect(csvLine(data.lines[0]!)).toContain("'=SUM(1)");
+  expect(csvLine(data.lines[0]!)).toContain("'+tag");
+  expect(await own((s) => s.tx.auditLog.count({ where: { action: 'contact.export' } }))).toBe(1);
 });
