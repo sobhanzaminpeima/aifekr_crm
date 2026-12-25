@@ -337,6 +337,26 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
     'plan.edit',
     () => [SOMEBODY, form({ period: 'month', currency: 'IRR', amount: '1000', fromDay: '' })],
   ],
+  [
+    'settings',
+    'saveSms',
+    'setting.edit',
+    () => [
+      form({
+        provider: 'bad',
+        line: '',
+        template: '',
+        priority: '',
+        price: '',
+        credit: '',
+        limit: '',
+        type: '',
+        mode: '',
+        key: '',
+        revision: '',
+      }),
+    ],
+  ],
   ['settings', 'save', 'setting.edit', () => [form({ phone: 'x', email: '' })]],
   [
     'staff',
@@ -948,3 +968,47 @@ test('the output of the server holds no token, no password and no whole number',
     expect(output.includes(secret)).toBe(false);
   }
 });
+
+import { choose, expectNoSideScroll, expectAccessible } from './support';
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`SMS settings keep the gateway key private at ${width} in ${theme}`, async ({
+      page,
+      context,
+    }) => {
+      await enter(page);
+      await choose(context, APP, { theme });
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+      await page.goto(APP + '/admin/settings');
+      const panel = page
+        .locator('details')
+        .filter({ has: page.locator('summary').filter({ hasText: 'smsir' }) })
+        .last();
+      await panel.locator('summary').click();
+      const secret = newToken();
+      for (const [name, value] of Object.entries({
+        line: '10001',
+        template: 'login',
+        price: '100',
+        credit: '50000',
+        limit: '20',
+        priority: '1',
+        key: secret,
+      }))
+        await panel.locator('input[name=' + name + ']').fill(value);
+      await panel.locator('select[name=mode]').selectOption('disabled');
+      await panel.locator('button[type=submit]').click();
+      await expect(panel.locator('summary')).toBeVisible();
+      await expect(panel.locator('input[name=key]')).toHaveValue('');
+      if (!(await panel.locator('input[name=key]').isVisible()))
+        await panel.locator('summary').click();
+      await expect(panel.getByText(/کلید ذخیره شده است/)).toBeVisible();
+      expect((await page.content()).includes(secret)).toBe(false);
+      await expectNoSideScroll(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: 'test-results/look/sms-' + width + '-' + theme + '.png',
+        fullPage: true,
+      });
+    });
+  }

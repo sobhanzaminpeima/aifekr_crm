@@ -482,3 +482,47 @@ it('a customer of a new business has no subscription problem on the page', async
   const page = await as('owner', (scope) => readBusiness(scope, id));
   expect(page.subscription?.planId).toBe(FREE);
 });
+
+import { readSms, configureSms, localSms } from '@/lib/sms/settings';
+import { newToken } from '@/lib/accounts/token';
+it('protects gateway settings with fresh proof, encrypts credentials and routes around a local outage', async () => {
+  const key = newToken();
+  const input = {
+    provider: 'smsir',
+    line: '10001',
+    template: 'otp',
+    priority: '1',
+    price: '500',
+    credit: '50000',
+    limit: '10',
+    type: 'login',
+    mode: 'outage',
+    key,
+    revision: '',
+  };
+  await expect(as('support', readSms)).rejects.toThrow('access.denied');
+  await expect(as('owner', (s) => configureSms(s, input))).rejects.toThrow();
+  await as('owner', (s) => configureSms(s, input, proofOf('owner')));
+  await expect(as('owner', (s) => configureSms(s, input, proofOf('owner')))).rejects.toThrow(
+    'sms.stale',
+  );
+  await as('technical', (s) =>
+    configureSms(
+      s,
+      { ...input, provider: 'onesms', mode: 'approved', priority: '2' },
+      proofOf('technical'),
+    ),
+  );
+  const settings = await as('owner', readSms);
+  expect(settings).toHaveLength(2);
+  expect(settings[0]).not.toHaveProperty('box');
+  const rows = await owner.query(`select value from "PlatformSetting" where name like 'sms.%'`);
+  const audit = await owner.query(`select * from "PlatformAuditLog" where "targetId" like 'sms.%'`);
+  expect(JSON.stringify([settings, rows.rows, audit.rows])).not.toContain(key);
+  const log: string[] = [];
+  const send = vi.fn(async () => {});
+  const router = localSms(db, { send }, (r) => log.push(r.provider + ':' + r.state));
+  await router.send({ kind: 'sign_in_code', to: '+989121234567', code: '123456', locale: 'fa' });
+  expect(log).toEqual(['smsir:rejected', 'onesms:accepted']);
+  expect(send).toHaveBeenCalledTimes(1);
+});
