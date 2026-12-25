@@ -24,6 +24,12 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  staffBotLinks      StaffBotLink[]
+  knowledgeEntrys    KnowledgeEntry[]
+  agentCredits       AgentCredit[]
+  agentRuns          AgentRun[]
+  agentRequests      AgentRequest[]
+  agentPolicys       AgentPolicy[]
   channelConsents    ChannelConsent[]
   inboxMessages      InboxMessage[]
   conversations      Conversation[]
@@ -137,6 +143,9 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  staffBotLinks      StaffBotLink[]
+  agentRuns          AgentRun[]
+  agentRequests      AgentRequest[]
   conversations      Conversation[]
   channelConnections ChannelConnection[]
   entryViews         EntryView[]
@@ -1753,4 +1762,135 @@ model ChannelConsent {
 
   @@unique([businessId, id])
   @@index([businessId, conversationId, purpose, id])
+}
+
+model AgentPolicy {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  name       String
+  level      String  @default("suggest")
+  stopped    Boolean @default(false)
+  monthlyCap Int     @default(100)
+  settings   Json    @default("{}")
+
+  @@unique([businessId, id])
+  @@unique([businessId, name])
+}
+
+model AgentRequest {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  version    Int        @default(1)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userId     String     @db.Uuid
+  member     Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  agent         String
+  eventKey      String
+  payload       Json
+  digest        String
+  reason        String
+  source        String
+  state         String   @default("pending")
+  expiresAt     DateTime @db.Timestamptz(3)
+  approvedBy    String?  @db.Uuid
+  outputId      String?  @db.Uuid
+  targetVersion Int
+  buttonHash    String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, eventKey])
+  @@index([businessId, state, id])
+}
+
+model AgentRun {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  version    Int        @default(1)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userId     String     @db.Uuid
+  member     Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  agent    String
+  model    String
+  eventKey String
+  outcome  String
+  steps    String[]
+  tokens   Int      @default(0)
+  cost     BigInt   @default(0)
+  elapsed  Int      @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, eventKey])
+}
+
+model AgentCredit {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  eventKey String
+  issue    String
+  agent    String
+  kind     String
+  units    Int
+
+  @@unique([businessId, id])
+  @@unique([businessId, eventKey])
+  @@index([businessId, issue, createdAt])
+}
+
+model KnowledgeEntry {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  title  String
+  body   String
+  search String
+  source String
+  state  String
+
+  @@unique([businessId, id])
+  @@index([businessId, state, id])
+}
+
+model StaffBotLink {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  version    Int        @default(1)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  userId     String     @db.Uuid
+  member     Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  tokenHash String
+  expiresAt DateTime @db.Timestamptz(3)
+  chatId    String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, userId])
+  @@unique([businessId, chatId])
 }

@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Gateway checks both regions, fixed endpoint and deployment permissions before each fallback. Three direct contract tests passed without network access.
+Agent actions passed scoped role and isolation checks, duplicate approval, expiration, stale edit, revoked permission, stop, forged payload and task undo tests. Apply agents migration.
 
-Next work is tenant agent records and approvals. Stage 05 is still running.
+Next work is usage, handover and grounded knowledge. Stage 05 is still running.

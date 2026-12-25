@@ -16,7 +16,7 @@ export const AREAS = {
   staff: ['member', 'invitation', 'role', 'ownership'],
   business: ['business', 'branch', 'module', 'flag', 'closed_day'],
   support: ['support_access'],
-  system: ['data_key', 'outbox_event'],
+  system: ['agent', 'data_key', 'outbox_event'],
 } as const satisfies Record<string, readonly string[]>;
 export type AreaGroup = keyof typeof AREAS;
 export const AREA_GROUPS = Object.keys(AREAS) as AreaGroup[];

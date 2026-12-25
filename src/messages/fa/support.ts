@@ -158,6 +158,11 @@ export const support = {
       move: 'مرحله‌ی فروش تغییر کرد',
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
+    agent: {
+      policy: 'تغییر محدودیت عامل',
+      propose: 'پیشنهاد عملیات',
+      transition: 'تغییر وضعیت تأیید',
+    },
     inbox: {
       hours: 'تنظیم ساعت کاری',
       away: 'ارسال پاسخ خودکار',

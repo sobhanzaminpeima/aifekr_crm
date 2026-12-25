@@ -155,6 +155,11 @@ export const support = {
     ownership: { transfer: 'The business was given to another owner' },
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
+    agent: {
+      policy: 'Changed agent policy',
+      propose: 'Proposed action',
+      transition: 'Updated approval state',
+    },
     inbox: {
       hours: 'Set branch hours',
       away: 'Sent away message',

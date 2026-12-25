@@ -80,6 +80,12 @@ export const SUPPORT: Record<string, string> = {
   Conversation: 'Private inbox data.',
   InboxMessage: 'Private inbox data.',
   ChannelConsent: 'Private inbox data.',
+  AgentPolicy: 'Restricted agent data.',
+  AgentRequest: 'Restricted agent data.',
+  AgentRun: 'Restricted agent data.',
+  AgentCredit: 'Restricted agent data.',
+  KnowledgeEntry: 'Restricted agent data.',
+  StaffBotLink: 'Restricted agent data.',
   RecordKind: 'Private field definitions.',
   CustomerEntry: 'Field visibility must be checked for every reader.',
   EntryView: 'Personal filters of the operator.',
@@ -293,6 +299,33 @@ export const FIXTURES: Record<string, Fixture> = {
     c.query(
       `insert into "ChannelConsent" ("businessId",id,"conversationId",purpose,status,source) values ($1,$1,$1,'marketing','withdrawn','stop')`,
       [b],
+    ),
+  AgentPolicy: (c, b) =>
+    c.query(`insert into "AgentPolicy" ("businessId",id,name) values ($1,$1,'test')`, [b]),
+  AgentRequest: (c, b, u) =>
+    c.query(
+      `insert into "AgentRequest" ("businessId",id,"userId",agent,"eventKey",payload,digest,reason,source,"expiresAt","targetVersion") values ($1,$1,$2,'test','k','{}','hash','reason','source',now(),1)`,
+      [b, u],
+    ),
+  AgentRun: (c, b, u) =>
+    c.query(
+      `insert into "AgentRun" ("businessId",id,"userId",agent,model,"eventKey",outcome,steps) values ($1,$1,$2,'test','local','k','done','{}')`,
+      [b, u],
+    ),
+  AgentCredit: (c, b) =>
+    c.query(
+      `insert into "AgentCredit" ("businessId",id,"eventKey",issue,agent,kind,units) values ($1,$1,'k','issue','test','resolved',1)`,
+      [b],
+    ),
+  KnowledgeEntry: (c, b) =>
+    c.query(
+      `insert into "KnowledgeEntry" ("businessId",id,title,body,search,source,state) values ($1,$1,'title','body','body','manual','ready')`,
+      [b],
+    ),
+  StaffBotLink: (c, b, u) =>
+    c.query(
+      `insert into "StaffBotLink" ("businessId",id,"userId","tokenHash","expiresAt") values ($1,$1,$2,'hash',now())`,
+      [b, u],
     ),
   RecordKind: (c, b) =>
     c.query(
