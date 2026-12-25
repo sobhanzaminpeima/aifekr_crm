@@ -1,6 +1,13 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  watch: 'Follow customer',
+  unwatch: 'Unfollow customer',
+  handover: 'Handover summary',
+  mention: 'Mention a colleague',
+  nobody: 'Nobody',
+  mentions: 'Notes for you',
+  watching: 'Customers you follow',
   reasons: {
     excel_formula: 'Replace the formula with a value',
     file_empty: 'Empty file',

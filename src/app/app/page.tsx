@@ -1,3 +1,5 @@
+import { teamFeed } from '@/lib/crm/team';
+import { allows } from '@/lib/access';
 import { requireMember } from '@/lib/accounts/server';
 import { getT } from '@/lib/i18n/server';
 import { isForDevelopers } from '@/lib/developer';
@@ -20,9 +22,13 @@ export default async function BusinessHomePage() {
       </div>
     );
   }
-  const { why, found } = await look(async (scope) => {
+  const { why, found } = await look(async (scope, { access }) => {
     const zone = await zoneFor(scope);
-    return { ...(await overview(scope, zone)), zone };
+    return {
+      team: allows(access, 'customer.view') ? await teamFeed(scope) : null,
+      ...(await overview(scope, zone)),
+      zone,
+    };
   });
   if (why) return <Blocked why={why} />;
   const { day, due, open, fresh, reminders, zone } = found;
@@ -49,6 +55,26 @@ export default async function BusinessHomePage() {
           </TextLink>
         )}
       </div>
+      {!!found.team?.mentions.length && (
+        <section className="grid gap-3 wrap-anywhere">
+          <h2>{t('crm.mentions')}</h2>
+          {found.team.mentions.map((m) => (
+            <TextLink key={m.id} href={'/app/customers/' + m.contact.id}>
+              {m.contact.name} · {m.note?.slice(0, 120)}
+            </TextLink>
+          ))}
+        </section>
+      )}
+      {!!found.team?.watching.length && (
+        <section className="grid gap-3 wrap-anywhere">
+          <h2>{t('crm.watching')}</h2>
+          {found.team.watching.map(({ contact: c }) => (
+            <TextLink key={c.id} href={'/app/customers/' + c.id}>
+              {c.name} {c.activities[0]?.note?.slice(0, 120)}
+            </TextLink>
+          ))}
+        </section>
+      )}
       {!!reminders.length && (
         <section className="grid gap-3">
           <h2 className="text-lg">{t('crm.reminder')}</h2>

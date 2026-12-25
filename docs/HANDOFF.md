@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-CSV export checks fresh identity proof and permission, streams visible contacts, logs the request and protects formula cells. Three integration and twelve browser tests passed.
+Team watch, mentions and handover notes passed 62 integration, 10 unit and 12 browser checks. Mentions never override access to the customer.
 
-Next work is team notes and watches, custom fields, saved views and private files. Stage 03 is still running.
+Next work is private resumable files, scanner adapter and custom fields. Stage 03 is still running.

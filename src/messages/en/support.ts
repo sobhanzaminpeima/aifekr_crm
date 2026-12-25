@@ -156,6 +156,7 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     contact: {
+      watch: 'Changed customer watch',
       preview: 'Prepared a customer import preview',
       requestImport: 'Queued customer import',
       importPage: 'Processed customer rows',

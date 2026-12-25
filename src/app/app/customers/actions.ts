@@ -7,6 +7,7 @@ import { withTenant } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { readForm } from '@/lib/http/read-form';
+import { toggleWatch } from '@/lib/crm/team';
 import { addNote } from '@/lib/crm/history';
 import { mergePair } from '@/lib/crm/merge';
 import { createContact, editContact, archiveContact } from '@/lib/crm/contacts';
@@ -34,7 +35,7 @@ const confirm = z.strictObject({ ...revision, confirmed: z.literal('yes') });
 
 export async function saveCustomer(
   business: string,
-  mode: 'create' | 'edit' | 'archive' | 'restore' | 'note' | 'merge' | 'unmerge',
+  mode: 'create' | 'edit' | 'archive' | 'restore' | 'note' | 'merge' | 'unmerge' | 'watch',
   data: FormData,
 ) {
   if (!isForDevelopers()) notFound();
@@ -55,12 +56,28 @@ export async function saveCustomer(
           await editContact(scope, changes);
           return '/app/customers/' + changes.id + '?saved=1';
         }
-        if (mode === 'note') {
-          const { id, note } = readForm(
-            z.strictObject({ id: z.uuid(), note: z.string().max(4000) }),
+        if (mode === 'watch') {
+          const { id, version } = readForm(
+            z.strictObject({ id: z.uuid(), version: z.coerce.number().int().nonnegative() }),
             data,
           );
-          await addNote(scope, id, note);
+          await toggleWatch(scope, id, version);
+          return '/app/customers/' + id;
+        }
+        if (mode === 'note') {
+          const { id, note, mentionedId, handover } = readForm(
+            z.strictObject({
+              id: z.uuid(),
+              note: z.string().max(4000),
+              mentionedId: z.union([z.literal(''), z.uuid()]).optional(),
+              handover: z.literal('yes').optional(),
+            }),
+            data,
+          );
+          await addNote(scope, id, note, {
+            mentionedId: mentionedId || undefined,
+            handover: handover === 'yes',
+          });
           return '/app/customers/' + id + '?saved=1';
         }
         if (mode === 'merge' || mode === 'unmerge') {

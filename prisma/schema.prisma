@@ -24,6 +24,7 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
   customerImports    ContactImport[]
   pipelineRows       Pipeline[]
@@ -127,23 +128,25 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
-  customerImports ContactImport[]
-  dealRows        Deal[]
-  taskRows        Task[]
-  contacts        Contact[]
-  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId      String          @db.Uuid
-  userId          String          @db.Uuid
-  role            MemberRole
-  customRoleId    String?         @db.Uuid
-  status          MemberStatus    @default(active)
-  branchScope     BranchScope     @default(all)
-  recordScope     RecordScope     @default(all)
+  customerMentions ContactActivity[]
+  customerWatches  ContactWatch[]
+  customerImports  ContactImport[]
+  dealRows         Deal[]
+  taskRows         Task[]
+  contacts         Contact[]
+  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId       String            @db.Uuid
+  userId           String            @db.Uuid
+  role             MemberRole
+  customRoleId     String?           @db.Uuid
+  status           MemberStatus      @default(active)
+  branchScope      BranchScope       @default(all)
+  recordScope      RecordScope       @default(all)
   /// Only of an inactive member: since when, and which member got the records.
-  deactivatedAt   DateTime?       @db.Timestamptz(3)
-  recordsToId     String?         @db.Uuid
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deactivatedAt    DateTime?         @db.Timestamptz(3)
+  recordsToId      String?           @db.Uuid
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
 
   business    Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user        User               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -1267,6 +1270,7 @@ enum ContactKind {
 }
 
 model Contact {
+  customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
   dealRows           Deal[]
   taskRows           Task[]
@@ -1321,6 +1325,10 @@ model ContactIdentity {
 }
 
 model ContactActivity {
+  mentionedId String?     @db.Uuid
+  mentioned   Membership? @relation(fields: [businessId, mentionedId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  handover    Boolean     @default(false)
+
   id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId String   @db.Uuid
   contactId  String   @db.Uuid
@@ -1331,6 +1339,7 @@ model ContactActivity {
   business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   contact    Contact  @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@index([businessId, mentionedId, id])
   @@index([businessId, contactId, id])
 }
 
@@ -1501,4 +1510,21 @@ model ContactImportRow {
   @@unique([businessId, importId, row])
   @@index([businessId, importId, state, row])
   @@index([businessId, contactId])
+}
+
+model ContactWatch {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  contactId  String     @db.Uuid
+  userId     String     @db.Uuid
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  version    Int        @default(1)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  member     Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact    @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, contactId, userId])
+  @@index([businessId, userId, deletedAt, id])
 }

@@ -92,6 +92,8 @@ for (const theme of ['light', 'dark'])
       await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
       await expect(page.getByRole('heading', { name: 'علی‌رضا کریمی' })).toBeVisible();
       await expect(page.getByText('+989121234567')).toBeVisible();
+      await page.getByRole('button', { name: 'پیگیری مشتری', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'پایان پیگیری' })).toBeVisible();
       await check('details');
       await page.getByText('ویرایش مشتری', { exact: true }).click();
       await page.getByLabel('نام مشتری یا شرکت').fill('رضا کریمی');
@@ -117,6 +119,7 @@ for (const theme of ['light', 'dark'])
       await expect(page.getByRole('link', { name: 'رضا کریمی' })).toHaveCount(0);
       await page.getByRole('button', { name: 'برگرداندن مشتری' }).click();
       await expect(page.getByRole('heading', { name: 'رضا کریمی' })).toBeVisible();
+      await page.getByRole('checkbox', { name: 'خلاصه‌ی تحویل به همکار' }).check();
       await page.getByRole('textbox', { name: 'یادداشت' }).fill('خرید حضوری');
       await page.getByRole('button', { name: 'ثبت یادداشت' }).click();
       await expect(page.getByText('خرید حضوری', { exact: true })).toBeVisible();

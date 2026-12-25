@@ -1,5 +1,8 @@
 import { linkedWork } from '@/lib/crm/sales';
-import { TextArea } from '@/components/ui/text-field';
+import { watchState } from '@/lib/crm/team';
+import { listStaff } from '@/lib/staff/people';
+import { Checkbox } from '@/components/ui/choice';
+import { TextArea, SelectField } from '@/components/ui/text-field';
 import { TextLink } from '@/components/ui/button';
 import { messagesOf } from '@/messages';
 import { dayIn, formatDay, formatTime } from '@/lib/time';
@@ -48,6 +51,11 @@ export default async function Customer({
         work: await linkedWork(scope, id),
         newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
         newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
+        watch: await watchState(scope, id),
+        colleagues:
+          allows(member.access, 'staff.view') && allows(member.access, 'customer.edit')
+            ? (await listStaff(scope)).members.filter((m) => m.isActive && !m.isSelf && m.name)
+            : [],
         events: await timeline(scope, id, before),
         preview: merge ? await previewMerge(scope, id) : null,
         row,
@@ -82,6 +90,15 @@ export default async function Customer({
           <p className="text-secondary wrap-anywhere">{row.tags.join(' · ')}</p>
         )}
       </header>
+      <Form action={saveCustomer.bind(null, business, 'watch')}>
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="version" value={found.watch.version} />
+        <div>
+          <SubmitButton variant="secondary">
+            {t(found.watch.watching ? 'crm.unwatch' : 'crm.watch')}
+          </SubmitButton>
+        </div>
+      </Form>
       <div className="flex flex-wrap gap-2">
         {found.newDeal && (
           <ButtonLink href={'/app/deals?customer=' + id}>{t('crm.newDeal')}</ButtonLink>
@@ -211,6 +228,17 @@ export default async function Customer({
         {edit && (
           <Form key={events[0]?.id} action={saveCustomer.bind(null, business, 'note')}>
             <input type="hidden" name="id" value={id} />
+            {!!found.colleagues.length && (
+              <SelectField
+                name="mentionedId"
+                label={t('crm.mention')}
+                options={[
+                  { value: '', label: t('crm.nobody') },
+                  ...found.colleagues.map((m) => ({ value: m.userId, label: m.name! })),
+                ]}
+              />
+            )}
+            <Checkbox name="handover" value="yes" label={t('crm.handover')} />
             <TextArea label={t('crm.note')} name="note" rows={3} maxLength={4000} required />
             <div>
               <SubmitButton>{t('crm.addNote')}</SubmitButton>
@@ -224,6 +252,7 @@ export default async function Customer({
                 {formatDay(dayIn(event.createdAt, zone), t.locale)} ·{' '}
                 {formatTime(event.createdAt, t.locale, zone)}
               </time>
+              {event.handover && <strong className="block">{t('crm.handover')}</strong>}
               <p className="whitespace-pre-line wrap-anywhere">
                 {event.note ??
                   actionText(messagesOf[t.locale], 'business', 'contact.' + event.action) ??

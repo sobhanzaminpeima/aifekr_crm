@@ -159,6 +159,7 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     contact: {
+      watch: 'پیگیری مشتری تغییر کرد',
       preview: 'پیش‌نمایش ورود مشتری‌ها آماده شد',
       requestImport: 'ورود مشتری‌ها در صف قرار گرفت',
       importPage: 'ردیف‌های مشتری پردازش شدند',

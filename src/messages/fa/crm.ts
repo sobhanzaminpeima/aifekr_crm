@@ -1,4 +1,11 @@
 export const crm = {
+  watch: 'پیگیری مشتری',
+  unwatch: 'پایان پیگیری',
+  handover: 'خلاصه‌ی تحویل به همکار',
+  mention: 'همکار را مطلع کنید',
+  nobody: 'هیچ‌کس',
+  mentions: 'یادداشت‌های خطاب به شما',
+  watching: 'مشتری‌های تحت پیگیری',
   reasons: {
     excel_formula: 'فرمول را به مقدار ثابت تبدیل کنید',
     file_empty: 'فایل خالی است',

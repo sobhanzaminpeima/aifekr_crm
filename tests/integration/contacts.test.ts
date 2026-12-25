@@ -197,3 +197,25 @@ it('does not expose duplicates, notes or identity data from another assignee', a
     ),
   ).rejects.toThrow('not_found');
 });
+
+it('watches and mentions follow current access and never grant a customer', async () => {
+  const { teamFeed, toggleWatch } = await import('@/lib/crm/team');
+  const { as, businessId, branchId, boss, add } = await shop();
+  const seller = await newMember(owner, businessId, { role: 'seller', branches: [branchId] });
+  const { id } = await add('باران');
+  await expect(as(seller, (s) => toggleWatch(s, id, 0))).rejects.toThrow('not_found');
+  await expect(as(boss, (s) => addNote(s, id, 'خصوصی', { mentionedId: seller }))).rejects.toThrow(
+    'not_found',
+  );
+  await as(boss, (s) => toggleWatch(s, id, 0));
+  await expect(as(boss, (s) => toggleWatch(s, id, 0))).rejects.toThrow('contact.conflict');
+  const manager = await newMember(owner, businessId, { role: 'manager' });
+  await as(boss, (s) => addNote(s, id, 'خلاصه', { mentionedId: manager, handover: true }));
+  expect((await as(manager, teamFeed)).mentions).toMatchObject([{ note: 'خلاصه' }]);
+  expect((await as(boss, teamFeed)).watching).toHaveLength(1);
+  expect((await as(seller, teamFeed)).mentions).toEqual([]);
+  await as(boss, (s) => toggleWatch(s, id, 1));
+  expect((await as(boss, teamFeed)).watching).toEqual([]);
+  await as(boss, (s) => archiveContact(s, { id, version: 1 }, true, true));
+  expect((await as(manager, teamFeed)).mentions).toEqual([]);
+});
