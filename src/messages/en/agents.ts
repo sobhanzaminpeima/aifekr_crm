@@ -1,4 +1,23 @@
 export const agents = {
+  simulation: 'Simulation only, real quality unmeasured',
+  blocked: 'Inactive draft, evaluation incomplete',
+
+  releases: 'Model and agent releases',
+  releaseHelp:
+    'External calls are disabled. Changes and rollbacks invalidate unexecuted approvals. Stops apply to every cohort.',
+  version: 'Agent version',
+  model: 'Model ID',
+  provider: 'Provider',
+  region: 'Allowed region',
+  iran: 'Iran',
+  international: 'International',
+  percent: 'Rollout percentage',
+  budget: 'Per-request budget',
+  price: 'Cost per token',
+  rollback: 'Roll back to',
+  on: 'Enabled',
+  saved: 'Release saved.',
+
   linkBot: 'Link private chat',
   linkHelp:
     'Send this command privately to this bot within five minutes. A new code disconnects the existing chat.',

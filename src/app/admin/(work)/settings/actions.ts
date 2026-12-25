@@ -35,3 +35,28 @@ export async function saveSms(data: FormData): Promise<FormResult> {
     'sms.stale': { text: (t) => t('platformBusiness.sms.stale') },
   });
 }
+
+import { publish } from '@/lib/agents/publish';
+const revert = z.strictObject({ target: z.string(), revision: z.string(), op: z.string() });
+const fields = revert.extend({
+  model: z.string(),
+  version: z.string(),
+  provider: z.string(),
+  source: z.string(),
+  region: z.string(),
+  price: z.string(),
+  budget: z.string(),
+  percent: z.string(),
+  ceiling: z.string(),
+  state: z.string(),
+  key: z.string(),
+});
+export async function saveRelease(data: FormData): Promise<FormResult> {
+  const typed = readForm(
+    data instanceof FormData && data.get('op') === 'rollback' ? revert : fields,
+    data,
+  );
+  return change('/admin/settings', (s, proof) => publish(s, typed, proof), {
+    'crm.conflict': { text: (t) => t('agents.fail') },
+  });
+}

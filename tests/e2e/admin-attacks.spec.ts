@@ -357,6 +357,12 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
       }),
     ],
   ],
+  [
+    'settings',
+    'saveRelease',
+    'setting.edit',
+    () => [form({ target: 'invalid', revision: '', op: 'rollback' })],
+  ],
   ['settings', 'save', 'setting.edit', () => [form({ phone: 'x', email: '' })]],
   [
     'staff',
@@ -1010,5 +1016,35 @@ for (const theme of ['light', 'dark'])
         path: 'test-results/look/sms-' + width + '-' + theme + '.png',
         fullPage: true,
       });
+    });
+  }
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`model evaluation and rollback at ${width} in ${theme}`, async ({ page, context }) => {
+      await enter(page);
+      await choose(context, APP, { theme });
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+      await page.goto(APP + '/admin/settings');
+      const panel = page
+        .locator('details')
+        .filter({ has: page.locator('input[name=target][value=recorder]') })
+        .last();
+      await panel.locator('summary').click();
+      const name = 'trial-' + theme + width;
+      await panel.locator('input[name=version]').fill(name);
+      await panel.locator('button[type=submit]').first().click();
+      await expect(panel.locator('summary')).toContainText(name);
+      if (!(await panel.locator('input[name=version]').isVisible()))
+        await panel.locator('summary').click();
+      await expect(panel.getByText(/آزمون شبیه‌ساز/)).toBeVisible();
+      await expectNoSideScroll(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: 'test-results/look/release-' + width + '-' + theme + '.png',
+        fullPage: true,
+      });
+      await panel.getByRole('button', { name: /بازگردانی به نسخه/ }).click();
+      await expect(panel.locator('summary')).not.toContainText(name);
     });
   }

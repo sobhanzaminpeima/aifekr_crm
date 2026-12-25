@@ -111,3 +111,10 @@ it('allows only public pinned HTTPS destinations and bounded UTF8 text sources',
   expect(await textUpload(new File(['hello'], 'a.txt'))).toBe('hello');
   await expect(textUpload(new File(['bad\0data'], 'a.txt'))).rejects.toThrow();
 });
+
+import { compare } from '@/lib/agents/evaluate';
+it('compares synthetic Persian checks and reports blocked routes without crediting them', async () => {
+  const report = await compare([localRoute, remote], 10000);
+  expect(report[0]).toMatchObject({ simulated: true, passed: 10, total: 10, blocked: 0 });
+  expect(report[1]).toMatchObject({ simulated: false, passed: 0, total: 10, blocked: 10 });
+});

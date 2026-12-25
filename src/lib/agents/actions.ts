@@ -1,3 +1,4 @@
+import { selectRelease, baseline } from './release';
 import { z } from 'zod';
 import { hashToken, newToken } from '@/lib/accounts/token';
 import { authorize, allows } from '@/lib/access';
@@ -99,9 +100,17 @@ export async function controls(s: TenantScope, agent: string) {
       },
     },
   });
-  const releases = platform.map((r) =>
-    z.object({ stopped: z.boolean(), ceiling: level }).parse(r.value),
-  );
+  const releases = platform
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => ({ name: r.name, ...selectRelease(r.value, s.businessId) }));
+  const revision = releases.length
+    ? '.' + hashToken(JSON.stringify(releases.map((r) => r.revision)))
+    : '';
+  const active =
+    releases.find((r) => r.name === 'agents.' + agent) ??
+    releases.find((r) => r.name === 'agents.all') ??
+    baseline;
+  const budget = Math.min(active.budget, ...releases.map((r) => r.budget));
   const stopped = policies.some((p) => p.stopped) || releases.some((r) => r.stopped);
   const levels: Level[] = ['all', agent].map((name) =>
     level.parse(policies.find((p) => p.name === name)?.level ?? 'approve'),
@@ -109,7 +118,14 @@ export async function controls(s: TenantScope, agent: string) {
   const cap = Math.min(
     ...['all', agent].map((name) => policies.find((p) => p.name === name)?.monthlyCap ?? 100),
   );
-  return { stopped, levels: [...levels, ...releases.map((r) => r.ceiling)], cap };
+  return {
+    revision,
+    route: active.route,
+    budget,
+    stopped,
+    levels: ['approve' as const, ...levels, ...releases.map((r) => r.ceiling)],
+    cap,
+  };
 }
 async function target(s: TenantScope, data: Command) {
   const grant = await authorize(s, tools[data.tool].permission);
@@ -185,14 +201,9 @@ export async function propose(
         .max(30 * 60000)
         .parse(lifetime),
   );
-  const digest = fingerprint(
-    businessId,
-    data.agent,
-    s.actor.id,
-    targetVersion,
-    data.payload,
-    expiresAt,
-  );
+  const digest =
+    fingerprint(businessId, data.agent, s.actor.id, targetVersion, data.payload, expiresAt) +
+    control.revision;
   const risk = tools[data.payload.tool].risk;
   const effective = effectiveLevel(
     [...control.levels, data.payload.tool === 'task' ? 'auto' : 'approve'],
@@ -229,7 +240,7 @@ async function checked(s: TenantScope, id: string, digest: string) {
   const payload = command.parse(row.payload);
   if (
     fingerprint(s.businessId, row.agent, row.userId, row.targetVersion, payload, row.expiresAt) !==
-    row.digest
+    row.digest.split('.')[0]
   )
     throw new AppError('crm.conflict');
   return { row, payload };
@@ -260,6 +271,8 @@ async function validate(
   if (row.expiresAt <= (await databaseNow(s.tx))) return 'expired';
   const control = await controls(s, row.agent);
   if (control.stopped || !control.cap) throw new AppError('agent.stopped');
+  if (control.levels.includes('suggest')) throw new AppError('agent.stopped');
+  if (row.digest !== row.digest.split('.')[0] + control.revision) return 'superseded';
   const initiator = { ...s, actor: { type: 'user' as const, id: row.userId } };
   await authorize(initiator, 'agent.edit');
   if (

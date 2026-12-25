@@ -1,3 +1,4 @@
+import topics from './public-questions.json';
 import { z } from 'zod';
 
 export const provider = z.enum(['local', 'compatible', 'anthropic']);
@@ -19,7 +20,7 @@ type Provider = z.infer<typeof provider>;
 export type Deployment = Readonly<
   Partial<Record<Provider, { regions: readonly Region[]; address: string; key?: string }>>
 >;
-const endpoints = {
+export const endpoints = {
   local: 'local://deterministic',
   compatible: 'https://api.openai.com/v1/chat/completions',
   anthropic: 'https://api.anthropic.com/v1/messages',
@@ -131,7 +132,10 @@ export function gateway(env: Deployment, call: Call = fetch) {
       try {
         const { text, tokens } =
           route.provider === 'local'
-            ? { text: 'handover', tokens: 1 }
+            ? {
+                text: topics.some((term) => req.prompt.includes(term)) ? 'lookup' : 'handover',
+                tokens: 1,
+              }
             : await remote(route, env[route.provider]!.key!, req.prompt, call);
         if (tokens * route.price > upper) return { ok: false, reason: 'budget', handover: true };
         return {

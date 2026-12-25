@@ -43,6 +43,8 @@ let staff: Record<PlatformRole, string>;
 
 beforeAll(async () => {
   owner = await connect('owner');
+  // Other test files use independent master keys in the shared test database.
+  await owner.query('truncate "PlatformDataKey"');
 });
 beforeEach(async () => {
   await emptyPlatform(owner);
@@ -62,6 +64,7 @@ afterAll(async () => {
   await owner.query('delete from "PlatformSetting"');
   await owner.query('truncate "Announcement" cascade');
   for (const one of [platform, db]) await one.close();
+  await owner.query('truncate "PlatformDataKey"');
   await owner.end();
 });
 
@@ -525,4 +528,65 @@ it('protects gateway settings with fresh proof, encrypts credentials and routes 
   await router.send({ kind: 'sign_in_code', to: '+989121234567', code: '123456', locale: 'fa' });
   expect(log).toEqual(['smsir:rejected', 'onesms:accepted']);
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+import { publish, releases } from '@/lib/agents/publish';
+import { controls, propose, decide, execute } from '@/lib/agents/actions';
+import { createContact } from '@/lib/crm/contacts';
+it('rolls back a model without reviving old approvals or disclosing provider keys', async () => {
+  const { id, boss } = await newPlace();
+  const input = {
+    target: 'recorder',
+    op: 'save',
+    revision: '',
+    version: 'v2',
+    provider: 'compatible',
+    region: 'international',
+    model: 'example',
+    source: 'synthetic',
+    price: '1',
+    budget: '500',
+    percent: '100',
+    key: newToken(),
+    state: 'on',
+    ceiling: 'approve',
+  };
+  const save = (v: unknown) => as('owner', (s) => publish(s, v, proofOf('owner')));
+  await expect(as('owner', (s) => publish(s, input))).rejects.toThrow();
+  await expect(save({ ...input, region: 'iran' })).rejects.toThrow();
+  const request = await inPlace(id, boss, async (s) => {
+    const branch = await s.tx.branch.findFirstOrThrow();
+    const c = await createContact(s, { name: 'A', branchId: branch.id });
+    const row = await propose(s, {
+      agent: 'recorder',
+      eventKey: newToken(),
+      reason: 'R',
+      source: 'S',
+      payload: {
+        tool: 'task',
+        contactId: c.id,
+        title: 'T',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    return decide(s, row.id, row.digest, true);
+  });
+  await save(input);
+  await expect(save(input)).rejects.toThrow();
+  const read = () => inPlace(id, boss, (s) => controls(s, 'recorder'));
+  expect(await read()).toMatchObject({ route: { model: 'rules-v1' } });
+  const rows = await as('owner', releases);
+  expect(JSON.stringify(rows)).not.toContain(input.key);
+  const release = rows.find((v) => v.target === 'recorder')!;
+  expect(release.hasKey).toBe(true);
+  expect(release.report?.blocked).toBe(10);
+  await save({ ...input, provider: 'local', price: '0', key: '', revision: release.revision });
+  expect(await read()).toMatchObject({ route: { model: 'example' }, budget: 500 });
+  const active = (await as('owner', releases)).find((v) => v.target === 'recorder')!;
+  expect(active.report?.passed).toBe(10);
+  await save({ op: 'rollback', target: input.target, revision: active.revision });
+  expect(await read()).toMatchObject({ route: { model: 'rules-v1' } });
+  expect((await inPlace(id, boss, (s) => execute(s, request.id, request.digest))).state).toBe(
+    'superseded',
+  );
 });

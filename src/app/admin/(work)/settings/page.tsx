@@ -1,3 +1,4 @@
+import { releases } from '@/lib/agents/publish';
 import { providers, readSms } from '@/lib/sms/settings';
 import { read } from '@/app/admin/run';
 import { Section } from '@/components/ui/card';
@@ -8,13 +9,14 @@ import { readSettings } from '@/lib/platform/product/settings';
 import { requirePlatform } from '@/lib/platform/server';
 import { PageHead, ProofFirst, When } from '../businesses/parts/shared';
 import { WorkForm } from '../businesses/parts/work-dialog';
-import { save, saveSms } from './actions';
+import { save, saveSms, saveRelease } from './actions';
 
 export default async function SettingsPage() {
   const staff = await requirePlatform('setting.view');
   const { found } = await read(staff, async (s) => ({
     ...(await readSettings(s)),
     routes: await readSms(s),
+    releases: await releases(s),
   }));
   if (!found) return null;
   const t = await getT();
@@ -114,6 +116,101 @@ export default async function SettingsPage() {
             </details>
           );
         })}
+      </Section>
+      <Section title={t('agents.releases')} text={t('agents.releaseHelp')}>
+        {found.releases.map((r) => (
+          <details key={r.target + r.revision}>
+            <summary className="min-h-control cursor-pointer">
+              {t(`agents.${r.target}`)} · {r.version} · {t(r.stopped ? 'agents.stop' : 'agents.on')}
+            </summary>
+            <p>
+              {r.report && (
+                <>
+                  {t(r.report.passed === r.report.total ? 'agents.simulation' : 'agents.blocked')} ·{' '}
+                  {r.report.passed}/{r.report.total} · {t('agents.cost')} {r.report.cost} ·{' '}
+                  {t('agents.duration')} {r.report.elapsed}
+                </>
+              )}
+            </p>
+            <ProofFirst staff={staff} here="/admin/settings">
+              <WorkForm action={saveRelease} submit={t('ui.save')} done={t('agents.saved')}>
+                <input type="hidden" name="target" value={r.target} />
+                <input type="hidden" name="revision" value={r.revision} />
+                <input type="hidden" name="op" value="save" />
+                <SelectField
+                  name="state"
+                  label={t('agents.control')}
+                  defaultValue={r.stopped ? 'stop' : 'on'}
+                  options={(['on', 'stop'] as const).map((value) => ({
+                    value,
+                    label: t(`agents.${value}`),
+                  }))}
+                />
+                <SelectField
+                  name="ceiling"
+                  label={t('agents.level')}
+                  defaultValue={r.ceiling}
+                  options={(['suggest', 'approve', 'auto'] as const).map((value) => ({
+                    value,
+                    label: t(`agents.${value}`),
+                  }))}
+                />
+                <SelectField
+                  name="provider"
+                  label={t('agents.provider')}
+                  defaultValue={r.route.provider}
+                  options={['local', 'compatible', 'anthropic'].map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                />
+                <SelectField
+                  name="region"
+                  label={t('agents.region')}
+                  defaultValue={r.route.regions[0] ?? 'iran'}
+                  options={(['iran', 'international'] as const).map((value) => ({
+                    value,
+                    label: t(`agents.${value}`),
+                  }))}
+                />
+                {(
+                  [
+                    ['version', r.version],
+                    ['model', r.route.model],
+                    ['source', r.route.source],
+                    ['budget', r.budget],
+                    ['price', r.route.price],
+                    ['percent', r.percent],
+                  ] as const
+                ).map(([name, v]) => (
+                  <TextField
+                    key={name}
+                    label={t(`agents.${name}`)}
+                    name={name}
+                    defaultValue={String(v)}
+                  />
+                ))}
+                <TextField
+                  name="key"
+                  kind="password"
+                  autoComplete="new-password"
+                  label={t('platformBusiness.sms.key')}
+                />
+              </WorkForm>
+              {r.previous && (
+                <WorkForm
+                  action={saveRelease}
+                  submit={t('agents.rollback') + ' ' + r.previous}
+                  done={t('agents.saved')}
+                >
+                  <input type="hidden" name="target" value={r.target} />
+                  <input type="hidden" name="revision" value={r.revision} />
+                  <input type="hidden" name="op" value="rollback" />
+                </WorkForm>
+              )}
+            </ProofFirst>
+          </details>
+        ))}
       </Section>
     </div>
   );
