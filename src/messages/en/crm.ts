@@ -1,6 +1,18 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  attachment: {
+    select: 'Image or PDF up to 20 MB',
+    submit: 'Upload or resume',
+    failed: 'Select the same file again to resume.',
+    invalid: 'Invalid file type or size.',
+    progress: 'Upload progress',
+  },
+  files: 'Attachments',
+  locked: 'Locked until scanned',
+  blocked: 'Rejected',
+  uploading: 'Upload incomplete',
+  clean: 'Ready for download',
   watch: 'Follow customer',
   unwatch: 'Unfollow customer',
   handover: 'Handover summary',

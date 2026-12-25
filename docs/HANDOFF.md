@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Team watch, mentions and handover notes passed 62 integration, 10 unit and 12 browser checks. Mentions never override access to the customer.
+Private file storage passed verify (1081 unit, 535 integration) and 13 browser checks. Apply private_files migration and npm ci. Resume uses local S3. Production scanner unavailable and attachments remain locked without an explicit clean scan.
 
-Next work is private resumable files, scanner adapter and custom fields. Stage 03 is still running.
+Next work is custom fields, objects, views and stage 03 acceptance review. Stage 03 is still running.

@@ -183,3 +183,7 @@ The health test checks an empty queue, then two businesses with known pending, p
 A preview belongs to its initiating member. Store the validated data, original cells for errors and column mapping in tenant tables. Preview and error rows are closed to support. Confirming queues an outbox event containing only the batch ID. Each page of up to 500 rows rechecks the initiating user's grants under the business lock. Matches can be kept as separate records or skipped. Neither choice overwrites a customer. Undo archives the created rows in one transaction and refuses the entire operation after later edits or linked work.
 
 For XLSX, read-excel-file 9.3.32 reads detailed cells with decimal strings. Count expanded bytes and check XML coordinates before reading sheets. Reject macros and formula rows. The isolated dependency check and repository installation reported no npm advisories on 25 December.
+
+### 03 · Private attachments
+
+The local development interface resumes an interrupted upload by matching the member, business, customer and file digest. Each part goes to private S3-compatible storage. The 512 KiB part size fits the current same-origin request limit. The download handler rechecks customer access before redeeming a 60-second storage URL server-side. The browser never sees that credential. No scanner means a locked attachment. Tests inject clean and blocked results and use the actual local storage. The production scanner and separate download host remain unconfigured.

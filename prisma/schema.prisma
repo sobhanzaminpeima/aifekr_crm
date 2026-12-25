@@ -24,6 +24,7 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  customerFiles      CustomerFile[]
   customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
   customerImports    ContactImport[]
@@ -128,6 +129,7 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  customerFiles    CustomerFile[]
   customerMentions ContactActivity[]
   customerWatches  ContactWatch[]
   customerImports  ContactImport[]
@@ -1270,6 +1272,7 @@ enum ContactKind {
 }
 
 model Contact {
+  customerFiles      CustomerFile[]
   customerWatches    ContactWatch[]
   customerImportRows ContactImportRow[]
   dealRows           Deal[]
@@ -1527,4 +1530,27 @@ model ContactWatch {
 
   @@unique([businessId, contactId, userId])
   @@index([businessId, userId, deletedAt, id])
+}
+
+model CustomerFile {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  contactId  String     @db.Uuid
+  actorId    String     @db.Uuid
+  name       String
+  size       Int
+  digest     String
+  received   Int        @default(0)
+  status     String     @default("uploading")
+  version    Int        @default(1)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  member     Membership @relation(fields: [businessId, actorId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contact    Contact    @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, contactId, actorId, digest])
+  @@index([businessId, actorId])
 }

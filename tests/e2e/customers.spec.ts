@@ -241,3 +241,21 @@ for (const theme of ['light', 'dark'])
       await expect(page.getByRole('heading', { name: 'در صف پردازش' })).toBeVisible();
     });
   }
+
+test('a private attachment stays locked without a scanner', async ({ page, context }) => {
+  const check = await prepare(page, context, 360, 'dark');
+  await page.goto('/app/customers/new');
+  await page.getByLabel('نام مشتری یا شرکت').fill('پرونده نمونه');
+  await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+  await page.locator('summary').filter({ hasText: 'پیوست‌ها' }).click();
+  const file = {
+    name: 'sample.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(530000, 32)]),
+  };
+  await page.locator('input[type=file]').setInputFiles(file);
+  await page.getByRole('button', { name: 'بارگذاری یا ادامه' }).click();
+  await expect(page.getByText(/قفل تا پایان بررسی امنیتی/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'sample.pdf' })).toHaveCount(0);
+  await check('files');
+});

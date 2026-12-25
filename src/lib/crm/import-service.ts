@@ -235,6 +235,7 @@ export async function undoImport(
    c.version<>1 or c."deletedAt" is not null or c."mergedIntoId" is not null or
    exists(select from "Deal" d where d."contactId"=c.id) or
    exists(select from "Task" t where t."contactId"=c.id) or
+   exists(select from "CustomerFile" f where f."contactId"=c.id) or
    exists(select from "Contact" p where p."companyId"=c.id) or
    (select count(*) from "ContactActivity" a where a."contactId"=c.id)<>(case when r.data?'note' then 2 else 1 end)
   )) as blocked`;

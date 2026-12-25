@@ -76,6 +76,7 @@ export const SUPPORT: Record<string, string> = {
   DealHistory: 'open',
   Task: 'open',
   ContactWatch: 'Private subscriptions of each member.',
+  CustomerFile: 'Private customer attachments. No support downloads.',
   ContactActivity: 'open',
   ContactImport: 'Private upload history and column mappings belong to the operator.',
   ContactImportRow: 'An import can contain rejected private data, hidden from support.',
@@ -265,6 +266,11 @@ export const FIXTURES: Record<string, Fixture> = {
       b,
       u,
     ]),
+  CustomerFile: (c, b, u) =>
+    c.query(
+      `insert into "CustomerFile" ("businessId","contactId","actorId",name,size,digest) values($1,$1,$2,'test.pdf',20,repeat('a',64))`,
+      [b, u],
+    ),
   ContactActivity: (client, businessId) =>
     client.query(
       `insert into "ContactActivity" ("businessId", "contactId", "actorId", "action")

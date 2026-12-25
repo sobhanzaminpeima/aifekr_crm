@@ -159,6 +159,10 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     contact: {
+      fileStart: 'بارگذاری فایل آغاز شد',
+      filePart: 'بخشی از فایل بارگذاری شد',
+      fileScan: 'فایل بررسی شد',
+      fileRead: 'فایل دریافت شد',
       watch: 'پیگیری مشتری تغییر کرد',
       preview: 'پیش‌نمایش ورود مشتری‌ها آماده شد',
       requestImport: 'ورود مشتری‌ها در صف قرار گرفت',

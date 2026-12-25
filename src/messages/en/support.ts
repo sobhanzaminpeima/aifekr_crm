@@ -156,6 +156,10 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     contact: {
+      fileStart: 'Started file upload',
+      filePart: 'Uploaded file part',
+      fileScan: 'Checked attachment',
+      fileRead: 'Downloaded attachment',
       watch: 'Changed customer watch',
       preview: 'Prepared a customer import preview',
       requestImport: 'Queued customer import',

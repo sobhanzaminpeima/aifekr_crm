@@ -1,3 +1,5 @@
+import { Attachment } from '../files/upload';
+import { customerFiles } from '@/lib/files/customer';
 import { linkedWork } from '@/lib/crm/sales';
 import { watchState } from '@/lib/crm/team';
 import { listStaff } from '@/lib/staff/people';
@@ -51,6 +53,7 @@ export default async function Customer({
         work: await linkedWork(scope, id),
         newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
         newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
+        files: await customerFiles(scope, id),
         watch: await watchState(scope, id),
         colleagues:
           allows(member.access, 'staff.view') && allows(member.access, 'customer.edit')
@@ -224,6 +227,33 @@ export default async function Customer({
           );
         })}
       <section className="grid gap-4 border-t border-border pt-4">
+        <details>
+          <summary className="min-h-control cursor-pointer">{t('crm.files')}</summary>
+          <ul className="grid gap-3 py-3">
+            {found.files.map((f) => (
+              <li className="wrap-anywhere" key={f.id}>
+                {f.status === 'clean' ? (
+                  <a
+                    className="underline"
+                    href={'/app/customers/files?business=' + business + '&id=' + f.id}
+                  >
+                    {f.name}
+                  </a>
+                ) : (
+                  <bdi>{f.name}</bdi>
+                )}{' '}
+                · {t(`crm.${z.enum(['locked', 'blocked', 'uploading', 'clean']).parse(f.status)}`)}
+              </li>
+            ))}
+          </ul>
+          {edit && (
+            <Attachment
+              business={business}
+              contactId={id}
+              labels={messagesOf[t.locale].crm.attachment}
+            />
+          )}
+        </details>
         <h2 className="text-lg">{t('crm.history')}</h2>
         {edit && (
           <Form key={events[0]?.id} action={saveCustomer.bind(null, business, 'note')}>
