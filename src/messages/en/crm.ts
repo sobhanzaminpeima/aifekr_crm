@@ -1,6 +1,28 @@
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 export const crm = {
+  inbox: 'Inbox',
+  webChat: 'Live chat',
+  message: 'Message',
+  send: 'Send',
+  retrySend: 'Resend',
+  chatError: 'Connection failed. Try again.',
+  visitor: 'Visitor',
+  staffReply: 'Staff reply',
+  you: 'You',
+  emptyInbox: 'No messages yet.',
+  newChat: 'Connect web chat',
+  siteOrigin: 'Site origin',
+  chatLabel: 'Channel name',
+  snippet: 'Embed code',
+  noReply: 'This contact opted out.',
+  notePrivate: 'Internal note',
+  waitingSend: 'Queued',
+  sent: 'Sent',
+  sending: 'Sending',
+  failedSend: 'Failed',
+  uncertain: 'Delivery is uncertain.',
+
   records: 'Custom records',
   define: 'Define form',
   one: 'One form per customer',

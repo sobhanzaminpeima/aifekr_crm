@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { expect, test, type Page, type BrowserContext } from '@playwright/test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
@@ -290,5 +291,77 @@ for (const theme of ['light', 'dark'])
       await page.getByRole('link', { name: 'خودروهای آبی' }).click();
       await expect(page.getByRole('link', { name: 'مالک خودرو' })).toBeVisible();
       await check('view');
+    });
+  }
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`web widget and inbox at ${width} in ${theme}`, async ({ page, context, browser }) => {
+      const check = await prepare(page, context, width, theme);
+      const site = 'http://localhost:3158';
+      await page.goto('/app/inbox');
+      await page.getByLabel('نام کانال').fill('سایت نمونه');
+      await page.getByLabel('نشانی سایت').fill(site);
+      await page
+        .locator('select[name=branchId]')
+        .selectOption({ index: (await page.locator('select[name=branchId] option').count()) - 1 });
+      await page.getByRole('button', { name: 'اتصال چت وب' }).click();
+      await expect(page.locator('code')).toBeVisible();
+      const snippet = await page.locator('code').innerText();
+      await check('widget-setup');
+      const guest = await browser.newPage({ viewport: { width, height: 740 } });
+      const other = await browser.newPage();
+      const shop = createServer((_request, response) => {
+        response.setHeader('Content-Type', 'text/html; charset=utf-8');
+        response.end(
+          '<!doctype html><html lang="fa" dir="rtl"><body>' + snippet + '</body></html>',
+        );
+      });
+      await new Promise<void>((resolve, reject) =>
+        shop.once('error', reject).listen(3158, 'localhost', resolve),
+      );
+      try {
+        for (const tab of [guest, other]) {
+          await tab.goto(site);
+          await tab.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
+        }
+        await guest.getByLabel('متن پیام').fill('سفارش من آماده است؟');
+        const posted = guest.waitForResponse(
+          (r) =>
+            r.url().endsWith('/api/widget/chat') && !!r.request().postData()?.includes('nonce'),
+        );
+        await guest.getByRole('button', { name: 'ارسال', exact: true }).click();
+        expect((await posted).status()).toBe(200);
+        const forbidden = await guest.request.post(address + '/api/widget/chat', {
+          headers: { 'Content-Type': 'text/plain', Origin: 'https://outside.example' },
+          data: (await posted).request().postData()!,
+        });
+        expect(forbidden.status()).toBe(403);
+        expect(forbidden.headers()['access-control-allow-origin']).toBeUndefined();
+        await expect(guest.getByText(/سفارش من/)).toBeVisible();
+        await page.getByRole('link', { name: /بازدیدکننده/ }).click({ timeout: 12000 });
+        await expect(page.getByText('سفارش من آماده است؟')).toBeVisible();
+        await page.getByLabel('متن پیام').fill('برای بررسی انبار');
+        await page.getByLabel('یادداشت داخلی').check();
+        await page.getByRole('button', { name: 'ارسال', exact: true }).click();
+        await expect(page.getByText('برای بررسی انبار')).toBeVisible();
+        await page.getByLabel('متن پیام').fill('آماده است، بفرمایید.');
+        await page.getByRole('button', { name: 'ارسال', exact: true }).click();
+        await expect(guest.getByText(/بفرمایید/)).toBeVisible({ timeout: 12000 });
+        await expect(guest.getByText(/بررسی انبار/)).toHaveCount(0);
+        await guest.reload();
+        await guest.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
+        await expect(guest.getByText(/بفرمایید/)).toBeVisible();
+        const otherResult = other.waitForResponse((r) => r.url().endsWith('/api/widget/chat'));
+        await other.reload();
+        expect(await (await otherResult).json()).toEqual([]);
+        await other.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
+        await expect(other.getByText(/بفرمایید/)).toHaveCount(0);
+        await check('inbox');
+      } finally {
+        await guest.close();
+        await other.close();
+        shop.close();
+      }
     });
   }

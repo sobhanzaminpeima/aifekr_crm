@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Reply and note permissions, ordered retry, failed resend and stale callback protection passed the inbox integration suite. Provider transport is local only.
+Web chat and staff inbox passed 1085 unit, 540 integration and 21 browser checks. The script runs on a separate local origin. Attachments, provider setup, staffing and hours remain open.
 
-Next work is web widget and staff inbox. Stage 04 is still running.
+Next work is branch hours, assignment, alerts and saved replies. Stage 04 is still running.

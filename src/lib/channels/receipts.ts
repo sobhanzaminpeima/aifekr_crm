@@ -92,23 +92,22 @@ export async function receive(s: TenantScope, id: string, request: Webhook) {
   if (!codec.verifyWebhook(request)) return null;
   const event = codec.parseInbound(request.raw);
   if (!event) return null;
+  return store(s, id, event.eventId, request.raw);
+}
+async function store(s: TenantScope, id: string, eventId: string, raw: Uint8Array) {
   const { tx, businessId } = s;
   await lockBusiness(s);
   const [key] = await tx.$queryRaw<{ id: string }[]>`select uuidv7()::text as id`;
   const receiptId = key!.id;
-  const payload = await encrypt(
-    s,
-    'receipt:' + receiptId,
-    Buffer.from(request.raw).toString('base64'),
-  );
+  const payload = await encrypt(s, 'receipt:' + receiptId, Buffer.from(raw).toString('base64'));
   const { count } = await tx.channelReceipt.createMany({
-    data: [{ id: receiptId, businessId, connectionId: id, eventId: event.eventId, payload }],
+    data: [{ id: receiptId, businessId, connectionId: id, eventId, payload }],
     skipDuplicates: true,
   });
   if (!count)
     return (
       await tx.channelReceipt.findFirstOrThrow({
-        where: { connectionId: id, eventId: event.eventId },
+        where: { connectionId: id, eventId },
         select: { id: true },
       })
     ).id;
@@ -120,7 +119,7 @@ export async function receive(s: TenantScope, id: string, request: Webhook) {
   });
   return receiptId;
 }
-export async function processReceipt(s: TenantScope, connectionId: string, id: string) {
+export async function processReceipt(s: TenantScope, connectionId: string, expected?: string) {
   system(s, connectionId);
   await lockBusiness(s);
   const { tx, businessId } = s;
@@ -135,7 +134,8 @@ export async function processReceipt(s: TenantScope, connectionId: string, id: s
     },
     include: { connection: true },
   });
-  if (!row || row.id !== id) return null;
+  if (!row || (expected && row.id !== expected)) return null;
+  const id = row.id;
   const { connection } = row;
   const event = reader(connection).parseInbound(
     Buffer.from(await decrypt(s, 'receipt:' + id, row.payload), 'base64'),
@@ -219,4 +219,48 @@ export async function conversations(s: TenantScope) {
       humanOnly: true,
     },
   });
+}
+
+export async function widgetChannel(s: TenantScope, id: string, origin: string) {
+  system(s, id);
+  const row = await s.tx.channelConnection.findFirst({
+    where: { id, medium: 'web', enabled: true, deletedAt: null },
+    select: { origins: true },
+  });
+  return !!row && permitsOrigin(origin, row.origins);
+}
+export async function widgetReceive(
+  s: TenantScope,
+  id: string,
+  origin: string,
+  sender: string,
+  nonce: string,
+  body: string,
+) {
+  if (!(await widgetChannel(s, id, origin))) return null;
+  const messageId = hashToken(sender + ':' + nonce);
+  const raw = Buffer.from(
+    JSON.stringify({ sender, eventId: messageId, messageId, content: { type: 'text', body } }),
+  );
+  const value = reader({ medium: 'web', secretHash: '', origins: [origin] }).parseInbound(raw);
+  if (!value) return null;
+  return store(s, id, messageId, raw);
+}
+export async function widgetHistory(s: TenantScope, id: string, origin: string, sender: string) {
+  if (!(await widgetChannel(s, id, origin))) return null;
+  const rows = await s.tx.inboxMessage.findMany({
+    where: {
+      conversation: { connectionId: id, sender, deletedAt: null },
+      deletedAt: null,
+      OR: [{ direction: 'in' }, { direction: 'out', status: 'sent' }],
+    },
+    orderBy: { position: 'desc' },
+    take: 60,
+    select: { position: true, direction: true, content: true },
+  });
+  return rows.reverse().map((r) => ({
+    position: r.position,
+    own: r.direction === 'in',
+    body: z.object({ body: z.string().optional() }).parse(r.content).body ?? '',
+  }));
 }

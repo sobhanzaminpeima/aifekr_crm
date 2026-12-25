@@ -18,7 +18,22 @@ export async function proxy(request: NextRequest) {
     development: process.env.NODE_ENV === 'development',
   });
 
-  const status = refusal(request, appUrl);
+  const widget =
+    request.nextUrl.pathname === '/api/widget/chat' &&
+    request.method === 'POST' &&
+    !request.headers.has('cookie') &&
+    !request.headers.has('authorization') &&
+    !request.headers.has('next-action') &&
+    request.headers.get('content-type') === 'text/plain' &&
+    !!request.headers.get('origin');
+  const status = refusal(
+    request,
+    widget && /^https?:\/\//.test(request.headers.get('origin')!)
+      ? (URL.parse(request.headers.get('origin')!)?.origin ?? appUrl)
+      : appUrl,
+  );
+  if (request.nextUrl.pathname === '/api/widget/script' && request.method === 'GET')
+    headers['Cross-Origin-Resource-Policy'] = 'cross-origin';
   if (status) return new NextResponse(null, { status, headers });
 
   const isAdmin = isAdminPath(request.nextUrl.pathname);

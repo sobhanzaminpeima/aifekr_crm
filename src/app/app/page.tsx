@@ -25,6 +25,7 @@ export default async function BusinessHomePage() {
   const { why, found } = await look(async (scope, { access }) => {
     const zone = await zoneFor(scope);
     return {
+      inbox: allows(access, 'conversation.view'),
       team: allows(access, 'customer.view') ? await teamFeed(scope) : null,
       ...(await overview(scope, zone)),
       zone,
@@ -49,6 +50,7 @@ export default async function BusinessHomePage() {
             {t('crm.openDeals')} · {formatNumber(open, t.locale)}
           </TextLink>
         )}
+        {found.inbox && <TextLink href="/app/inbox">{t('crm.inbox')}</TextLink>}
         {fresh !== null && (
           <TextLink href="/app/customers">
             {t('crm.todayContacts')} · {formatNumber(fresh, t.locale)}
