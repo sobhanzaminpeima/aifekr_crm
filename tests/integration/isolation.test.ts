@@ -52,6 +52,8 @@ beforeAll(async () => {
       'Deal',
       'ContactImport',
       'RecordKind',
+      'ChannelConnection',
+      'Conversation',
     ];
     const isLate = ({ name }: TenantTable) =>
       first.includes(name) ? first.indexOf(name) : first.length;

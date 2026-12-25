@@ -158,6 +158,7 @@ export const support = {
       move: 'مرحله‌ی فروش تغییر کرد',
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
+    inbox: { connect: 'اتصال کانال', receive: 'دریافت رویداد کانال', process: 'پردازش پیام ورودی' },
     contact: {
       define: 'نوع پرونده ساخته شد',
       entry: 'اطلاعات سفارشی ثبت شد',

@@ -1,0 +1,222 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { databaseNow, type TenantScope } from '@/lib/db';
+import { lockBusiness } from '@/lib/business/lock';
+import { startWork, startReading } from '@/lib/staff/work';
+import { limitTo } from '@/lib/access/records';
+import { writeAudit } from '@/lib/audit';
+import { AppError } from '@/lib/errors';
+import { hashToken, newToken } from '@/lib/accounts/token';
+import { encrypt, decrypt } from '@/lib/crypto';
+import { cleanLine } from '@/lib/text/normalize';
+import { adapter, permitsOrigin, optedOutBy, type Webhook } from '.';
+
+const details = z
+  .strictObject({
+    medium: z.enum(['web', 'telegram', 'sms', 'email']),
+    label: z.string().max(90).transform(cleanLine).pipe(z.string().min(1)),
+    branchId: z.uuid(),
+    origins: z
+      .array(
+        z
+          .string()
+          .max(255)
+          .refine((v) => permitsOrigin(v, [v])),
+      )
+      .max(20)
+      .default([]),
+    token: z.string().trim().min(16).max(512).optional(),
+  })
+  .refine((d) =>
+    d.medium === 'web'
+      ? d.origins.length > 0 && !d.token
+      : !d.origins.length && (d.medium !== 'telegram' || !!d.token),
+  );
+export async function connectChannel(s: TenantScope, raw: z.input<typeof details>) {
+  await startWork(s, 'channel.connect');
+  const { token, ...data } = details.parse(raw);
+  if (!(await s.tx.branch.count({ where: { id: data.branchId, deletedAt: null } })))
+    throw new AppError('not_found');
+  const id = randomUUID(),
+    secret = newToken();
+  const tokenBox = token ? await encrypt(s, 'channel:' + id, token) : null;
+  await s.tx.channelConnection.create({
+    data: {
+      ...data,
+      businessId: s.businessId,
+      id,
+      ownerId: s.actor.id,
+      tokenBox,
+      secretHash: hashToken(secret),
+    },
+    select: { id: true },
+  });
+  await writeAudit(s, {
+    action: 'inbox.connect',
+    targetType: 'ChannelConnection',
+    targetId: id,
+    after: { medium: data.medium },
+  });
+  return { id, secret };
+}
+export async function connections(s: TenantScope) {
+  await startReading(s, 'channel.connect');
+  return s.tx.channelConnection.findMany({
+    where: { deletedAt: null },
+    select: { id: true, label: true, medium: true, enabled: true, branchId: true, origins: true },
+  });
+}
+function system(s: TenantScope, id: string) {
+  if (s.actor.type !== 'system' || s.actor.id !== id) throw new AppError('access.denied');
+}
+function reader(row: { medium: string; secretHash: string; origins: string[] }) {
+  return adapter({
+    secretHash: row.secretHash,
+    origins: row.medium === 'web' ? row.origins : undefined,
+    capabilities: {
+      formats: row.medium === 'sms' ? ['text'] : ['text', 'voice', 'photo', 'file', 'buttons'],
+      automation: true,
+      replyWindowMs: null,
+    },
+    deliver: async () => ({ status: 'failed' }),
+  });
+}
+export async function receive(s: TenantScope, id: string, request: Webhook) {
+  system(s, id);
+  const channel = await s.tx.channelConnection.findFirst({
+    where: { id, enabled: true, deletedAt: null },
+    select: { medium: true, secretHash: true, origins: true },
+  });
+  if (!channel) return null;
+  const codec = reader(channel);
+  if (!codec.verifyWebhook(request)) return null;
+  const event = codec.parseInbound(request.raw);
+  if (!event) return null;
+  const { tx, businessId } = s;
+  await lockBusiness(s);
+  const [key] = await tx.$queryRaw<{ id: string }[]>`select uuidv7()::text as id`;
+  const receiptId = key!.id;
+  const payload = await encrypt(
+    s,
+    'receipt:' + receiptId,
+    Buffer.from(request.raw).toString('base64'),
+  );
+  const { count } = await tx.channelReceipt.createMany({
+    data: [{ id: receiptId, businessId, connectionId: id, eventId: event.eventId, payload }],
+    skipDuplicates: true,
+  });
+  if (!count)
+    return (
+      await tx.channelReceipt.findFirstOrThrow({
+        where: { connectionId: id, eventId: event.eventId },
+        select: { id: true },
+      })
+    ).id;
+  await writeAudit(s, {
+    action: 'inbox.receive',
+    targetType: 'ChannelReceipt',
+    targetId: receiptId,
+    after: { connectionId: id },
+  });
+  return receiptId;
+}
+export async function processReceipt(s: TenantScope, connectionId: string, id: string) {
+  system(s, connectionId);
+  await lockBusiness(s);
+  const { tx, businessId } = s;
+  // Even if workers arrive out of order, only the oldest pending receipt may advance.
+  const row = await tx.channelReceipt.findFirst({
+    orderBy: { id: 'asc' },
+    where: {
+      connectionId,
+      processedAt: null,
+      deletedAt: null,
+      connection: { enabled: true, deletedAt: null },
+    },
+    include: { connection: true },
+  });
+  if (!row || row.id !== id) return null;
+  const { connection } = row;
+  const event = reader(connection).parseInbound(
+    Buffer.from(await decrypt(s, 'receipt:' + id, row.payload), 'base64'),
+  );
+  if (!event || event.eventId !== row.eventId) throw new AppError('not_found');
+  const { sender, content, messageId } = event;
+  const now = await databaseNow(tx);
+  let thread = await tx.conversation.findFirst({ where: { connectionId, sender } });
+  if (!thread) {
+    thread = await tx.conversation.create({
+      data: {
+        businessId,
+        connectionId,
+        sender,
+        branchId: connection.branchId,
+        ownerId: connection.ownerId,
+        name: event.name || sender,
+      },
+    });
+  }
+  const conversationId = thread.id,
+    dedupe = 'in:' + messageId;
+  const exists = await tx.inboxMessage.count({ where: { conversationId, dedupe } });
+  if (!exists && !thread.deletedAt) {
+    const stop = content.type === 'text' && optedOutBy(content.body);
+    await tx.inboxMessage.create({
+      data: {
+        businessId,
+        conversationId,
+        dedupe,
+        content,
+        position: thread.nextPosition,
+        direction: 'in',
+        status: 'received',
+        providerId: messageId,
+      },
+    });
+    if (stop)
+      await tx.channelConsent.createMany({
+        data: ['inquiry', 'marketing'].map((purpose) => ({
+          businessId,
+          conversationId,
+          purpose,
+          status: 'withdrawn',
+          source: 'stop_keyword',
+        })),
+      });
+    await tx.conversation.update({
+      where: { id: conversationId },
+      data: {
+        version: { increment: 1 },
+        nextPosition: { increment: 1 },
+        lastInbound: now,
+        state: 'open',
+        ...(stop ? { optedOut: true } : {}),
+      },
+    });
+  }
+  await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
+  await writeAudit(s, {
+    action: 'inbox.process',
+    targetType: 'ChannelReceipt',
+    targetId: id,
+    after: { conversationId, duplicate: !!exists },
+  });
+  return conversationId;
+}
+export async function conversations(s: TenantScope) {
+  const { grant } = await startReading(s, 'conversation.view');
+  return s.tx.conversation.findMany({
+    where: { ...limitTo(grant), deletedAt: null },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+    take: 100,
+    select: {
+      id: true,
+      name: true,
+      version: true,
+      state: true,
+      lastInbound: true,
+      optedOut: true,
+      humanOnly: true,
+    },
+  });
+}

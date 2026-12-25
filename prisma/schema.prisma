@@ -24,6 +24,11 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  channelConsents    ChannelConsent[]
+  inboxMessages      InboxMessage[]
+  conversations      Conversation[]
+  channelReceipts    ChannelReceipt[]
+  channelConnections ChannelConnection[]
   recordKinds        RecordKind[]
   customerEntries    CustomerEntry[]
   entryViews         EntryView[]
@@ -39,15 +44,15 @@ model Business {
   contactActivities  ContactActivity[]
   contacts           Contact[]
   contactIdentities  ContactIdentity[]
-  id                 String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  id                 String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
   name               String
   /// Fixed at creation. A trigger refuses a change.
   region             Region
   /// A name from src/lib/business/industries.ts. Empty for businesses from before the question.
   industry           String?
-  status             BusinessStatus     @default(active)
-  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  status             BusinessStatus      @default(active)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships     Membership[]
   auditLogs       AuditLog[]
@@ -132,27 +137,29 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
-  entryViews       EntryView[]
-  customerFiles    CustomerFile[]
-  customerMentions ContactActivity[]
-  customerWatches  ContactWatch[]
-  customerImports  ContactImport[]
-  dealRows         Deal[]
-  taskRows         Task[]
-  contacts         Contact[]
-  id               String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId       String            @db.Uuid
-  userId           String            @db.Uuid
-  role             MemberRole
-  customRoleId     String?           @db.Uuid
-  status           MemberStatus      @default(active)
-  branchScope      BranchScope       @default(all)
-  recordScope      RecordScope       @default(all)
+  conversations      Conversation[]
+  channelConnections ChannelConnection[]
+  entryViews         EntryView[]
+  customerFiles      CustomerFile[]
+  customerMentions   ContactActivity[]
+  customerWatches    ContactWatch[]
+  customerImports    ContactImport[]
+  dealRows           Deal[]
+  taskRows           Task[]
+  contacts           Contact[]
+  id                 String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId         String              @db.Uuid
+  userId             String              @db.Uuid
+  role               MemberRole
+  customRoleId       String?             @db.Uuid
+  status             MemberStatus        @default(active)
+  branchScope        BranchScope         @default(all)
+  recordScope        RecordScope         @default(all)
   /// Only of an inactive member: since when, and which member got the records.
-  deactivatedAt    DateTime?         @db.Timestamptz(3)
-  recordsToId      String?           @db.Uuid
-  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt        DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  deactivatedAt      DateTime?           @db.Timestamptz(3)
+  recordsToId        String?             @db.Uuid
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
 
   business    Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   user        User               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -170,18 +177,20 @@ model Membership {
 }
 
 model Branch {
-  customerImports ContactImport[]
-  dealRows        Deal[]
-  taskRows        Task[]
-  contacts        Contact[]
-  id              String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId      String          @db.Uuid
-  name            String
-  createdByType   ActorType
-  createdById     String
-  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt       DateTime?       @db.Timestamptz(3)
+  conversations      Conversation[]
+  channelConnections ChannelConnection[]
+  customerImports    ContactImport[]
+  dealRows           Deal[]
+  taskRows           Task[]
+  contacts           Contact[]
+  id                 String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId         String              @db.Uuid
+  name               String
+  createdByType      ActorType
+  createdById        String
+  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?           @db.Timestamptz(3)
 
   business    Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   memberships MembershipBranch[]
@@ -1276,6 +1285,7 @@ enum ContactKind {
 }
 
 model Contact {
+  conversations      Conversation[]
   customerEntries    CustomerEntry[]
   customerFiles      CustomerFile[]
   customerWatches    ContactWatch[]
@@ -1619,4 +1629,126 @@ model EntryView {
 
   @@unique([businessId, id])
   @@index([businessId, userId, kindId, id])
+}
+
+model ChannelConnection {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  medium     String
+  label      String
+  secretHash String
+  tokenBox   String?
+  origins    String[]         @default([])
+  enabled    Boolean          @default(true)
+  branchId   String           @db.Uuid
+  ownerId    String           @db.Uuid
+  branch     Branch           @relation(fields: [businessId, branchId], references: [businessId, id], onUpdate: Restrict, onDelete: Restrict)
+  owner      Membership       @relation(fields: [businessId, ownerId], references: [businessId, userId], onUpdate: Restrict, onDelete: Restrict)
+  receipts   ChannelReceipt[]
+  threads    Conversation[]
+
+  @@unique([businessId, id])
+}
+
+model ChannelReceipt {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  connectionId String            @db.Uuid
+  eventId      String
+  payload      String
+  processedAt  DateTime?         @db.Timestamptz(3)
+  connection   ChannelConnection @relation(fields: [businessId, connectionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, connectionId, eventId])
+}
+
+model Conversation {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  connectionId String            @db.Uuid
+  sender       String
+  name         String
+  contactId    String?           @db.Uuid
+  branchId     String            @db.Uuid
+  ownerId      String            @db.Uuid
+  state        String            @default("open")
+  lastInbound  DateTime?         @db.Timestamptz(3)
+  nextPosition Int               @default(1)
+  optedOut     Boolean           @default(false)
+  humanOnly    Boolean           @default(false)
+  awaySent     Boolean           @default(false)
+  branch       Branch            @relation(fields: [businessId, branchId], references: [businessId, id], onUpdate: Restrict, onDelete: Restrict)
+  owner        Membership        @relation(fields: [businessId, ownerId], references: [businessId, userId], onUpdate: Restrict, onDelete: Restrict)
+  connection   ChannelConnection @relation(fields: [businessId, connectionId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  contact      Contact?          @relation(fields: [businessId, contactId], references: [businessId, id], onUpdate: Restrict, onDelete: Restrict)
+  messages     InboxMessage[]
+  consents     ChannelConsent[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, connectionId, sender])
+  @@index([businessId, branchId, ownerId, updatedAt])
+}
+
+model InboxMessage {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  conversationId String       @db.Uuid
+  position       Int
+  direction      String
+  dedupe         String
+  content        Json
+  status         String
+  attempts       Int          @default(0)
+  nextAttemptAt  DateTime     @default(now()) @db.Timestamptz(3)
+  providerId     String?
+  conversation   Conversation @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, conversationId, position])
+  @@unique([businessId, conversationId, dedupe])
+  @@index([businessId, status, nextAttemptAt])
+}
+
+model ChannelConsent {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  version    Int       @default(1)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  conversationId String       @db.Uuid
+  purpose        String
+  status         String
+  source         String
+  conversation   Conversation @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, conversationId, purpose, id])
 }

@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Added channel contracts, webhook secret and origin verification, withdrawal and reply policy tests. No real outbound provider is enabled.
+Channel storage passed verify, 1085 unit and 539 integration checks. Apply the inbox migration. Encrypted receipts deduplicate by event and message. No public endpoint yet.
 
-Next work is tenant receipts and ordered conversations. Stage 04 is still running.
+Next work is staff replies and ordered delivery. Stage 04 is still running.

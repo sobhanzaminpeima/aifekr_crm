@@ -155,6 +155,11 @@ export const support = {
     ownership: { transfer: 'The business was given to another owner' },
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
+    inbox: {
+      connect: 'Connected channel',
+      receive: 'Received channel event',
+      process: 'Processed inbound message',
+    },
     contact: {
       define: 'Created record type',
       entry: 'Created custom entry',

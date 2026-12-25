@@ -75,6 +75,11 @@ export const SUPPORT: Record<string, string> = {
   Deal: 'open',
   DealHistory: 'open',
   Task: 'open',
+  ChannelConnection: 'Private inbox data.',
+  ChannelReceipt: 'Private inbox data.',
+  Conversation: 'Private inbox data.',
+  InboxMessage: 'Private inbox data.',
+  ChannelConsent: 'Private inbox data.',
   RecordKind: 'Private field definitions.',
   CustomerEntry: 'Field visibility must be checked for every reader.',
   EntryView: 'Personal filters of the operator.',
@@ -262,6 +267,31 @@ export const FIXTURES: Record<string, Fixture> = {
   ContactImportRow: (c, b) =>
     c.query(
       `insert into "ContactImportRow" ("businessId","importId",row,data,original,problems) values($1,$1,1,'{}','[]','[]')`,
+      [b],
+    ),
+  ChannelConnection: (c, b, u) =>
+    c.query(
+      `insert into "ChannelConnection" ("businessId",id,"branchId","ownerId",medium,label,"secretHash") values ($1,$1,$1,$2,'web','test','hash')`,
+      [b, u],
+    ),
+  Conversation: (c, b, u) =>
+    c.query(
+      `insert into "Conversation" ("businessId",id,"branchId","ownerId","connectionId",sender,name) values ($1,$1,$1,$2,$1,'sender','name')`,
+      [b, u],
+    ),
+  ChannelReceipt: (c, b) =>
+    c.query(
+      `insert into "ChannelReceipt" ("businessId",id,"connectionId","eventId",payload) values ($1,$1,$1,'event','test')`,
+      [b],
+    ),
+  InboxMessage: (c, b) =>
+    c.query(
+      `insert into "InboxMessage" ("businessId",id,"conversationId",position,direction,dedupe,content,status) values ($1,$1,$1,1,'in','test','{}','received')`,
+      [b],
+    ),
+  ChannelConsent: (c, b) =>
+    c.query(
+      `insert into "ChannelConsent" ("businessId",id,"conversationId",purpose,status,source) values ($1,$1,$1,'marketing','withdrawn','stop')`,
       [b],
     ),
   RecordKind: (c, b) =>
