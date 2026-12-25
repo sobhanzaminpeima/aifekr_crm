@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Stage 06 passed on macOS at 84e3420 with 1096 unit, 555 integration, 141 production and 257 preview checks. Automatic execution remains locked.
+Owner guide, weekly metrics, encrypted archive recovery and service status passed 15 integration checks, four pilot browser tests and production trace isolation.
 
-Stage 07 starts with pilot preparation and recovery drills.
+Next work is isolated PostgreSQL drill, image rehearsal and load measurements. Stage 07 is still running.

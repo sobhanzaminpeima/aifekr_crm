@@ -36,6 +36,7 @@ export const security = {
     credit_warning: 'Agent credit reached a warning or spending limit.',
     morning:
       'Morning report. {due} tasks due, {open} open deals, {waiting} unanswered and {queue} pending approvals in recent lists.',
+    backup_created: 'An encrypted customer backup was created.',
     agent_handover: 'A conversation needs a human reply.',
     inbox_received: 'New message in {business}.',
     access_opened: 'Your access to "{business}" is open again.',

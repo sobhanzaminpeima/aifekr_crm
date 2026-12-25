@@ -9,6 +9,7 @@ type Nothing = Record<string, never>;
 export type Alerts = {
   credit_warning: Nothing;
   morning: { due: string; open: string; queue: string; waiting: string };
+  backup_created: Nothing;
   agent_handover: Nothing;
   inbox_received: { business: string };
   new_device: { device: string };

@@ -119,3 +119,37 @@ it('requires a fresh proof of the exporting member and protects CSV cells', asyn
   expect(csvLine(data.lines[0]!)).toContain("'+tag");
   expect(await own((s) => s.tx.auditLog.count({ where: { action: 'contact.export' } }))).toBe(1);
 });
+
+import { archiveContact } from '@/lib/crm/contacts';
+import { backup, preview, recover } from '@/lib/pilot/recovery';
+it('previews a tenant recovery and restores only archived customers without publishing side effects', async () => {
+  const a = await setup(),
+    b = await setup();
+  const proof = (userId: string) =>
+    requireProof({ sessionId: 's', userId, name: null, businessId: null, provedNow: true });
+  const p = proof(a.boss);
+  const other = await b.own((s) => createContact(s, { branchId: b.branchId, name: 'other' }));
+  const before = await b.own((s) => s.tx.contact.findMany());
+  const c = await a.own((s) =>
+    createContact(s, { branchId: a.branchId, name: 'hidden test customer' }),
+  );
+  await expect(a.as(a.manager, (s) => backup(s, proof(a.manager)))).rejects.toThrow();
+  const { box } = await a.own((s) => backup(s, p));
+  expect(box).not.toContain('hidden test customer');
+  await expect(b.own((s) => preview(s, proof(b.boss), box))).rejects.toThrow();
+  await expect(a.own((s) => preview(s, p, box.slice(0, -8) + 'xxxxxxxx'))).rejects.toThrow();
+  await a.own((s) => archiveContact(s, { id: c.id, version: 1 }, true, true));
+  const plan = await a.own((s) => preview(s, p, box));
+  expect(plan.restore).toHaveLength(1);
+  await expect(a.own((s) => recover(s, p, box, 'bad'))).rejects.toThrow();
+  const out = await a.own((s) => s.tx.outboxEvent.count());
+  const result = await a.own((s) => recover(s, p, box, plan.digest));
+  expect(result).toMatchObject({ restored: 1, before: { count: 0 } });
+  await expect(a.own((s) => recover(s, p, box, plan.digest))).rejects.toThrow();
+  expect(await a.own((s) => s.tx.contact.count({ where: { deletedAt: null } }))).toBe(1);
+  expect(await a.own((s) => s.tx.outboxEvent.count())).toBe(out);
+  expect(await a.own((s) => s.tx.inboxMessage.count())).toBe(0);
+  expect(await a.own((s) => s.tx.agentRequest.count())).toBe(0);
+  expect(await b.own((s) => s.tx.contact.findMany())).toEqual(before);
+  expect(before[0]?.id).toBe(other.id);
+});

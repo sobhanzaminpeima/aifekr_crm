@@ -34,6 +34,7 @@ export const security = {
     credit_warning: 'اعتبار عامل به آستانهٔ هشدار یا سقف مصرف رسید.',
     morning:
       'گزارش صبح امروز، {due} وظیفه، {open} فرصت باز، در فهرست‌های اخیر {waiting} گفت‌وگوی بی‌پاسخ و {queue} پیشنهاد منتظر تأیید دارید.',
+    backup_created: 'نسخهٔ رمزگذاری‌شدهٔ مشتریان آماده شد.',
     agent_handover: 'گفت‌وگو به پاسخ همکار نیاز دارد.',
     inbox_received: 'در «{business}» پیام تازه دارید.',
     access_opened: 'دسترسی شما به «{business}» دوباره باز شد.',

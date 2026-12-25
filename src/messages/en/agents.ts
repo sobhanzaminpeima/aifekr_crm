@@ -1,4 +1,45 @@
 export const agents = {
+  pilot: 'Start guide and weekly report',
+  welcome:
+    'Review your industry and create a pipeline. Connect a test channel and answer the first message in the inbox.',
+  first: 'Your first reply or approval is recorded. Review it in history.',
+  join: 'Use staff invitations and review the role and branch before saving. Use invented data here.',
+  demoBot:
+    'Create a test Telegram channel in the inbox, then get a private link code from agent controls. Only simulated transport is enabled.',
+  approveHelp:
+    'Check the source and proposed change in approvals. Edit before approving. Undo unmodified tasks in decision history.',
+  weekly: 'Last seven days',
+  answered: 'Conversations answered',
+  seconds: 'Mean seconds to reply from last inbound message',
+  resolutions: 'Resolved issues with net positive credits',
+  channels: 'Currently active channels',
+  corrections: 'Corrections filed',
+  deals: 'New deals',
+  weak: 'No replies or new deals recorded. Check unanswered messages.',
+  backup: 'Encrypted customer snapshot',
+  backupHint:
+    'Valid for seven days in this business. Only unchanged archived customers can be restored. Maximum upload is 512 KiB.',
+  createBackup: 'Create snapshot',
+  downloadBackup: 'Save snapshot file',
+  inspectBackup: 'Inspect recovery file',
+  toRestore: 'Restorable',
+  skipped: 'Changed or incompatible',
+  unchanged: 'Unchanged',
+  restoreNow: 'Confirm and restore eligible entries',
+  restored: 'Restored. Save the pre-restore snapshot.',
+  proveNow: 'Verify identity again',
+  feedback: 'Pilot feedback',
+  localNote: 'Private owner note. Replaces your previous note and stays in this business.',
+  privacy: 'Draft privacy notice for legal review',
+  privacyBody:
+    'Use invented data only. Account information, messages and activity are stored for operation and review. Storage location, retention, erasure and a contact point require confirmation before live use.',
+  terms: 'Draft terms for legal review',
+  termsBody:
+    'This build is for evaluation. Review suggestions and staff permissions before acting. Service commitments and responsibilities remain open.',
+  statusPage: 'Service status',
+  up: 'Core services are responding.',
+  down: 'One or more services are unavailable.',
+
   excluded: 'Excluded on read, outside data rows',
   invalidRows: 'Invalid',
   unprocessed: 'Awaiting processing',

@@ -159,6 +159,7 @@ export const support = {
     },
     task: { create: 'کار ثبت شد', complete: 'کار به پایان رسید' },
     agent: {
+      feedback: 'ذخیره بازخورد دوره آزمایشی',
       install: 'نصب الگوی صنف',
       clearSample: 'حذف نمونهٔ تمرینی',
       link: 'تغییر اتصال تلگرام',
@@ -184,6 +185,7 @@ export const support = {
       process: 'پردازش پیام ورودی',
     },
     contact: {
+      backup: 'تهیه نسخه از مشتریان',
       define: 'نوع پرونده ساخته شد',
       entry: 'اطلاعات سفارشی ثبت شد',
       revise: 'اطلاعات سفارشی تغییر کرد',

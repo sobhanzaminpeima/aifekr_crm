@@ -156,6 +156,7 @@ export const support = {
     deal: { pipeline: 'Pipeline created', create: 'Deal created', move: 'Deal moved' },
     task: { create: 'Task created', complete: 'Task completed' },
     agent: {
+      feedback: 'Saved pilot feedback',
       install: 'Applied industry template',
       clearSample: 'Cleared practice example',
       link: 'Changed Telegram link',
@@ -181,6 +182,7 @@ export const support = {
       process: 'Processed inbound message',
     },
     contact: {
+      backup: 'Created a customer backup',
       define: 'Created record type',
       entry: 'Created custom entry',
       revise: 'Updated custom entry',

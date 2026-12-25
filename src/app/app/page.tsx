@@ -25,6 +25,7 @@ export default async function BusinessHomePage() {
   const { why, found } = await look(async (scope, { access }) => {
     const zone = await zoneFor(scope);
     return {
+      pilot: access.role === 'owner',
       agents: allows(access, 'agent.view'),
       inbox: allows(access, 'conversation.view'),
       team: allows(access, 'customer.view') ? await teamFeed(scope) : null,
@@ -51,6 +52,7 @@ export default async function BusinessHomePage() {
             {t('crm.openDeals')} · {formatNumber(open, t.locale)}
           </TextLink>
         )}
+        {found.pilot && <TextLink href="/app/pilot">{t('agents.pilot')}</TextLink>}
         {found.agents && <TextLink href="/app/agents">{t('agents.title')}</TextLink>}
         {found.inbox && <TextLink href="/app/inbox">{t('crm.inbox')}</TextLink>}
         {fresh !== null && (

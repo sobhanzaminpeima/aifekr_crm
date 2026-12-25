@@ -475,3 +475,26 @@ for (const [industry, label, stage, theme, width] of [
     ).toBeVisible();
   });
 }
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`pilot reporting and encrypted recovery at ${width} in ${theme}`, async ({
+      page,
+      context,
+    }) => {
+      const check = await prepare(page, context, width, theme);
+      await page.goto('/app/pilot');
+      await expect(page.getByText(/پاسخ یا فرصت تازه/)).toBeVisible();
+      await check('pilot');
+      await page.getByRole('button', { name: 'تهیه نسخه', exact: true }).click();
+      const file = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'ذخیرهٔ فایل نسخه' }).click();
+      const data = await file;
+      await page.locator('input[type=file]').setInputFiles((await data.path())!);
+      await expect(page.getByText(/قابل بازگردانی/)).toBeVisible();
+      await page.getByLabel(/بازخورد آزمایشی/).fill('بررسی گزارش');
+      await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+      await page.goto('/status');
+      await expect(page.getByRole('heading', { name: 'وضعیت سرویس' })).toBeVisible();
+      await check('status');
+    });
+  }

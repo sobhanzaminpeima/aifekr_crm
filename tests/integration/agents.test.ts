@@ -324,3 +324,24 @@ it('deduplicates owner morning alerts and reports only real current totals', asy
   await Promise.all([deliver(), deliver()]);
   expect(await run((s) => s.tx.agentRun.count({ where: { outcome: 'reported' } }))).toBe(1);
 });
+
+import { week } from '@/lib/pilot/week';
+it('reconciles the pilot report against source rows and leaves an empty week empty', async () => {
+  const { run, input } = await fixture();
+  expect((await run(week)).result).toEqual({
+    answered: 0,
+    seconds: null,
+    approved: 0,
+    channels: 0,
+    corrections: 0,
+    deals: 0,
+    resolutions: 0,
+  });
+  const proposal = await run((s) => propose(s, input));
+  await run((s) => decide(s, proposal.id, proposal.digest, true));
+  const totals = await run(week);
+  expect(totals.activated).toBe(true);
+  expect(totals.result.approved).toBe(
+    await run((s) => s.tx.agentRequest.count({ where: { state: 'approved' } })),
+  );
+});

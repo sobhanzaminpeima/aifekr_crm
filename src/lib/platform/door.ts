@@ -21,7 +21,15 @@ export function isAdminPath(path: string): boolean {
 }
 
 /** The first part of the address of every page. A test compares it with the folders of src/app. */
-export const PAGES: readonly string[] = ['', 'app', 'invite', 'preview', 'showcase', 'signin'];
+export const PAGES: readonly string[] = [
+  '',
+  'app',
+  'invite',
+  'preview',
+  'showcase',
+  'signin',
+  'status',
+];
 /** The address that stands for all unknown ones. */
 export const NOWHERE = '/there-is-no-such-page';
 
