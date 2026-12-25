@@ -17,6 +17,6 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
 ## Current slice
-Stage 04 passed on macOS at 5e2a5d2 with 1089 unit, 544 integration, 129 production and 257 preview checks. Local channel doubles only. Apply inbox and inbox_hours migrations.
+Gateway checks both regions, fixed endpoint and deployment permissions before each fallback. Three direct contract tests passed without network access.
 
-Stage 05 starts with gateway policy, permissions and budget controls.
+Next work is tenant agent records and approvals. Stage 05 is still running.
