@@ -1,13 +1,13 @@
 import { notFound } from 'next/navigation';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { downloadFile } from '@/lib/files/customer';
 import { privateStore } from '@/lib/files/storage';
 import { AppError } from '@/lib/errors';
 import { z } from 'zod';
 export async function GET(req: Request) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const q = new URL(req.url).searchParams;
   const member = await requireMember();
   const id = z.uuid().safeParse(q.get('id')).data;

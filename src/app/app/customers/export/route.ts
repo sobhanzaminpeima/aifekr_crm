@@ -1,7 +1,8 @@
 import { Readable } from 'node:stream';
 import { notFound, redirect } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { requireMember } from '@/lib/accounts/server';
+import { spend } from '@/lib/accounts/heavy';
 import { requireProof } from '@/lib/accounts/proof';
 import { withNext } from '@/lib/accounts/redirect';
 import { withTenant } from '@/lib/db';
@@ -11,12 +12,18 @@ import { writeCsv } from '@/lib/import/write-csv';
 import { getT } from '@/lib/i18n/server';
 
 export async function GET(request: Request) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   const { businessId, person } = member;
   if (new URL(request.url).searchParams.get('business') !== businessId) notFound();
   if (!person.provedNow) redirect(withNext('/app/account/prove', '/app/customers'));
   const proof = requireProof(person);
+  try {
+    await spend(person.userId, 'export');
+  } catch (error) {
+    if (error instanceof AppError) return new Response(null, { status: 429 });
+    throw error;
+  }
   const read = (before?: string) =>
     withTenant({ businessId, actor: { type: 'user', id: person.userId } }, (s) =>
       exportPage(s, proof, before),

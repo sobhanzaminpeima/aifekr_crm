@@ -32,7 +32,12 @@ export async function readThread(s: TenantScope, id: string) {
           deletedAt: null,
           mergedIntoId: null,
           ...(thread.contactId
-            ? { id: thread.contactId }
+            ? {
+                OR: [
+                  { id: thread.contactId },
+                  { mergedContacts: { some: { id: thread.contactId } } },
+                ],
+              }
             : { branchId: thread.branchId, searchName: searchText(thread.name) }),
         },
         take: 5,
@@ -99,6 +104,8 @@ export async function reply(s: TenantScope, raw: z.input<typeof input>) {
       dedupe,
       content: { type: 'text', body },
       status,
+      // By the clock of the database, which also decides whether it is due.
+      nextAttemptAt: await databaseNow(tx),
     },
     select: { id: true },
   });
@@ -117,6 +124,8 @@ export async function reply(s: TenantScope, raw: z.input<typeof input>) {
 function worker(s: TenantScope, id: string) {
   if (s.actor.type !== 'system' || s.actor.id !== id) throw new AppError('access.denied');
 }
+/** Longer than any provider may take. */
+const LEASE_MS = 5 * 60_000;
 export async function claim(s: TenantScope, conversationId: string, adapter: Adapter) {
   worker(s, conversationId);
   await lockBusiness(s);
@@ -135,6 +144,21 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
     orderBy: { position: 'asc' },
   });
   const now = await databaseNow(tx);
+  // Its worker died. Nobody knows whether the message arrived, so a person decides: resend().
+  if (item?.status === 'sending' && item.updatedAt.getTime() < now.getTime() - LEASE_MS) {
+    await tx.inboxMessage.update({
+      where: { id: item.id },
+      data: { status: 'unknown', version: { increment: 1 } },
+    });
+    await writeAudit(s, {
+      action: 'inbox.delivery',
+      targetType: 'InboxMessage',
+      targetId: item.id,
+      before: { status: 'sending' },
+      after: { status: 'unknown' },
+    });
+    return null;
+  }
   if (!item || item.status !== 'queued' || item.nextAttemptAt > now) return null;
   const policy: Policy = {
     actor: item.dedupe === 'away' ? 'automation' : 'staff',
@@ -217,7 +241,7 @@ export async function resend(s: TenantScope, conversationId: string, id: string)
   );
   if (thread.optedOut) throw new AppError('access.denied');
   const { count } = await tx.inboxMessage.updateMany({
-    where: { id, conversationId, direction: 'out', status: 'failed' },
+    where: { id, conversationId, direction: 'out', status: { in: ['failed', 'unknown'] } },
     data: {
       status: 'queued',
       attempts: 0,

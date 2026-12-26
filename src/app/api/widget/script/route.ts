@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { messagesOf } from '@/messages';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 
 export function GET() {
-  if (!isForDevelopers()) return new Response(null, { status: 404 });
+  if (!isForPilot()) return new Response(null, { status: 404 });
   const { webChat, message, send, chatError, staffReply, you, files, locked, attachment } =
     messagesOf.fa.crm;
   const labels = JSON.stringify({

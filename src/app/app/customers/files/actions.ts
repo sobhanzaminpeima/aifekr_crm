@@ -2,13 +2,13 @@
 import { notFound } from 'next/navigation';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { beginFile, sendChunk, scanFile, CHUNK, type Transactions } from '@/lib/files/customer';
 import { privateStore } from '@/lib/files/storage';
 import { AppError } from '@/lib/errors';
 import { z } from 'zod';
 async function access(businessId: string): Promise<Transactions> {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   if (member.businessId !== businessId) throw new AppError('access.denied');
   return (fn) => withTenant({ businessId, actor: { type: 'user', id: member.person.userId } }, fn);
@@ -21,7 +21,7 @@ export async function startUpload(
   const row = await run((s) => beginFile(s, meta));
   const store = privateStore();
   try {
-    await store.ensureLocal();
+    await store.ready();
   } finally {
     store.close();
   }

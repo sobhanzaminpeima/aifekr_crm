@@ -82,7 +82,13 @@ describe('what an approval says', () => {
 });
 
 describe('the texts of alerts', () => {
-  const data = { device: 'Firefox', name: 'Key', person: 'Mina', business: 'Shop' };
+  const data = {
+    device: 'Firefox',
+    name: 'Key',
+    person: 'Mina',
+    business: 'Shop',
+    incident: 'disk_low',
+  };
   it('has one for each kind, and a general one for the rest', () => {
     const general = staffAlertText(t, 'of_a_newer_version', {});
     for (const kind of Object.keys(platform.alerts)) {

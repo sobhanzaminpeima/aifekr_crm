@@ -12,7 +12,12 @@ export const QUEUES = {
   agents: { places: 4, limitSeconds: 300 },
   campaigns: { places: 1, limitSeconds: 300 },
   reports: { places: 1, limitSeconds: 900 },
+  /** One large file must not hold back the morning reports of everybody else. */
+  imports: { places: 1, limitSeconds: 900 },
+  copies: { places: 1, limitSeconds: 900 },
   maintenance: { places: 1, limitSeconds: 300 },
+  /** Alone, because it must also run while the others hang. */
+  watch: { places: 1, limitSeconds: 50 },
 } as const;
 
 export type QueueName = keyof typeof QUEUES;

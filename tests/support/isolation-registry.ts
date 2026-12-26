@@ -41,6 +41,9 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   },
   FeatureFlag: { reason: 'The same for every business. crm_app can only read it.' },
   PlatformSetting: { reason: 'The same for every business. crm_app can only read it.' },
+  OperationReport: { reason: 'Backups and restore tests of the platform. Only crm_platform.' },
+  OperationIncident: { reason: 'What is wrong with the platform. Only crm_platform.' },
+  OperationError: { reason: 'Counts errors by names of our code. Written by record_error().' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
@@ -51,7 +54,10 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
 const PLATFORM_READS = [
   'AnnouncementRead',
   'Business',
+  'BusinessCopy',
   'BusinessNote',
+  'BusinessSignal',
+  'ErasureRequest',
   'FeatureFlagChoice',
   'ModuleSwitch',
   'Subscription',
@@ -241,6 +247,23 @@ export const FIXTURE_ANNOUNCEMENT = '01900000-0000-7000-8000-00000000f002';
 export type Fixture = (client: Client, businessId: string, userId: string) => Promise<unknown>;
 
 export const FIXTURES: Record<string, Fixture> = {
+  BusinessSignal: (client, businessId) =>
+    client.query(
+      `insert into "BusinessSignal" ("businessId", "kind", "day") values ($1, 'health', now())`,
+      [businessId],
+    ),
+  BusinessCopy: (client, businessId) =>
+    client.query(
+      `insert into "BusinessCopy" ("businessId", "kind", "bytes", "digest", "expiresAt")
+       values ($1, 'daily', 1, 'x', now())`,
+      [businessId],
+    ),
+  ErasureRequest: (client, businessId, userId) =>
+    client.query(
+      `insert into "ErasureRequest" ("businessId", "requestedBy", "readyAt")
+       values ($1, $2, now() + interval '30 days')`,
+      [businessId, userId],
+    ),
   Business: (client, businessId) =>
     client.query('insert into "Business" ("id", "name", "region") values ($1, $2, $3)', [
       businessId,

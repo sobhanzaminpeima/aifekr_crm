@@ -10,6 +10,16 @@ export type Alerts = {
   credit_warning: Nothing;
   morning: { due: string; open: string; queue: string; waiting: string };
   backup_created: Nothing;
+  /** Somebody asked for a file with everything. To all owners, at once. */
+  export_requested: Nothing;
+  export_ready: Nothing;
+  erasure_requested: Nothing;
+  erasure_cancelled: Nothing;
+  welcome: Nothing;
+  first_result: Nothing;
+  weekly: { answered: string; unanswered: string; approved: string; deals: string };
+  /** A week without an answer or a deal is never told as a success. */
+  weekly_weak: { answered: string; unanswered: string; approved: string; deals: string };
   agent_handover: Nothing;
   inbox_received: { business: string };
   new_device: { device: string };
@@ -51,6 +61,7 @@ export type Alerts = {
   business_suspended: { business: string };
   business_closed: { business: string };
   business_opened: { business: string };
+  erasure_approved: { business: string };
   plan_changed: { business: string; plan: string };
 };
 

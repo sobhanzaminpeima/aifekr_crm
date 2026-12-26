@@ -2,7 +2,7 @@ import { briefing, topics } from '@/lib/team/lead';
 import { setupView } from '@/lib/team/setup';
 import { BotLink } from './link';
 import { notFound } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { newToken } from '@/lib/accounts/token';
 import { getT } from '@/lib/i18n/server';
 import { allows, authorize } from '@/lib/access';
@@ -26,7 +26,7 @@ export default async function Agents({
 }: {
   searchParams: Promise<{ tab?: string; topic?: string; saved?: string }>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT(),
     query = await searchParams,
     topic = topics.safeParse(query.topic).data,

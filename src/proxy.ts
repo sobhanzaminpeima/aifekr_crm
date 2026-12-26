@@ -34,7 +34,10 @@ export async function proxy(request: NextRequest) {
   );
   if (request.nextUrl.pathname === '/api/widget/script' && request.method === 'GET')
     headers['Cross-Origin-Resource-Policy'] = 'cross-origin';
-  if (status) return new NextResponse(null, { status, headers });
+  if (status) {
+    requestLogger().warn({ status, area, method: request.method }, 'request refused');
+    return new NextResponse(null, { status, headers });
+  }
 
   const isAdmin = isAdminPath(request.nextUrl.pathname);
   const isClosed = isAdmin && !adminDoor().isOpen(request.headers);

@@ -11,6 +11,7 @@ export {
   type BusinessClient,
   type BusinessRow,
   type BusinessSearch,
+  type OperationCounts,
   type OwnerRow,
   type Platform,
   type PlatformScope,

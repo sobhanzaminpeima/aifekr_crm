@@ -21,6 +21,8 @@ export type PlatformAlerts = {
   approval_waiting: { person: string };
   approval_decided: { person: string };
   support_opened: { business: string };
+  /** `incident`: a name of src/lib/platform/operations/watch.ts, which has its own text. */
+  incident: { incident: string };
 };
 export type PlatformAlertKind = keyof PlatformAlerts;
 

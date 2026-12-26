@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { week } from '@/lib/pilot/week';
 import { TextLink } from '@/components/ui/button';
@@ -11,7 +11,7 @@ import { Blocked } from '../settings/blocked';
 import { saveFeedback } from './actions';
 import { Backup } from './backup';
 export default async function Pilot() {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT();
   const { found, why } = await look(async (s, m) => ({
     id: s.businessId,

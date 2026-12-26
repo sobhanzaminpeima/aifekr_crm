@@ -24,6 +24,9 @@ business.plan            x  -  x  -  proof
 business.limits          x  -  x  -  proof
 business.modules         x  x  -  x
 business.note            x  x  x  -
+erasure.view             x  -  -  -
+business.erase           x  -  -  -  proof second
+retention.view           x  x  x  -
 account.view             x  x  -  -
 account.close            x  x  -  -  proof
 mass.run                 x  -  -  -  proof
@@ -38,6 +41,8 @@ announcement.publish     x  x  -  -  proof
 setting.view             x  -  -  x
 setting.edit             x  -  -  x  proof
 health.view              x  x  -  x
+backup.view              x  -  -  x
+jobs.retry               x  -  -  x  proof
 support.view             x  x  -  x
 support.request          x  x  -  x
 support.enter            x  x  -  x

@@ -24,7 +24,10 @@ export function visitorAddress(forwardedFor: string | null, hops = 1): string | 
 /** The whole address from the same place, for a list of permitted ones. null: unknown. */
 export function exactAddress(forwardedFor: string | null, hops = 1): string | null {
   const list = (forwardedFor ?? '').split(',').map((item) => item.trim());
-  const address = (list.at(-hops) ?? '').toLowerCase().replace(/^::ffff:(?=\d+\.)/, '');
+  // Zero would be the first one, which the visitor writes.
+  const address = (list.at(-Math.max(1, hops || 1)) ?? '')
+    .toLowerCase()
+    .replace(/^::ffff:(?=\d+\.)/, '');
   return isIP(address) ? address : null;
 }
 

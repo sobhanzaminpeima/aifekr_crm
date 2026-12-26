@@ -1,7 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { notFound, redirect } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { withTenant } from '@/lib/db';
 import { requireMember } from '@/lib/accounts/server';
 import { getT } from '@/lib/i18n/server';
@@ -14,7 +14,7 @@ export async function submitRecord(
   mode: 'define' | 'record' | 'view',
   form: FormData,
 ) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   const t = await getT();
   if (businessId !== member.businessId) return { message: t('ui.noPermission.title') };

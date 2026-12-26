@@ -1,8 +1,9 @@
 'use server';
 import { z } from 'zod';
 import { notFound, redirect } from 'next/navigation';
+import { spend } from '@/lib/accounts/heavy';
 import { requireMember } from '@/lib/accounts/server';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { withTenant, databaseNow } from '@/lib/db';
 import { getT } from '@/lib/i18n/server';
 import { AppError } from '@/lib/errors';
@@ -42,7 +43,7 @@ export async function intake(
   mode: 'inspect' | 'preview' | 'start' | 'undo',
   form: FormData,
 ): Promise<{ message?: string; inspection?: Inspection }> {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT();
   const member = await requireMember();
   if (member.businessId !== businessId) return { message: t('ui.noPermission.title') };
@@ -58,6 +59,7 @@ export async function intake(
           : undoImport(s, data.id, data.version, true),
       );
     } else {
+      await spend(member.person.userId, 'import');
       const file = form.get('file');
       if (!(file instanceof File) || file.size >= 900000)
         throw new AppError('import.file_too_large');

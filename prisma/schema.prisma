@@ -24,6 +24,8 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  signals            BusinessSignal[]
+  copies             BusinessCopy[]
   staffBotLinks      StaffBotLink[]
   knowledgeEntrys    KnowledgeEntry[]
   agentCredits       AgentCredit[]
@@ -1893,4 +1895,100 @@ model StaffBotLink {
   @@unique([businessId, id])
   @@unique([businessId, userId])
   @@unique([businessId, chatId])
+}
+
+// ---------------------------------------------------------------- running the platform
+
+/// Append-only. One line for each backup, restore test and measurement of the platform.
+model OperationReport {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// backup, files, drill or disk
+  kind      String
+  ok        Boolean
+  /// test or live. A test on invented data never counts as a proof for real data.
+  scope     String
+  reason    String?
+  /// Only numbers and names of our own making: sizes, row counts, seconds.
+  data      Json     @default("{}")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([kind, createdAt])
+}
+
+/// Something is wrong until resolvedAt. At most one open line for each key.
+model OperationIncident {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key          String
+  data         Json      @default("{}")
+  openedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt   DateTime  @default(now()) @db.Timestamptz(3)
+  resolvedAt   DateTime? @db.Timestamptz(3)
+  /// The two independent routes: inside /admin, and to an address outside the product.
+  insideAt     DateTime? @db.Timestamptz(3)
+  outsideAt    DateTime? @db.Timestamptz(3)
+  outsideTries Int       @default(0)
+
+  @@index([key, openedAt])
+  @@index([openedAt])
+}
+
+/// How often an unexpected error came, by hour. No text of the error: it could hold personal data.
+model OperationError {
+  hour   DateTime @db.Timestamptz(3)
+  source String
+  code   String
+  count  Int      @default(1)
+
+  @@id([hour, source, code])
+}
+
+/// What the program measured about the use of one business, and which journey messages it got.
+model BusinessSignal {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  /// health, welcome, first_result or weekly
+  kind       String
+  day        DateTime @db.Date
+  /// Only numbers. Nothing that the business wrote.
+  data       Json     @default("{}")
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, kind, day])
+}
+
+/// An encrypted copy of one business in the private storage: automatic, before a restore, or an export.
+model BusinessCopy {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  kind       String
+  bytes      Int
+  digest     String
+  counts     Json      @default("{}")
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  /// The file is gone from the storage.
+  removedAt  DateTime? @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([businessId, kind, createdAt])
+}
+
+/// The wish of an owner to delete everything. No relation to Business: it is the proof that stays.
+model ErasureRequest {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId   String    @db.Uuid
+  /// waiting, cancelled, approved or done
+  status       String    @default("waiting")
+  requestedBy  String    @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  /// Nothing is deleted before this time, and until then an owner can take it back.
+  readyAt      DateTime  @db.Timestamptz(3)
+  cancelledAt  DateTime? @db.Timestamptz(3)
+  approvedById String?   @db.Uuid
+  approvedAt   DateTime? @db.Timestamptz(3)
+  erasedAt     DateTime? @db.Timestamptz(3)
+  counts       Json?
+
+  @@index([businessId, createdAt])
 }

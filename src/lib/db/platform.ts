@@ -17,6 +17,12 @@ const TABLES = [
   'announcementRead',
   'business',
   'businessNote',
+  'businessCopy',
+  'businessSignal',
+  'erasureRequest',
+  'operationError',
+  'operationIncident',
+  'operationReport',
   'featureFlag',
   'featureFlagChoice',
   'massAction',
@@ -54,6 +60,7 @@ export type BusinessClient = Pick<
   Prisma.TransactionClient,
   | 'business'
   | 'businessNote'
+  | 'erasureRequest'
   | 'featureFlagChoice'
   | 'moduleSwitch'
   | 'subscription'
@@ -96,12 +103,19 @@ export type AccountRow = {
   owns: number;
   lastSeenAt: Date | null;
 };
+export type OperationCounts = {
+  channelFailed: number;
+  receiptsLate: number;
+  agentRuns: number;
+  agentFailed: number;
+};
 export type OwnerAlert =
   | 'support_requested'
   | 'support_ended'
   | 'business_suspended'
   | 'business_closed'
   | 'business_opened'
+  | 'erasure_approved'
   | 'plan_changed';
 
 export type PlatformScope = Readonly<{
@@ -118,6 +132,8 @@ export type PlatformScope = Readonly<{
   owners: (businessId: string) => Promise<OwnerRow[]>;
   /** Events that wait to be sent, over all businesses, and since when the oldest one is due. */
   waitingEvents: () => Promise<{ total: number; oldest: Date | null }>;
+  /** Messages that were not sent, receipts that wait too long, and runs of agents of one day. */
+  operationCounts: () => Promise<OperationCounts>;
   /** A person by the exact number in E.164. */
   account: (phone: string) => Promise<AccountRow | null>;
   /**
@@ -221,9 +237,10 @@ export function createPlatform(prisma: PrismaClient) {
         known = uuid.parse(businessId);
         await setBusiness(tx, known);
         const { business, businessNote, featureFlagChoice, moduleSwitch } = tx;
-        const { subscription, subscriptionLimit, auditLog } = tx;
+        const { subscription, subscriptionLimit, auditLog, erasureRequest } = tx;
         return {
           business,
+          erasureRequest,
           businessNote,
           featureFlagChoice,
           moduleSwitch,
@@ -260,6 +277,11 @@ export function createPlatform(prisma: PrismaClient) {
         const [row] = await tx.$queryRaw<{ total: bigint; oldest: Date | null }[]>`
           select "total", "oldest" from waiting_outbox_events()`;
         return { total: Number(row!.total), oldest: row!.oldest };
+      },
+      operationCounts: async () => {
+        const [row] = await tx.$queryRaw<OperationCounts[]>`
+          select "channelFailed", "receiptsLate", "agentRuns", "agentFailed" from operation_counts()`;
+        return row!;
       },
       account: async (phone: string) => {
         const [row] = await tx.$queryRaw<AccountRow[]>`

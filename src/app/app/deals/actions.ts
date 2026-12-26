@@ -1,7 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { notFound, redirect } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
 import { AppError } from '@/lib/errors';
@@ -56,7 +56,7 @@ export async function saveWork(
   mode: 'pipeline' | 'deal' | 'move' | 'task' | 'complete',
   data: FormData,
 ) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   const t = await getT();
   if (member.businessId !== business) return { message: t('ui.noPermission.title') };

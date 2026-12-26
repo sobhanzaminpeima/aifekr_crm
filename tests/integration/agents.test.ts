@@ -330,6 +330,7 @@ it('reconciles the pilot report against source rows and leaves an empty week emp
   const { run, input } = await fixture();
   expect((await run(week)).result).toEqual({
     answered: 0,
+    unanswered: 0,
     seconds: null,
     approved: 0,
     channels: 0,

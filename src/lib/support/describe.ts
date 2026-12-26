@@ -45,7 +45,9 @@ export function platformAlertText({ platform }: AllMessages, kind: string, data:
   const values = partsOf(data);
   let isWhole = true;
   const filled = text?.replace(/\{(\w+)\}/g, (_, name: string) => {
-    const value = Object.hasOwn(values, name) ? values[name] : undefined;
+    const given = Object.hasOwn(values, name) ? values[name] : undefined;
+    // A problem of the system comes as its name, which has a text of its own.
+    const value = name === 'incident' ? textAt(platform.incidents, String(given)) : given;
     if (typeof value === 'string') return value;
     isWhole = false;
     return '';

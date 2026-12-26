@@ -10,6 +10,13 @@ export function staffAlertText(t: Translate, kind: string, data: unknown): strin
   if (!Object.hasOwn(platform.alerts, kind)) return other;
   const params = texts.parse(data);
   if ('device' in params) params.device ||= t('security.unknownDevice');
+  // A problem of the system comes as its name, which has a text of its own.
+  if ('incident' in params) {
+    if (!Object.hasOwn(platform.incidents, params.incident)) return other;
+    params.incident = (t as unknown as (key: string) => string)(
+      `platform.incidents.${params.incident}`,
+    );
+  }
   try {
     // The parameters come from the database, so their names are only known here.
     return (t as (key: string, params: Record<string, string>) => string)(

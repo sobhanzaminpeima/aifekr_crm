@@ -122,6 +122,7 @@ export async function notifyAndRespond(
       direction: 'out',
       dedupe: 'away',
       status: medium === 'web' ? 'sent' : 'queued',
+      nextAttemptAt: now,
       content: { type: 'text', body: schedule.away },
     },
   });

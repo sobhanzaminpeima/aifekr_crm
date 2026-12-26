@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { Button, TextLink } from '@/components/ui/button';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { SelectField, TextField } from '@/components/ui/text-field';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { messagesOf } from '@/messages';
 import { allows } from '@/lib/access';
@@ -17,7 +17,7 @@ export default async function Records({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT();
   const q = await searchParams;
   const { why, found } = await look(async (s, { access }) => {

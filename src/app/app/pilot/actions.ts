@@ -1,6 +1,6 @@
 'use server';
 import { notFound, redirect } from 'next/navigation';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
 import { requireProof } from '@/lib/accounts/proof';
@@ -10,7 +10,7 @@ import { getT } from '@/lib/i18n/server';
 import { z } from 'zod';
 
 export async function saveFeedback(id: string, data: FormData) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const { businessId, person } = await requireMember();
   if (id !== businessId) notFound();
   try {
@@ -23,7 +23,7 @@ export async function saveFeedback(id: string, data: FormData) {
   redirect('/app/pilot');
 }
 export async function recovery(id: string, raw: unknown) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const { businessId, person } = await requireMember();
   if (id !== businessId) notFound();
   const request = z

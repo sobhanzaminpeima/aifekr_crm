@@ -278,6 +278,7 @@ export const platformSupport = {
       modules: 'A part was switched on or off for a business',
       note: 'A note about a business was written',
       note_remove: 'A note about a business was removed',
+      erase: 'Agreed to delete a business after the waiting time',
     },
     flag: {
       save: 'A trial feature was changed',
@@ -299,6 +300,7 @@ export const platformSupport = {
     setting: {
       save: 'A setting of the platform was changed',
     },
+    jobs: { retry: 'Failed events were started again' },
     mass: {
       run: 'A mass action began',
       stop: 'A mass action was stopped',

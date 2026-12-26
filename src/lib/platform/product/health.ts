@@ -15,6 +15,7 @@ const countsSchema = z.array(
     active: z.number(),
     delayed: z.number(),
     failed: z.number(),
+    failedToday: z.number().optional(),
   }),
 );
 

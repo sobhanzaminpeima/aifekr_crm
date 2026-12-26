@@ -48,6 +48,27 @@ export function pinned(addresses: string[]) {
     throw invalid();
   return addresses[0]!;
 }
+/** The text between the tags, in one pass. A page of somebody else cannot make this slow. */
+export function textOfHtml(raw: string): string {
+  const lower = raw.toLowerCase();
+  let text = '';
+  let at = 0;
+  while (at < raw.length) {
+    const start = raw.indexOf('<', at);
+    if (start < 0) return text + raw.slice(at);
+    text += raw.slice(at, start) + ' ';
+    const end = raw.indexOf('>', start);
+    if (end < 0) return text;
+    at = end + 1;
+    const name = /^<(script|style|template|noscript)\b/.exec(lower.slice(start, start + 12))?.[1];
+    if (!name) continue;
+    const close = lower.indexOf('</' + name, at);
+    const last = close < 0 ? -1 : raw.indexOf('>', close);
+    if (last < 0) return text;
+    at = last + 1;
+  }
+  return text;
+}
 export async function fetchPage(raw: string) {
   const url = publicPage(raw);
   const selected = pinned(
@@ -82,13 +103,7 @@ export async function fetchPage(raw: string) {
         response.on('error', () => reject(invalid()));
         response.on('end', () => {
           const raw = Buffer.concat(chunks).toString('utf8');
-          const body = cleanText(
-            type === 'text/html'
-              ? raw
-                  .replace(/<(script|style|template|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
-                  .replace(/<[^>]*>/g, ' ')
-              : raw,
-          );
+          const body = cleanText(type === 'text/html' ? textOfHtml(raw) : raw);
           if (!body || body.length > 20000) reject(invalid());
           else resolve(body);
         });

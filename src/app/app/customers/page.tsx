@@ -1,4 +1,4 @@
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { notFound } from 'next/navigation';
 import { UsersRound, Plus } from 'lucide-react';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import { saveCustomer } from './actions';
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 export default async function Customers({ searchParams }: { searchParams: Params }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const query = await searchParams;
   const q = typeof query.q === 'string' ? query.q.slice(0, 320) : '';
   const before = z.uuid().safeParse(query.before).data;

@@ -1,3 +1,4 @@
+import { transferInbox } from '@/lib/channels/transfer';
 import { transferContacts, transferWork } from '@/lib/crm/assignment';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
@@ -17,6 +18,8 @@ export const TRANSFER_KINDS: readonly TransferKind[] = [
   transferContacts,
   transferWork('deal'),
   transferWork('task'),
+  transferInbox('conversations'),
+  transferInbox('channels'),
 ];
 
 export type Counts = Readonly<Record<string, number>>;

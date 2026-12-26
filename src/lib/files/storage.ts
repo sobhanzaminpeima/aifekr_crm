@@ -5,6 +5,7 @@ import {
   HeadBucketCommand,
   CreateBucketCommand,
   DeleteObjectCommand,
+  ListObjectsV2Command,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { parseEnv } from '@/lib/env';
@@ -31,6 +32,22 @@ export function privateStore() {
         if (!(e instanceof Error) || e.name !== 'NotFound') throw e;
         await client.send(new CreateBucketCommand({ Bucket }));
       }
+    },
+    /** The storage of this computer makes its bucket itself. On a server the installation made it. */
+    async ready() {
+      if (['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname)) await this.ensureLocal();
+    },
+    async list(Prefix: string) {
+      const keys: string[] = [];
+      let ContinuationToken: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken }),
+        );
+        keys.push(...(page.Contents ?? []).flatMap(({ Key }) => (Key ? [Key] : [])));
+        ContinuationToken = page.NextContinuationToken;
+      } while (ContinuationToken);
+      return keys;
     },
     async write(Key: string, Body: Uint8Array) {
       await client.send(

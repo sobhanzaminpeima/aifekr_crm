@@ -37,6 +37,21 @@ export const security = {
     morning:
       'Morning report. {due} tasks due, {open} open deals, {waiting} unanswered and {queue} pending approvals in recent lists.',
     backup_created: 'An encrypted customer backup was created.',
+    export_requested:
+      'An owner asked for a full export of the business. If it was not you or your partner, sign out unknown devices now.',
+    export_ready: 'The full export is ready and stays for 24 hours on the page of the pilot.',
+    erasure_requested:
+      'An owner asked to delete all data of the business. Nothing is deleted for 30 days, and every owner can take it back.',
+    erasure_cancelled: 'The request to delete the business was taken back. Nothing was deleted.',
+    erasure_approved:
+      'The request to delete “{business}” was checked and approved. Until the end of the waiting time you can still take it back.',
+    welcome:
+      'Welcome. Next step: connect the chat of your website and answer the first message. Help is in the menu.',
+    first_result: 'Your first answer or approval is recorded. Go on in the inbox.',
+    weekly:
+      'Last week you answered {answered} conversations, added {deals} deals and approved {approved} proposals. Conversations without an answer: {unanswered}.',
+    weekly_weak:
+      'Last week there was no answer and no new deal. Conversations without an answer: {unanswered}. Start in the inbox, or check the channel.',
     agent_handover: 'A conversation needs a human reply.',
     inbox_received: 'New message in {business}.',
     access_opened: 'Your access to "{business}" is open again.',

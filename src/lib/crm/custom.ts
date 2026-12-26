@@ -246,7 +246,11 @@ export async function recordSheet(s: TenantScope, contactId: string) {
   const types = await kinds(s);
   const grant = await authorize(s, 'customer.view');
   const rows = await s.tx.customerEntry.findMany({
-    where: { contactId, deletedAt: null, kindId: { in: types.map((k) => k.id) } },
+    where: {
+      contact: { deletedAt: null, OR: [{ id: contactId }, { mergedIntoId: contactId }] },
+      deletedAt: null,
+      kindId: { in: types.map((k) => k.id) },
+    },
     orderBy: { id: 'desc' },
     take: 100,
   });

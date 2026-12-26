@@ -33,6 +33,25 @@ export const platform = {
     last_owner:
       'This person is the only owner of an active business. First add another owner, or suspend that business.',
   },
+  incidents: {
+    redis_down: 'The queue service does not answer',
+    storage_down: 'The file storage does not answer',
+    jobs_failed: 'A scheduled job failed within the last 24 hours',
+    events_dead: 'Events are left after all attempts',
+    events_late: 'Events have waited for more than 15 minutes',
+    channel_failed: 'Several messages were not sent',
+    channel_late: 'Received messages were not processed',
+    model_failing: 'The model fails in many runs',
+    disk_low: 'Less than ten percent of the disk is free',
+    errors_many: 'There are many unexpected errors',
+    sign_in_attack: 'There are many failed sign-ins',
+    backup_late: 'The backup is late',
+    backup_failed: 'The backup was not made',
+    backup_small: 'The backup is much smaller than before',
+    files_failed: 'The copy of the files failed or is damaged',
+    drill_late: 'The weekly restore test is late',
+    drill_failed: 'The restore test failed. Do not trust the backup',
+  },
   alerts: {
     new_device:
       'Somebody signed in to the administration on a new device: {device}. If it was not you, sign it out.',
@@ -51,5 +70,6 @@ export const platform = {
     approval_waiting: '{person} needs the yes of a second person for a sensitive action.',
     approval_decided: '{person} answered your request for approval.',
     support_opened: '“{business}” opened support access.',
+    incident: 'System alert: {incident}. See the page of the system health.',
   },
 } as const satisfies Shape<typeof fa>;

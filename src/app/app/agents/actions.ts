@@ -1,9 +1,11 @@
 'use server';
+import { spend } from '@/lib/accounts/heavy';
+import { reportError } from '@/lib/report';
 import { redirect, notFound } from 'next/navigation';
 import { z } from 'zod';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant, databaseNow } from '@/lib/db';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { authorize } from '@/lib/access';
@@ -43,7 +45,7 @@ type Mode =
   | 'publish'
   | 'remove';
 export async function submitAgent(businessId: string, mode: Mode, data: FormData) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember(),
     t = await getT();
   if (member.businessId !== businessId) return { message: t('ui.noPermission.title') };
@@ -53,6 +55,7 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
   try {
     if (mode === 'file' || mode === 'url') {
       await withTenant(ctx, (s) => authorize(s, 'knowledge.edit'));
+      await spend(member.person.userId, 'fetch');
       const file = data.get('file');
       const source = mode === 'file' && file instanceof File ? file.name : get('url');
       const body =
@@ -140,7 +143,9 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
           if (mode === 'accept' && row.state === 'approved') await execute(s, id, digest);
         } else throw new AppError('access.denied');
       });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof AppError || error instanceof z.ZodError))
+      await reportError(error, 'agents.submit');
     return { message: t('agents.fail') };
   }
   redirect('/app/agents?tab=' + tab + '&saved=' + newToken().slice(0, 6));
@@ -148,7 +153,7 @@ export async function submitAgent(businessId: string, mode: Mode, data: FormData
 
 import { startLink } from '@/lib/agents/bot';
 export async function linkBot(businessId: string, id: string) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   if (member.businessId !== businessId) return null;
   return withTenant({ businessId, actor: { type: 'user', id: member.person.userId } }, (s) =>

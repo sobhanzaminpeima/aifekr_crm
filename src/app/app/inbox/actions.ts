@@ -3,7 +3,7 @@ import { assist } from '@/lib/team/assist';
 import { setHours, changeThread } from '@/lib/channels/hours';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
-import { isForDevelopers } from '@/lib/developer';
+import { isForDevelopers, isForPilot } from '@/lib/developer';
 import { AppError } from '@/lib/errors';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
@@ -16,7 +16,7 @@ export async function submitInbox(
     'channel' | 'hours' | 'change' | 'web' | 'reply' | 'resend' | 'analyse' | 'record' | 'correct',
   form: FormData,
 ) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   const t = await getT();
   if (member.businessId !== businessId) return { message: t('ui.noPermission.title') };
@@ -40,6 +40,8 @@ export async function submitInbox(
           return;
         }
         if (mode === 'channel') {
+          // These cannot send anything yet. Only the chat of the own website works from end to end.
+          if (!isForDevelopers()) throw new AppError('access.denied');
           const medium = z.enum(['telegram', 'sms', 'email']).parse(get('medium'));
           await connectChannel(s, {
             medium,

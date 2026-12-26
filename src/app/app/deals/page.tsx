@@ -8,7 +8,7 @@ import { DateField } from '@/components/ui/date/date-field';
 import { allows } from '@/lib/access';
 import { board, pipelines } from '@/lib/crm/sales';
 import { databaseNow } from '@/lib/db';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { formatMoney, CURRENCIES, isCurrency } from '@/lib/money';
 import { dayIn, formatDay } from '@/lib/time';
@@ -23,7 +23,7 @@ export default async function Deals({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const query = await searchParams;
   const customer = z.uuid().safeParse(query.customer).data;
   const before = z.uuid().safeParse(query.before).data;

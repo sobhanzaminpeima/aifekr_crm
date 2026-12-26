@@ -1,5 +1,5 @@
 'use server';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireMember } from '@/lib/accounts/server';
@@ -38,7 +38,7 @@ export async function saveCustomer(
   mode: 'create' | 'edit' | 'archive' | 'restore' | 'note' | 'merge' | 'unmerge' | 'watch',
   data: FormData,
 ) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const member = await requireMember();
   const t = await getT();
   if (member.businessId !== business) return { message: t('ui.noPermission.title') };

@@ -64,6 +64,18 @@ export const envSchema = z
       })
       .optional(),
 
+    // The modules of the CRM for the businesses of the pilot, see src/lib/developer.ts.
+    CRM_PILOT: z.enum(['on'], { error: 'must be on or empty' }).optional(),
+
+    // The second way for alerts of the platform: an address outside this server, and the secret that
+    // signs each message. See src/lib/platform/operations/watch.ts.
+    CRM_ALERT_URL: url(['http:', 'https:'])
+      .refine((value) => value.startsWith('https:') || isLocal(URL.parse(value)?.hostname), {
+        error: 'must start with https://, except on this computer',
+      })
+      .optional(),
+    CRM_ALERT_SECRET: z.string().min(32, { error: 'must have at least 32 characters' }).optional(),
+
     // The page with all components for developers, see src/lib/developer.ts.
     CRM_SHOWCASE: z.enum(['on'], { error: 'must be on or empty' }).optional(),
 
@@ -82,6 +94,10 @@ export const envSchema = z
   .refine((env) => !env.CRM_ADMIN || env.CRM_ADMIN_ADDRESSES, {
     path: ['CRM_ADMIN_ADDRESSES'],
     error: 'is missing, but CRM_ADMIN is on',
+  })
+  .refine((env) => !env.CRM_ALERT_URL || env.CRM_ALERT_SECRET, {
+    path: ['CRM_ALERT_SECRET'],
+    error: 'is missing, but CRM_ALERT_URL is there',
   });
 
 export type Env = z.infer<typeof envSchema>;

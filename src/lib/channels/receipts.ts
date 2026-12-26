@@ -1,3 +1,4 @@
+import { accessOf } from '@/lib/access';
 import { botCommand } from '@/lib/agents/bot';
 import { telegramInbound } from './telegram';
 import { notifyAndRespond } from './hours';
@@ -100,17 +101,20 @@ function reader(row: { medium: string; secretHash: string; origins: string[] }) 
     deliver: async () => ({ status: 'failed' }),
   });
 }
+/** Proved, but of a kind that nobody here can use, such as a sticker. */
+export const IGNORED = 'ignored';
 export async function receive(s: TenantScope, id: string, request: Webhook, expected?: string) {
   system(s, id);
   const channel = await s.tx.channelConnection.findFirst({
-    where: { id, enabled: true, deletedAt: null },
+    where: { id, enabled: true, deletedAt: null, business: { status: 'active' } },
     select: { medium: true, secretHash: true, origins: true },
   });
   if (!channel || (expected && channel.medium !== expected)) return null;
   const codec = reader(channel);
   if (!codec.verifyWebhook(request)) return null;
   const event = codec.parseInbound(request.raw);
-  if (!event) return null;
+  // The sender is right, only we cannot read this kind. A refusal would make the provider repeat it.
+  if (!event) return IGNORED;
   return store(s, id, event.eventId, request.raw);
 }
 async function store(s: TenantScope, id: string, eventId: string, raw: Uint8Array) {
@@ -137,6 +141,17 @@ async function store(s: TenantScope, id: string, eventId: string, raw: Uint8Arra
     after: { connectionId: id },
   });
   return receiptId;
+}
+/** Whoever has the channel, or an owner of the business when that person works here no more. */
+async function personOnDuty(s: TenantScope, channel: { ownerId: string }) {
+  if (await accessOf({ ...s, actor: { type: 'user', id: channel.ownerId } }))
+    return channel.ownerId;
+  const boss = await s.tx.membership.findFirst({
+    where: { role: 'owner', status: 'active', user: { status: 'active' } },
+    orderBy: { id: 'asc' },
+    select: { userId: true },
+  });
+  return boss?.userId ?? channel.ownerId;
 }
 export async function processReceipt(s: TenantScope, connectionId: string, expected?: string) {
   system(s, connectionId);
@@ -167,13 +182,22 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
     content.type === 'text' &&
     (content.body.startsWith('/start ') || messageId.startsWith('button:'))
   ) {
-    const accepted = await botCommand(
-      s,
-      connectionId,
-      sender,
-      content.body,
-      messageId.startsWith('button:'),
-    );
+    // A refused button, for example during an emergency stop, must not hold back the messages of the
+    // customers behind it. What it had begun is taken back; the receipt is done.
+    await tx.$executeRaw`savepoint bot_command`;
+    let accepted = false;
+    try {
+      accepted = await botCommand(
+        s,
+        connectionId,
+        sender,
+        content.body,
+        messageId.startsWith('button:'),
+      );
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      await tx.$executeRaw`rollback to savepoint bot_command`;
+    }
     await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
     await writeAudit(s, {
       action: 'inbox.process',
@@ -197,15 +221,16 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
       ? await tx.contact.findMany({
           where: {
             deletedAt: null,
-            mergedIntoId: null,
             identities: { some: { ...identity, deletedAt: null } },
           },
-          take: 2,
-          select: { id: true, branchId: true },
+          take: 20,
+          select: { id: true, branchId: true, mergedIntoId: true },
         })
       : [];
-    const contactId =
-      matches.length === 1 && matches[0]?.branchId === connection.branchId ? matches[0].id : null;
+    // A merged file stands for the one it went into.
+    const people = new Map(matches.map((m) => [m.mergedIntoId ?? m.id, m.branchId]));
+    const [person] = [...people];
+    const contactId = people.size === 1 && person?.[1] === connection.branchId ? person[0] : null;
     thread = await tx.conversation.create({
       data: {
         businessId,
@@ -213,7 +238,7 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
         sender,
         contactId,
         branchId: connection.branchId,
-        ownerId: connection.ownerId,
+        ownerId: await personOnDuty(s, connection),
         name: event.name || sender,
       },
     });
@@ -306,7 +331,13 @@ export async function conversations(s: TenantScope, term = '') {
 export async function widgetChannel(s: TenantScope, id: string, origin: string) {
   system(s, id);
   const row = await s.tx.channelConnection.findFirst({
-    where: { id, medium: 'web', enabled: true, deletedAt: null },
+    where: {
+      id,
+      medium: 'web',
+      enabled: true,
+      deletedAt: null,
+      business: { status: 'active' },
+    },
     select: { origins: true },
   });
   return !!row && permitsOrigin(origin, row.origins);

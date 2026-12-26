@@ -9,7 +9,7 @@ import { allows } from '@/lib/access';
 import { linkedWork } from '@/lib/crm/sales';
 import { tasks } from '@/lib/crm/tasks';
 import { databaseNow } from '@/lib/db';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { listStaff } from '@/lib/staff/people';
 import {
@@ -32,7 +32,7 @@ export default async function Tasks({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT();
   const query = await searchParams;
   const customer = z.uuid().safeParse(query.customer).data;

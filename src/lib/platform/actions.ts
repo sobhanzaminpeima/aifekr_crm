@@ -30,6 +30,10 @@ export const PLATFORM_ACTIONS = {
   'business.limits': { roles: ['owner', 'finance'], proof: true },
   'business.modules': { roles: ['owner', 'support', 'technical'] },
   'business.note': { roles: ['owner', 'support', 'finance'] },
+  'erasure.view': { roles: ['owner'] },
+  /** Agrees to the wish of an owner. The deletion comes later and from another place. */
+  'business.erase': { roles: ['owner'], proof: true, second: true },
+  'retention.view': { roles: ['owner', 'support', 'finance'] },
   'account.view': { roles: ['owner', 'support'] },
   'account.close': { roles: ['owner', 'support'], proof: true },
   'mass.run': { roles: ['owner'], proof: true },
@@ -48,6 +52,8 @@ export const PLATFORM_ACTIONS = {
   'setting.view': { roles: ['owner', 'technical'] },
   'setting.edit': { roles: ['owner', 'technical'], proof: true },
   'health.view': { roles: ['owner', 'support', 'technical'] },
+  'backup.view': { roles: ['owner', 'technical'] },
+  'jobs.retry': { roles: ['owner', 'technical'], proof: true },
 
   // Support access and security
   'support.view': { roles: ['owner', 'support', 'technical'] },

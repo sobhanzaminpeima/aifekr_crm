@@ -4,7 +4,7 @@ import { ButtonLink, TextLink } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/choice';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { allows } from '@/lib/access';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { messagesOf } from '@/messages';
 import { formatNumber } from '@/lib/text/digits';
@@ -23,7 +23,7 @@ export default async function Imports({
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const id = z.uuid().safeParse((await searchParams).id).data;
   const { why, found } = await look(async (scope, { access }) => {
     const recent = await recentImports(scope);

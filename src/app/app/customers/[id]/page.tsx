@@ -15,7 +15,7 @@ import { actionText } from '@/lib/support/describe';
 import { timeline } from '@/lib/crm/history';
 import { previewMerge } from '@/lib/crm/merge';
 import { zoneOfRegion } from '../../support-access/work';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { ButtonLink } from '@/components/ui/button';
@@ -36,7 +36,7 @@ export default async function Customer({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ saved?: string; before?: string }>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const id = z.uuid().safeParse((await params).id).data;
   if (!id) notFound();
   const before = z.uuid().safeParse((await searchParams).before).data;

@@ -2,7 +2,7 @@ import { teamFeed } from '@/lib/crm/team';
 import { allows } from '@/lib/access';
 import { requireMember } from '@/lib/accounts/server';
 import { getT } from '@/lib/i18n/server';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { overview } from '@/lib/crm/today';
 import { formatDay, dayIn, formatTime } from '@/lib/time';
 import { formatNumber } from '@/lib/text/digits';
@@ -13,7 +13,7 @@ import { Blocked } from './settings/blocked';
 
 export default async function BusinessHomePage() {
   const t = await getT();
-  if (!isForDevelopers()) {
+  if (!isForPilot()) {
     await requireMember();
     return (
       <div className="grid max-w-prose gap-3">

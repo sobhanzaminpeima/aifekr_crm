@@ -4,10 +4,11 @@ import { checkFile } from '@/lib/files/check';
 import { z } from 'zod';
 import { database, withTenant } from '@/lib/db';
 import { hashToken, isToken } from '@/lib/accounts/token';
+import { accounts } from '@/lib/accounts';
 import { visitorAddress } from '@/lib/accounts/address';
 import { countAll, LIMITS } from '@/lib/accounts/limits';
 import { widgetChannel, widgetReceive, widgetHistory, drain } from '@/lib/channels/receipts';
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 
 const schema = z.strictObject({
   businessId: z.uuid(),
@@ -24,7 +25,7 @@ const schema = z.strictObject({
     .optional(),
 });
 export async function POST(request: Request) {
-  if (!isForDevelopers()) return new Response(null, { status: 404 });
+  if (!isForPilot()) return new Response(null, { status: 404 });
   const h = request.headers,
     origin = h.get('origin');
   if (
@@ -39,18 +40,26 @@ export async function POST(request: Request) {
   if (!parsed.success) return new Response(null, { status: 400 });
   const { businessId, id, token, send } = parsed.data;
   const sender = hashToken(JSON.stringify([origin, id, token]));
-  const ip = visitorAddress(h.get('x-forwarded-for'), Number(process.env.CRM_PROXY_HOPS ?? 1));
+  const ip = visitorAddress(h.get('x-forwarded-for'), accounts().proxyHops);
   const limit = await database().withAccounts(({ tx }) =>
     countAll(
       tx,
       [
         { name: 'address', key: hashToken('widget:ip:' + ip + !!send) },
         { name: 'device', key: hashToken('widget:sender:' + sender + !!send) },
+        // One channel cannot fill the storage or the inbox, whatever names and addresses are used.
+        ...(send ? [{ name: 'overall' as const, key: hashToken('widget:channel:' + id) }] : []),
+        ...(send?.upload
+          ? [{ name: 'number' as const, key: hashToken('widget:uploads:' + businessId) }]
+          : []),
       ],
       {
         ...LIMITS,
         address: { max: send ? 120 : 1200, seconds: 60 },
         device: { max: send ? 20 : 80, seconds: 60 },
+        overall: { max: 300, seconds: 60 },
+        // At most 100 MB a day for one business.
+        number: { max: 200, seconds: 24 * 60 * 60 },
       },
     ),
   );
@@ -67,7 +76,7 @@ export async function POST(request: Request) {
         return new Response(null, { status: 403 });
       objectId = createHash('sha256').update(sender).update(send.nonce).update(bytes).digest('hex');
       const store = privateStore();
-      await store.ensureLocal();
+      await store.ready();
       await store.write(businessId + '/inbox/' + id + '/' + objectId, bytes);
     }
     const receipt = await withTenant(ctx, (s) =>

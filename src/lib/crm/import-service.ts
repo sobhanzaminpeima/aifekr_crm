@@ -1,3 +1,4 @@
+import { messagesOf } from '@/messages';
 import { z } from 'zod';
 import { authorize } from '@/lib/access';
 import { writeAudit } from '@/lib/audit';
@@ -151,6 +152,18 @@ export async function importPage(worker: TenantScope, id: string) {
     for (const row of matches) seen.add(row.value);
   }
   const skipped: string[] = [];
+  const { region } = await tx.business.findUniqueOrThrow({
+    where: { id: businessId },
+    select: { region: true },
+  });
+  const labels = messagesOf[region === 'iran' ? 'fa' : 'en'].crm.columns;
+  /** The columns without a field of their own stay readable: as a note, one line for each. */
+  const noteOf = ({ note, details }: (typeof pending)[number]) => {
+    const lines = Object.entries(details ?? {}).map(
+      ([name, value]) => `${labels[name as keyof typeof labels]}: ${value}`,
+    );
+    return [note, lines.join('\n').slice(0, 4000)].filter((text): text is string => !!text?.trim());
+  };
   const rows = pending.filter((row) => {
     const keys = [...row.emails, ...row.phones];
     if (batch.policy === 'skip' && keys.some((k) => seen.has(k))) {
@@ -182,9 +195,13 @@ export async function importPage(worker: TenantScope, id: string) {
     await tx.contactActivity.createMany({
       data: rows.flatMap((r) => [
         { businessId, contactId: r.id, actorId: ownerId, action: 'create', note: null },
-        ...(r.note
-          ? [{ businessId, contactId: r.id, actorId: ownerId, action: 'note', note: r.note }]
-          : []),
+        ...noteOf(r).map((note) => ({
+          businessId,
+          contactId: r.id,
+          actorId: ownerId,
+          action: 'note',
+          note,
+        })),
       ]),
     });
     await tx.$executeRaw`update "ContactImportRow" set "contactId"="id",state='added' where "importId"=${id}::uuid and id=any(${rows.map((r) => r.id)}::uuid[]) and state='ready'`;
@@ -238,7 +255,8 @@ export async function undoImport(
    exists(select from "CustomerEntry" e where e."contactId"=c.id) or
    exists(select from "CustomerFile" f where f."contactId"=c.id) or
    exists(select from "Contact" p where p."companyId"=c.id) or
-   (select count(*) from "ContactActivity" a where a."contactId"=c.id)<>(case when r.data?'note' then 2 else 1 end)
+   (select count(*) from "ContactActivity" a where a."contactId"=c.id)<>1+(case when r.data?'note' then 1 else 0 end)
+    +(case when coalesce(r.data->'details','{}'::jsonb)<>'{}'::jsonb then 1 else 0 end)
   )) as blocked`;
   if (invalid[0]?.blocked) throw new AppError('crm.conflict');
   const now = await databaseNow(tx);

@@ -157,6 +157,7 @@ export const support = {
     task: { create: 'Task created', complete: 'Task completed' },
     agent: {
       feedback: 'Saved pilot feedback',
+      weekly: 'The weekly report was switched on or off',
       install: 'Applied industry template',
       clearSample: 'Cleared practice example',
       link: 'Changed Telegram link',
@@ -183,6 +184,7 @@ export const support = {
     },
     contact: {
       backup: 'Created a customer backup',
+      recover: 'Customers came back from a backup',
       define: 'Created record type',
       entry: 'Created custom entry',
       revise: 'Updated custom entry',
@@ -221,6 +223,12 @@ export const support = {
       plan: 'The plan of the business was changed',
       limits: 'A limit of the business was changed',
       modules: 'The platform switched a part on or off',
+      copy: 'A backup copy of the business was saved',
+      exportAsked: 'A full export was requested',
+      exportRead: 'A full export was downloaded',
+      eraseAsked: 'Deleting all data was requested',
+      eraseCancelled: 'The request to delete was taken back',
+      erase: 'The platform agreed to delete after the waiting time',
     },
     module: { switch: 'A part of the program was switched on or off' },
     flag: { choose: 'A trial feature was switched on or off' },

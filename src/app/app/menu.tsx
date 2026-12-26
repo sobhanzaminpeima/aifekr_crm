@@ -1,4 +1,4 @@
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { House, UsersRound, Columns3, CalendarCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
@@ -71,7 +71,7 @@ export function menuOf(
       items: [
         { href: '/app', label: t('ui.nav.today'), icon: <House aria-hidden /> },
         ...seen
-          .filter((entry) => entry.group === 'main' && isForDevelopers())
+          .filter((entry) => entry.group === 'main' && isForPilot())
           .map(({ href, label, icon }) => ({ href, label: label(t), icon })),
       ],
     },

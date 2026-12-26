@@ -82,7 +82,10 @@ export function startScheduler(options: SchedulerOptions) {
       open.map(async ({ queue }): Promise<QueueCounts> => {
         const now = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed');
         const { waiting = 0, active = 0, delayed = 0, failed = 0 } = now;
-        return { name: queue.name, waiting, active, delayed, failed };
+        const since = Date.now() - 24 * 60 * 60 * 1000;
+        const last = failed > 0 ? await queue.getFailed(0, 99) : [];
+        const failedToday = last.filter((job) => (job.finishedOn ?? 0) > since).length;
+        return { name: queue.name, waiting, active, delayed, failed, failedToday };
       }),
     );
     await redis.set(queueCountsKey(prefix), JSON.stringify(counts), 'EX', COUNTS_EXPIRE_SECONDS);

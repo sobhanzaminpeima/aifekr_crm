@@ -1,4 +1,4 @@
-import { isForDevelopers } from '@/lib/developer';
+import { isForPilot } from '@/lib/developer';
 import { notFound } from 'next/navigation';
 import { allows, authorize } from '@/lib/access';
 import { ButtonLink } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Blocked } from '../../settings/blocked';
 import { saveCustomer } from '../actions';
 
 export default async function AddCustomer() {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT();
   const { why, found } = await look(async (scope, member) => {
     await authorize(scope, 'customer.view');

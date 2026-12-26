@@ -42,6 +42,9 @@ const PLATFORM_TABLES = [
   'platformSession',
   'platformStaff',
   'platformStep',
+  'operationReport',
+  'operationIncident',
+  'operationError',
 ] as const;
 const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES, ...PLATFORM_TABLES];
 
@@ -324,6 +327,18 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
         select "businessId"::text as id
         from businesses_to_rewrap(${masterKeyId}, ${after ?? null}::uuid, 100)`;
       return rows.map((row) => row.id);
+    },
+
+    /** For the daily work of the worker: ids of the active businesses, in order, after one of them. */
+    async activeBusinesses(after: string | undefined, limit: number): Promise<string[]> {
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        select "businessId"::text as id from active_businesses(${after ?? null}::uuid, ${limit}::int)`;
+      return rows.map((row) => row.id);
+    },
+
+    /** Counts an unexpected error. Both are names of our own code, never a text of the error. */
+    async recordError(source: string, code: string): Promise<void> {
+      await prisma.$queryRaw`select record_error(${source}, ${code})::text as done`;
     },
 
     /** Fails when the database does not answer. */

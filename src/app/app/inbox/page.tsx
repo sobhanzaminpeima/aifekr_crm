@@ -11,9 +11,10 @@ import { TextLink } from '@/components/ui/button';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { SelectField, TextField } from '@/components/ui/text-field';
 import { Checkbox } from '@/components/ui/choice';
+import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { allows } from '@/lib/access';
-import { isForDevelopers } from '@/lib/developer';
+import { isForDevelopers, isForPilot } from '@/lib/developer';
 import { connections, conversations } from '@/lib/channels/receipts';
 import { readThread } from '@/lib/channels/delivery';
 import { look } from '../settings/work';
@@ -31,14 +32,20 @@ export default async function Inbox({
     hours?: string;
   }>;
 }) {
-  if (!isForDevelopers()) notFound();
+  if (!isForPilot()) notFound();
   const t = await getT(),
     q = await searchParams;
   const { why, found } = await look(async (s, { access }) => {
     const rows = await conversations(s, typeof q.q === 'string' ? q.q.slice(0, 90).trim() : '');
-    const selected = rows.find((r) => r.id === q.id);
+    // An older conversation than those of the list opens by its link too.
+    const selected = z.uuid().safeParse(q.id).success ? { id: q.id! } : null;
     const manage = allows(access, 'channel.connect');
-    const thread = selected ? await readThread(s, selected.id) : null;
+    const thread = selected
+      ? await readThread(s, selected.id).catch((error) => {
+          if (error instanceof AppError && error.code === 'not_found') return null;
+          throw error;
+        })
+      : null;
     return {
       tip:
         thread &&
@@ -113,32 +120,36 @@ export default async function Inbox({
                 </p>
               </div>
             ))}
-            <p>{t('crm.sandbox')}</p>
-            <Form action={submitInbox.bind(null, business, 'channel')}>
-              <SelectField
-                name="medium"
-                label={t('crm.medium')}
-                options={[
-                  { value: 'telegram', label: t('crm.telegram') },
-                  { value: 'sms', label: t('crm.smsChannel') },
-                  { value: 'email', label: t('crm.emailChannel') },
-                ]}
-              />
-              <TextField label={t('crm.chatLabel')} name="label" required maxLength={90} />
-              <SelectField
-                label={t('crm.branch')}
-                name="branchId"
-                required
-                options={branches.map((b) => ({ value: b.id, label: b.name }))}
-              />
-              <TextField
-                name="token"
-                label={t('crm.botKey')}
-                kind="password"
-                autoComplete="new-password"
-              />
-              <SubmitButton>{t('crm.setup')}</SubmitButton>
-            </Form>
+            {isForDevelopers() && (
+              <>
+                <p>{t('crm.sandbox')}</p>
+                <Form action={submitInbox.bind(null, business, 'channel')}>
+                  <SelectField
+                    name="medium"
+                    label={t('crm.medium')}
+                    options={[
+                      { value: 'telegram', label: t('crm.telegram') },
+                      { value: 'sms', label: t('crm.smsChannel') },
+                      { value: 'email', label: t('crm.emailChannel') },
+                    ]}
+                  />
+                  <TextField label={t('crm.chatLabel')} name="label" required maxLength={90} />
+                  <SelectField
+                    label={t('crm.branch')}
+                    name="branchId"
+                    required
+                    options={branches.map((b) => ({ value: b.id, label: b.name }))}
+                  />
+                  <TextField
+                    name="token"
+                    label={t('crm.botKey')}
+                    kind="password"
+                    autoComplete="new-password"
+                  />
+                  <SubmitButton>{t('crm.setup')}</SubmitButton>
+                </Form>
+              </>
+            )}
           </div>
         </details>
       )}
@@ -363,7 +374,7 @@ export default async function Inbox({
                             : t('crm.failedSend')}
                   </small>
                 )}
-                {edit && m.status === 'failed' && !thread.optedOut && (
+                {edit && ['failed', 'unknown'].includes(m.status) && !thread.optedOut && (
                   <Form action={submitInbox.bind(null, business, 'resend')}>
                     <input type="hidden" name="id" value={thread.id} />
                     <input type="hidden" name="message" value={m.id} />

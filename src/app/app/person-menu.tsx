@@ -2,6 +2,7 @@
 
 import { ArrowLeftRight, CircleUserRound, LogOut } from 'lucide-react';
 import { signOut } from '@/app/signin/actions';
+import { dropAllDrafts } from '@/components/ui/draft';
 import { IconButton } from '@/components/ui/icon-button';
 import { Menu } from '@/components/ui/menu';
 import { useToast } from '@/components/ui/toast';
@@ -25,6 +26,7 @@ export function PersonMenu({ label, hasNews, account, change, leave }: PersonMen
   const [busy, start] = useTransition();
   const leaveNow = () =>
     start(async () => {
+      dropAllDrafts();
       try {
         await signOut();
       } catch (error) {

@@ -56,5 +56,13 @@ export function restoreDraft(name: string, form: HTMLFormElement) {
   }
 }
 
+/** At the sign-out: the next person of this tab must not find what was typed. */
+export const dropAllDrafts = () =>
+  quietly(() => {
+    for (const key of Object.keys(sessionStorage)) {
+      if (key.startsWith(storageKey(''))) sessionStorage.removeItem(key);
+    }
+  });
+
 export const dropDraft = (name: string) =>
   quietly(() => sessionStorage.removeItem(storageKey(name)));
