@@ -55,6 +55,7 @@ Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/pla
 | --- | --- | --- | --- |
 | Master key | AES-256-GCM, wraps the others | settings of the server, password manager, paper in the safe | once a year, and at once when somebody with access leaves or it may be known |
 | Key of each business, and of our own people | AES-256-GCM | database, wrapped | with the master key |
+| Merchant id of a business | AES-256-GCM with the key of that business | database, sealed; only the last four signs are shown | when an owner enters a new one, after a fresh proof |
 | Keyed hashes of numbers and codes | HMAC-SHA256 | derived from the master key | with it |
 | Passwords | Argon2id, 19 MB, 2 passes | database, only the hash | when the person changes it |
 | Copies of the platform | age, X25519 or the post-quantum kind | public part with the program that writes; secret part with the checker (on the same server, or better on another one), password manager and safe | once a year; the old one stays 14 months |
@@ -68,6 +69,7 @@ A key is made by `ops/pilot/setup.mjs` or `age-keygen`, used only for the row in
 | --- | --- | --- |
 | web, worker | PostgreSQL, Redis, storage | inside, not public |
 | web | `api.pwnedpasswords.com` | first 5 signs of a hash, never the password |
+| web, worker | `payment.zarinpal.com`, or `sandbox.zarinpal.com` | online payment, **off** unless `CRM_ZARINPAL` says so; merchant id and name of that business, amount and number, no name or phone of the buyer |
 | web | a public https page that somebody typed | knowledge of an agent; only public IPv4, pinned address, no redirect, limits on size and time |
 | worker | the address of the alerts | signed, no content of customers |
 | worker | `api.openai.com`, `api.anthropic.com`, Telegram, a sender of SMS | **not connected**; needs the owner's yes |
