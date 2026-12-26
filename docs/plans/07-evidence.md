@@ -15,7 +15,7 @@
 | A deleted customer list comes back from the business's own copy while another keeps working unchanged | pass | `pilot.test.ts`: "brings back a deleted list while another business keeps working unchanged". Measured also with 50,000 deleted customers: 13 s. |
 | A restore sends no message, payment or agent action | pass | `after-restore.test.ts` puts one row into every way of waiting and lets the guard run: "does nothing by itself that waited at the moment of the copy". `tests/unit/after-restore.test.ts` fails when a new table with a status is not considered. On the rehearsal 5 waiting events became *failed, held back*, 2 that were planned for a later day stayed, 0 sessions stayed open. |
 | Load target reached, breaking point reported | pass | See "Load". |
-| The weekly restore test runs by itself, a damaged copy raises an alert | pass | One bit of a copy was changed: the test failed with `checksum`, the incident opened 9 s later, went to `/admin` and to the outside receiver with a valid signature, and closed by itself after the repair. The test opens the copy on a database server of its own, compares counts and money, opens 20 files and signs in once: 2 s here. On a new server the first test ran by itself 10 minutes after the start. |
+| The weekly restore test runs by itself, a damaged copy raises an alert | pass | One bit of a copy was changed: the test failed with `checksum`, the incident opened within half a minute, went to `/admin` and to the outside receiver with a valid signature, and closed by itself after the repair. The test opens the copy on a database server of its own, compares counts and money, opens 20 files and signs in once: 2 s here. On a new server the first test ran by itself 10 minutes after the start. |
 | Every number of the weekly report equals an independent query, a weak week is not shown as a success | pass | `pilot.test.ts`: "equal a separate count, at the edges of the week too" and "tell a weak week as weak, once, and not to those who turned it off". |
 
 ## Load
@@ -32,7 +32,7 @@ The limit of this small machine is about **125 requests a second**; the target n
 
 **One website and the worker killed under load:** with 300 sign-ins a minute and 700 active people, `kill -9` on the worker with 40 exports in the queue and 5 seconds later on one website. Of 3,314 requests the 2 that were under way in that website broke off (0.06 %, the limit is 0.1 %), 95 % came under 199 ms, nobody was signed out, and both were back by themselves. The export that the worker had in its hands was taken up again 15 minutes later, when its reservation ended: 40 of 40 done, one copy for each business, none twice.
 
-**A large business.** With 512 MB for each program: a copy of 100,000 customers 3.8 s, a full export 5.7 s, a restore of 50,000 deleted customers 13 s. Tested up to 50,000 for the restore.
+**A large business.** With 512 MB for each program: a copy of 100,000 customers 3.8 s, a full export 5.7 s, a restore of 50,000 archived customers 5 s and of 50,000 that were removed for good 13 s. Tested up to 50,000 for the restore.
 
 ## Restore, tried on purpose in bad ways
 | What was done | What happened |
@@ -41,14 +41,17 @@ The limit of this small machine is about **125 requests a second**; the target n
 | One piece of the changes was taken away | The restore refuses and says that only the copy itself can be restored, by its name. With the piece back, the same command goes on. |
 | One old copy by its name | 26 s, the state of that copy. |
 | 21 files were made after the last hourly copy of the files | The command counts and names them. |
+| The whole computer was restarted while the pilot ran (not planned) | All rows and all 1,000 open sessions were there. The websites, the worker and the copies came back by themselves, opened the alerts for what was late, and closed them within a minute. |
 | `take-over` on the restored server | It writes the copies from then on, begins with a new whole one, and the old server stopped writing within a minute. |
 
-This rehearsal found two faults that no unit test had shown, both repaired and now tested on a real PostgreSQL: on a new server the changes did not arrive because the place in the row of changes was asked about wrongly, while the part still called itself healthy; and in the first minutes after a take-over the weekly test called "nothing to test yet" a failure.
+This rehearsal found two faults that no unit test had shown, both repaired and tested since: on a new server the changes did not arrive because the place in the row of changes was asked about wrongly, while the part still called itself healthy; and in the first minutes after a take-over the weekly test called "nothing to test yet" a failure.
+
+GitHub's slower computer found a third one: taking back an import of 10,000 rows right after it could compare every row with every other one and run into the time limit. It is repaired, and a test now makes that state on purpose. After the load and take-over rehearsals only this repair, the same one in the restore of a customer list, and the new build of `age` (below) came into the images. Installation, release, rollback, restore and the damaged copy were tried again with them, the load was not.
 
 ## Reviews and security
-- Two independent reviews by a second Claude without the history of this work: one of the product, one of operation and restore. All critical and high findings are repaired and have a test. Details and open points are only in the private notes.
+- Two independent reviews by a second Claude without the history of this work: one of the product, one of operation and restore. All critical and high findings are repaired. Details and open points are only in the private notes.
 - OWASP ASVS 5.0, levels 1 and 2, line by line: 253 lines, 153 met, 67 do not apply, 23 can only be shown on a real server, 10 not met. The 10 are accepted or need an owner's decision; they are in the private notes.
-- `npm audit`: 0 known weaknesses. The images are scanned in CI, not here.
+- `npm audit`: 0 known weaknesses. CI scans the images, the code and every commit for secrets, all green at 3155b6a. It found one known weakness in the package of `age`; the program is compiled in our own image since then.
 - **Not done:** a penetration test by an outside company.
 
 ## Screens
