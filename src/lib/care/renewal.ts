@@ -8,6 +8,7 @@ export type Line = {
   before: bigint;
   currency: string | null;
 };
+export type Sum = { currency: string; amount: bigint };
 export type Renewal = {
   /** Businesses that paid at the first moment. */
   start: number;
@@ -16,9 +17,9 @@ export type Renewal = {
   /** In percent with one digit. null: nobody paid at the start. */
   rate: number | null;
   /** What the ones who left had paid in a month, for each currency. */
-  lost: { currency: string; amount: bigint }[];
+  lost: Sum[];
   /** What the ones who stayed pay at the end. */
-  income: { currency: string; amount: bigint }[];
+  income: Sum[];
 };
 
 /**

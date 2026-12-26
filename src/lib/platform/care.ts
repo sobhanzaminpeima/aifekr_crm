@@ -98,7 +98,7 @@ export type Week = {
   activated: number;
   active: number;
   risk: number;
-  left: number;
+  gone: number;
   back: number;
 };
 /** The last weeks, the newest first. The week that runs now is the first of them. */
@@ -124,7 +124,7 @@ export async function weeksOf({ tx }: PlatformScope, now: Date, count = 6): Prom
         (select count(*) from health where ("data"->>'activeDays')::int > 0)::int as "active",
         (select count(*) from health where "data"->>'colour' = 'red')::int as "risk",
         (select count(distinct "businessId") from lines
-          where "createdAt" >= ${start} and "before" > 0 and "monthly" = 0)::int as "left",
+          where "createdAt" >= ${start} and "before" > 0 and "monthly" = 0)::int as "gone",
         (select count(distinct l."businessId") from lines l
           where l."createdAt" >= ${start} and l."before" = 0 and l."monthly" > 0
             and exists (select from lines o where o."businessId" = l."businessId"
@@ -204,15 +204,18 @@ export async function todayOf(scope: PlatformScope) {
       createdAt: Date;
       monthly: bigint;
       health: unknown;
+      ownFa: string | null;
+      ownEn: string | null;
     }[]
   >`
     select t."id"::text, t."businessId"::text, b."name", b."region"::text, r."name" as "reseller",
-      t."journey", t."data", t."why", t."createdAt",
+      t."journey", t."data", t."why", t."createdAt", j."textFa" as "ownFa", j."textEn" as "ownEn",
       coalesce((select e."monthly" from "SubscriptionEvent" e where e."businessId" = b."id"
         order by e."createdAt" desc, e."id" desc limit 1), 0)::bigint as "monthly",
       (select s."data" from "BusinessSignal" s where s."businessId" = b."id" and s."kind" = 'health'
         order by s."day" desc limit 1) as "health"
     from "CareTouch" t join "Business" b on b."id" = t."businessId"
+      join "CareJourney" j on j."code" = t."journey"
       left join "Reseller" r on r."id" = b."resellerId"
     where t."state" = 'proposed' and t."expiresAt" > now() and b."status" = 'active'
     order by t."priority" desc, t."id" limit ${TODAY_SHOWN}`;
@@ -225,6 +228,8 @@ export async function todayOf(scope: PlatformScope) {
         ...row,
         journey: row.journey,
         data: kept.parse(row.data),
+        /** The words of the owner of the platform instead of the usual text. */
+        own: row.region === 'iran' ? row.ownFa : row.ownEn,
         why: whySchema.parse(row.why),
         health,
         advice: advise({ health, monthly: row.monthly, bigFrom, result: results[row.journey] }),
@@ -254,6 +259,7 @@ export async function readCare(scope: PlatformScope) {
   });
   return {
     today: await todayOf(scope),
+    giftUnits: (await careRules(scope)).giftUnits,
     weeks: await weeksOf(scope, now),
     months,
     reasons: reasons
@@ -270,6 +276,8 @@ export async function readRenewals(scope: PlatformScope, by: RenewalGroup, month
   const shown = month && month < thisMonth ? month : addMonths(thisMonth, -1, CALENDAR);
   return {
     month: periodDays(shown, 'month', CALENDAR).from,
+    /** The last year, for the choice of the month. */
+    months: Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, -1 - i, CALENDAR)),
     ...(await renewals(scope, shown, by)),
   };
 }
@@ -476,7 +484,7 @@ export async function retentionDay(platform: Platform): Promise<void> {
             waiting: today.length,
             calls: today.filter(({ advice }) => advice.action === 'call').length,
             risk: week!.risk,
-            left: week!.left,
+            gone: week!.gone,
           },
         },
       ],

@@ -475,7 +475,7 @@ describe('the numbers of /admin', () => {
       const found = await owner.query(`select
         (select count(*)::int from "Business" where "createdAt" >= ${from}) as fresh,
         (select count(*)::int from (select 1 from "SubscriptionEvent" where before > 0 and monthly = 0
-          and "createdAt" >= ${from} group by "businessId") x) as "left"`);
+          and "createdAt" >= ${from} group by "businessId") x) as "gone"`);
       for (const name of ['Business', 'SubscriptionEvent'])
         await owner.query(`alter table "${name}" force row level security`);
       return found;
@@ -498,7 +498,7 @@ describe('the numbers of /admin', () => {
     await retentionDay(platform);
     const { rows } = await owner.query(`select data from "PlatformBrief" where kind = 'retention'`);
     expect(rows).toHaveLength(1);
-    expect(Object.keys(rows[0].data).toSorted()).toEqual(['calls', 'left', 'risk', 'waiting']);
+    expect(Object.keys(rows[0].data).toSorted()).toEqual(['calls', 'gone', 'risk', 'waiting']);
     expect((await owner.query(`select count(*)::int as n from "CareTouch"`)).rows).toEqual(
       before.rows,
     );

@@ -25,6 +25,12 @@ const LINKS = {
   welcome: ['/help', 'pilot.help'],
   weekly: ['/app/pilot', 'agents.pilot'],
   weekly_weak: ['/app/pilot', 'agents.pilot'],
+  weekly_saved: ['/app/pilot', 'agents.pilot'],
+  first_steps_channel: ['/help', 'pilot.help'],
+  use_falls: ['/app/settings/messages', 'provider.messages.title'],
+  sorry_late: ['/app/settings/messages', 'provider.messages.title'],
+  sorry_answers: ['/app/settings/messages', 'provider.messages.title'],
+  care_note: ['/app/settings/messages', 'provider.messages.title'],
   passkey_suspicious: ['/app/account/passkeys', 'security.passkeys.title'],
 } as const;
 const linkOf = (kind: string) =>

@@ -1,6 +1,6 @@
 import { one, wayOf, type Query } from '@/app/admin/(work)/businesses/pages';
 import { ThreadList } from '@/components/talk/thread';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonLink, TextLink } from '@/components/ui/button';
 import { CursorNav } from '@/components/ui/cursor-nav';
 import { EmptyState } from '@/components/ui/states';
 import { placeOfBusiness } from '@/lib/billing/rules';
@@ -34,6 +34,9 @@ export default async function SupportMessagesPage({ searchParams }: { searchPara
         <div className="grid max-w-prose gap-1">
           <h1 className="text-xl">{t('provider.messages.title')}</h1>
           <p className="text-secondary">{t('provider.messages.text')}</p>
+          <p>
+            <TextLink href={`${MESSAGES}/choices`}>{t('care.choices.link')}</TextLink>
+          </p>
         </div>
         {rows.length > 0 && write}
       </header>
