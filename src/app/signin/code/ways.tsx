@@ -1,3 +1,4 @@
+import { siteBrand } from '@/lib/resellers/site';
 import { TextLink } from '@/components/ui/button';
 import { withNext } from '@/lib/accounts/redirect';
 import { getT } from '@/lib/i18n/server';
@@ -14,9 +15,8 @@ type Way = (typeof WAYS)[number][0];
 /** Links to the other ways of signing in. The same for everybody, before anybody is known. */
 export async function Ways({ next, here }: { next: string; here: Way }) {
   const t = await getT();
-  const others = WAYS.filter(
-    ([way]) => way !== here && (way !== 'passkey' || security().passkeysPossible),
-  );
+  const hasPasskeys = security().passkeysPossible && !(await siteBrand());
+  const others = WAYS.filter(([way]) => way !== here && (way !== 'passkey' || hasPasskeys));
   return (
     <nav aria-label={t('security.ways.label')} className="border-t border-border pt-4">
       <ul className="grid gap-1 text-sm">

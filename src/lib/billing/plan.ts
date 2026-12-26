@@ -103,6 +103,7 @@ async function writeInvoice(s: TenantScope, price: Price, period: Period) {
 
 /** What a choice means, before anybody presses anything. */
 export async function preview(s: TenantScope, priceId: string) {
+  await requireDirect(s);
   const sub = await subscriptionOf(s);
   const price = await offer(s, sub, priceId);
   const now = await moment(s);
@@ -442,6 +443,8 @@ async function current(s: TenantScope, price: Price): Promise<Price> {
 export async function billingOverview(s: TenantScope) {
   await startReading(s, 'subscription.view');
   const { region } = await placeOfBusiness(s);
+  // A customer of a reseller buys nothing here.
+  const isDirect = !(await providerOf(s));
   const sub = await s.tx.subscription.findUnique({
     where: { businessId: s.businessId },
     include: { price: true, plan: true },
@@ -491,11 +494,16 @@ export async function billingOverview(s: TenantScope) {
     refundable,
     lastDay: paidUntil && sub?.endsAt && paidUntil > sub.endsAt ? paidUntil : (sub?.endsAt ?? null),
     isRunning: sub ? isRunning(sub, now) && !sub.plan.isDefault : false,
-    items: await s.tx.saleItem.findMany({
-      where: { region, retiredAt: null },
-      orderBy: { amount: 'asc' },
-    }),
+    /** False: a reseller serves this business, and sells to it. */
+    isDirect,
+    items: isDirect
+      ? await s.tx.saleItem.findMany({
+          where: { region, retiredAt: null },
+          orderBy: { amount: 'asc' },
+        })
+      : [],
     canTry:
+      isDirect &&
       !!sub &&
       !sub.trialUsedAt &&
       !sub.planPriceId &&

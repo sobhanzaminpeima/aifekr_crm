@@ -1,3 +1,4 @@
+import { siteBrand } from '@/lib/resellers/site';
 import { redirect } from 'next/navigation';
 import { Step } from '@/components/shell/step';
 import { insidePath, withNext } from '@/lib/accounts/redirect';
@@ -13,7 +14,7 @@ type Props = { searchParams: Promise<{ next?: string | string[] }> };
 export default async function PasskeyPage({ searchParams }: Props) {
   const next = insidePath((await searchParams).next);
   if (await signedIn()) redirect(next);
-  if (!security().passkeysPossible) redirect(withNext('/signin', next));
+  if (!security().passkeysPossible || (await siteBrand())) redirect(withNext('/signin', next));
   const t = await getT();
   const { start, cancelled, unsupported } = (await getMessages()).security.passkeyStep;
   return (

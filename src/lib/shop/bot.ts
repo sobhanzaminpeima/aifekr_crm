@@ -3,7 +3,7 @@ import { accessOf } from '@/lib/access';
 import { raiseAlert } from '@/lib/alerts';
 import { modulesOn } from '@/lib/business/modules';
 import { databaseNow, type TenantScope } from '@/lib/db';
-import { parseEnv } from '@/lib/env';
+import { addressFor } from '@/lib/resellers/provider';
 import { AppError } from '@/lib/errors';
 import type { Translate } from '@/lib/i18n/translate';
 import { formatMoney, type CurrencyCode } from '@/lib/money';
@@ -729,7 +729,7 @@ async function showCheck(turn: Turn, before?: bigint) {
 }
 
 const payLink = ({ scope }: Turn, token: string) =>
-  new URL(`/pay/${scope.businessId}/${token}`, parseEnv(process.env).CRM_APP_URL).href;
+  addressFor(scope, `/pay/${scope.businessId}/${token}`);
 
 /** From the cart to an order that holds its goods. Nothing is ordered at a total that was not shown. */
 async function placeCart(turn: Turn, seen: bigint) {
@@ -792,7 +792,7 @@ async function placeCart(turn: Turn, seen: bigint) {
         ? [
             t('shopBot.payUntil', { count: minutes }),
             t('shopBot.payHere'),
-            payLink(turn, link.token),
+            await payLink(turn, link.token),
           ]
         : [t('shopBot.payByHand')]),
     ),
@@ -890,7 +890,7 @@ async function payAgain(turn: Turn, id: string) {
     joined(
       t('shopBot.total', { amount: money(openOf(order)) }),
       t('shopBot.payHere'),
-      payLink(turn, token),
+      await payLink(turn, token),
     ),
     [button(t('shopBot.seeOrder'), `order:${id}`), toMenu(turn)],
     2,

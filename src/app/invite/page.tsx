@@ -6,12 +6,16 @@ import { requireSignedIn } from '@/lib/accounts/server';
 import { database } from '@/lib/db';
 import { getMessages, getT } from '@/lib/i18n/server';
 import { myInvitations } from '@/lib/staff/accept';
+import { servedHere } from '@/lib/resellers/site';
 import { InvitationList } from './invitation-list';
 
 export default async function InvitePage() {
   const { userId } = await requireSignedIn();
   const [t, { staff }] = await Promise.all([getT(), getMessages()]);
-  const invitations = await myInvitations(database(), userId);
+  const invitations = await servedHere(
+    await myInvitations(database(), userId),
+    ({ businessId }) => businessId,
+  );
   const isEmpty = invitations.length === 0;
   const names = new Intl.ListFormat(t.locale, { type: 'conjunction' });
   return (

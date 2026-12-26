@@ -182,7 +182,7 @@ export async function createLink(business: string, data: FormData): Promise<Link
     if (amount === 0n) throw new FieldProblem('amount', 'shop.problems.amount');
     const link = await makeLink(scope, { ...read.revision(), amount });
     made = {
-      url: payAddress(scope.businessId, link.token),
+      url: await payAddress(scope, link.token),
       amount: formatMoney({ amount: link.amount, currency }, t),
     };
   });
@@ -200,7 +200,7 @@ export async function createOrderLink(business: string, data: FormData): Promise
       select: { amount: true, currency: true },
     });
     made = {
-      url: payAddress(scope.businessId, link.token),
+      url: await payAddress(scope, link.token),
       amount: formatMoney({ amount, currency: currencyOf(currency) }, t),
     };
   });

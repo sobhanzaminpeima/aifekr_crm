@@ -90,7 +90,7 @@ export const security = {
     access_closed: 'Your access to "{business}" was closed.',
     ownership_received: 'You are now an owner of "{business}".',
     support_requested:
-      '{person} of AI Fekr support asks for access to “{business}” to help. Nothing is visible until you allow it.',
+      '{person} of the support team asks for access to “{business}” to help. Nothing is visible until you allow it.',
     support_ended: 'The access of support to “{business}” was closed.',
     business_suspended:
       '“{business}” was suspended, and nobody has access to it now. Its data stays. Please contact support.',

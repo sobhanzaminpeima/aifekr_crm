@@ -204,6 +204,8 @@ function pageOf(id: string): string {
     announcements: ids.announcement,
     mass: ids.mass,
     support: ids.access,
+    messages: ids.thread,
+    resellers: ids.reseller,
   };
   return page
     .replace(/^app|\/page$/g, '')

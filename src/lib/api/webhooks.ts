@@ -278,7 +278,7 @@ export async function deliver(run: Run, id: string, signal: AbortSignal, send: P
     signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
     headers: {
       'content-type': 'application/json',
-      'user-agent': 'AIFekr-CRM-Webhook/1',
+      'user-agent': 'CRM-Webhook/1',
       'x-crm-event': job.type,
       // The same for every try: whoever has seen it already does nothing again.
       'x-crm-delivery': id,

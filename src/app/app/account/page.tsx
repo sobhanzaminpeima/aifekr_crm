@@ -1,3 +1,5 @@
+import { partnershipOf } from '@/lib/resellers/server';
+import { siteBrand } from '@/lib/resellers/site';
 import { ChevronLeft } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { SubmitButton } from '@/components/ui/form';
@@ -16,10 +18,14 @@ import { self } from './work';
 export default async function AccountPage() {
   const person = await self();
   const { account, phoneChanges } = security();
-  const [t, all, waiting] = await Promise.all([
+  const [t, all, waiting, partnership] = await Promise.all([
     getT(),
     account.overview(person),
     phoneChanges.waiting(person.userId),
+    // On the domain of a reseller the panel is not there.
+    process.env.CRM_PARTNER_DATABASE_URL && !(await siteBrand())
+      ? partnershipOf(person.userId)
+      : null,
   ]);
   const count = (n: number) =>
     n > 0 ? t('security.account.count', { count: n }) : t('security.account.none');
@@ -46,6 +52,9 @@ export default async function AccountPage() {
         <Badge tone="info">{t('security.account.unread', { count: all.unread })}</Badge>
       ),
     ],
+    ...(partnership
+      ? [['/partner/enter', t('partner.enter.link'), partnership.name] as [string, string, string]]
+      : []),
   ];
   return (
     <div className="grid max-w-2xl gap-8">

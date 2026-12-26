@@ -1,3 +1,4 @@
+import { siteBrand } from '@/lib/resellers/site';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/states';
 import { DateText } from '@/components/ui/values';
@@ -13,7 +14,8 @@ import { AddPasskey } from './add-passkey';
 
 export default async function PasskeysPage() {
   const person = await self();
-  const { account, passkeysPossible } = security();
+  const { account, ...tools } = security();
+  const passkeysPossible = tools.passkeysPossible && !(await siteBrand());
   const [t, messages, passkeys, { authenticator }] = await Promise.all([
     getT(),
     getMessages(),

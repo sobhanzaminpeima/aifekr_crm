@@ -9,6 +9,8 @@ import { supportContact } from '@/lib/announcements/contact';
 import { database, withTenant } from '@/lib/db';
 import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
+import { ProviderContact } from '@/app/app/settings/provider/contact';
+import { servedHere, siteBrand } from '@/lib/resellers/site';
 import { BusinessList } from './business-list';
 import { SignOutButton } from '../sign-out-button';
 
@@ -17,11 +19,15 @@ type Props = { searchParams: Promise<{ next?: string | string[] }> };
 export default async function BusinessPage({ searchParams }: Props) {
   const next = insidePath((await searchParams).next);
   const { userId } = await requireSignedIn();
-  const businesses = await accounts().businessesOf(userId);
-  const invitations = await database().invitationsOf(userId);
+  const businesses = await servedHere(await accounts().businessesOf(userId), ({ id }) => id);
+  const invitations = await servedHere(
+    await database().invitationsOf(userId),
+    ({ businessId }) => businessId,
+  );
+  const site = await siteBrand();
   const isEmpty = businesses.length === 0;
   // Nothing to choose here, so go on to the first business.
-  if (isEmpty && invitations.length === 0) redirect('/signin/new-business');
+  if (isEmpty && invitations.length === 0 && !site) redirect('/signin/new-business');
   const t = await getT();
   // Somebody whose business is suspended learns here whom to ask.
   const shut = businesses.find(({ isOpen }) => !isOpen);
@@ -35,7 +41,11 @@ export default async function BusinessPage({ searchParams }: Props) {
     <Step
       moved
       title={t(isEmpty ? 'signin.noneTitle' : 'signin.chooseTitle')}
-      text={t(isEmpty ? 'business.start.invitedText' : 'signin.chooseText')}
+      text={
+        isEmpty && site && invitations.length === 0
+          ? t('provider.site.none', { name: site.name })
+          : t(isEmpty ? 'business.start.invitedText' : 'signin.chooseText')
+      }
     >
       {!isEmpty && (
         <BusinessList
@@ -58,6 +68,7 @@ export default async function BusinessPage({ searchParams }: Props) {
               </FrameLink>
             </div>
           ))}
+      {isEmpty && site && <ProviderContact t={t} provider={site} />}
       {contact && <SupportContact t={t} contact={contact} />}
       <div className="flex flex-wrap gap-3">
         {invitations.length > 0 && (
@@ -65,7 +76,7 @@ export default async function BusinessPage({ searchParams }: Props) {
             {t('business.start.invitations', { count: invitations.length })}
           </ButtonLink>
         )}
-        <ButtonLink href="/signin/new-business">{t('business.start.link')}</ButtonLink>
+        {!site && <ButtonLink href="/signin/new-business">{t('business.start.link')}</ButtonLink>}
         <FrameLink href="/app/account">{t('security.account.title')}</FrameLink>
         <SignOutButton label={t('signin.signOut')} />
       </div>

@@ -1,5 +1,8 @@
 // The code in the guide. It is the same in every language. A test runs the check of the signature.
 
+/** The page puts the address of the visitor in its place. */
+export const EXAMPLE = 'https://crm.aifekr.com';
+
 export const FIRST = `curl https://crm.aifekr.com/api/v1/me \\
   -H "Authorization: Bearer crm_test_..."`;
 

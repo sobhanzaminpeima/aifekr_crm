@@ -24,14 +24,23 @@ const seen = (role: FixedRole, modules: ModuleName[]) => {
 };
 
 it('each role sees only the settings that it may open, and no branches while they are off', () => {
-  expect(seen('owner', ['branches'])).toEqual(['business', 'branches', 'modules', 'plan']);
-  expect(seen('owner', [])).toEqual(['business', 'modules', 'plan']);
+  expect(seen('owner', ['branches'])).toEqual([
+    'business',
+    'branches',
+    'modules',
+    'plan',
+    'provider',
+    'messages',
+  ]);
+  expect(seen('owner', [])).toEqual(['business', 'modules', 'plan', 'provider', 'messages']);
   expect(seen('owner', ['branches', 'shop'])).toEqual([
     'business',
     'branches',
     'shop',
     'modules',
     'plan',
+    'provider',
+    'messages',
   ]);
   expect(seen('manager', ['branches'])).toEqual(['business', 'branches', 'modules']);
   expect(seen('branch_manager', ['branches'])).toEqual(['branches']);

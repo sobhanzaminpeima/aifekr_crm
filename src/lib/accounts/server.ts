@@ -4,6 +4,8 @@ import { cache } from 'react';
 import { accessOf, type Access } from '@/lib/access';
 import { modulesOn, type ModuleName } from '@/lib/business/modules';
 import { withTenant } from '@/lib/db';
+import { providerOf, type Provider } from '@/lib/resellers/provider';
+import { siteBrand } from '@/lib/resellers/site';
 import { sentCookie } from '@/lib/http/cookies';
 import { accounts } from '.';
 import { withNext } from './redirect';
@@ -27,6 +29,8 @@ export type Member = Readonly<{
   access: Access;
   /** The optional modules that are on. */
   modules: ReadonlySet<ModuleName>;
+  /** The reseller that serves this business. null: we do. */
+  provider: Provider | null;
 }>;
 
 /** Who is there, and in which business. null: in none, or not in this one any more. */
@@ -34,6 +38,7 @@ const findMember = cache(async (): Promise<Member | null> => {
   const person = await requireSignedIn();
   const { businessId, userId } = person;
   if (!businessId) return null;
+  const site = await siteBrand();
   const found = await withTenant(
     { businessId, actor: { type: 'user', id: userId } },
     async (scope) => {
@@ -43,7 +48,10 @@ const findMember = cache(async (): Promise<Member | null> => {
         where: { id: businessId },
         select: { name: true },
       });
-      return { access, businessName: name, modules: await modulesOn(scope) };
+      const provider = await providerOf(scope);
+      // The domain of a reseller opens only its own businesses.
+      if (site && site.resellerId !== provider?.resellerId) return null;
+      return { access, businessName: name, modules: await modulesOn(scope), provider };
     },
   );
   // Left, deactivated or suspended since the last page.

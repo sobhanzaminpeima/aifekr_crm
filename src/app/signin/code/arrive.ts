@@ -9,6 +9,7 @@ import { sessionToken } from '@/lib/accounts/server';
 import { SESSION_SECONDS } from '@/lib/accounts/session';
 import { hostCookie, noCookie, sentCookie } from '@/lib/http/cookies';
 import { getT } from '@/lib/i18n/server';
+import { servedHere } from '@/lib/resellers/site';
 import { STEP_SECONDS } from '@/lib/security/steps';
 
 // What the ways of signing in share. Only for server actions.
@@ -47,7 +48,7 @@ export async function arrive(next: string, result: SignInResult, spent: string):
 
   // With one business there is nothing to choose.
   const { open, businessesOf, enter } = accounts();
-  const [only, ...others] = await businessesOf(result.userId);
+  const [only, ...others] = await servedHere(await businessesOf(result.userId), ({ id }) => id);
   const person = await open(result.token);
   if (person && only?.isOpen && others.length === 0) {
     await enter(person, only.id);

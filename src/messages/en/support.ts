@@ -6,13 +6,13 @@ export const support = {
   banner: {
     label: 'Open support access',
     taken: {
-      read: '{person} of AIFekr support can see this business until {time}.',
-      write: '{person} of AIFekr support can see and change this business until {time}.',
+      read: '{person} of the support team can see this business until {time}.',
+      write: '{person} of the support team can see and change this business until {time}.',
     },
     free: {
-      read: 'AIFekr support may look into this business until {time}. Nobody has come in yet.',
+      read: 'The support team may look into this business until {time}. Nobody has come in yet.',
       write:
-        'AIFekr support may see and change this business until {time}. Nobody has come in yet.',
+        'The support team may see and change this business until {time}. Nobody has come in yet.',
     },
     end: 'Close access',
   },
@@ -28,7 +28,7 @@ export const support = {
   visits: { overview: 'Saw the details of the business, its plan and its parts' },
   page: {
     title: 'Support access',
-    text: 'AIFekr support comes in only when an owner allows it, and for a limited time. Every visit is written at the bottom of this page.',
+    text: 'The support team comes in only when an owner allows it, and for a limited time. Every visit is written at the bottom of this page.',
     onlyOwner: 'Only an owner can allow, refuse or close access.',
     waitingTitle: 'Requests that wait for you',
     waitingTitleOthers: 'Requests that wait for an answer',
@@ -117,9 +117,9 @@ export const support = {
       user: 'A colleague',
       agent: 'AI agent',
       system: 'The program',
-      support: 'AIFekr support',
+      support: 'The support team',
     },
-    supportPerson: '{person} of AIFekr support',
+    supportPerson: '{person} of the support team',
     details: 'Details',
     before: 'Before',
     after: 'After',
@@ -258,8 +258,8 @@ export const support = {
       trial: 'A trial started',
     },
     billing: {
-      order: 'A purchase from AI Fekr was ordered',
-      paid: 'A payment to AI Fekr was made',
+      order: 'A plan or credits was ordered',
+      paid: 'The subscription was paid',
       cancel: 'The subscription was cancelled',
       keep: 'The cancellation was taken back',
       pause: 'The subscription was paused',

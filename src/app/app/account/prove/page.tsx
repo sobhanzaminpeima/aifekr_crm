@@ -1,3 +1,4 @@
+import { siteBrand } from '@/lib/resellers/site';
 import { redirect } from 'next/navigation';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { ErrorState } from '@/components/ui/states';
@@ -31,8 +32,10 @@ export default async function ProvePage({ searchParams }: Props) {
     security().prove.ways(person),
   ]);
   const { start, cancelled, unsupported } = messages.security.passkeyStep;
+  // A passkey belongs to our own address and does not work on the domain of a reseller.
+  const hasPasskey = ways.passkey && !(await siteBrand());
   const hasCode = ways.authenticator || ways.recovery;
-  if (!ways.passkey && !hasCode && !ways.password && !ways.phone) {
+  if (!hasPasskey && !hasCode && !ways.password && !ways.phone) {
     return (
       <ErrorState
         level={1}
@@ -44,7 +47,7 @@ export default async function ProvePage({ searchParams }: Props) {
   return (
     <div className="grid max-w-md gap-8">
       <Head t={t} title={t('security.prove.title')} text={t('security.prove.text')} />
-      {ways.passkey && (
+      {hasPasskey && (
         <UsePasskey
           ask={askProofPasskey}
           enter={proveWithPasskey.bind(null, next)}

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { parsePhone } from '@/lib/phone';
+import { providerOf } from '@/lib/resellers/provider';
 import { cleanLine } from '@/lib/text/normalize';
 
 /** The name of the setting in the database. */
@@ -26,7 +27,11 @@ export function checkContact(typed: { phone: string; email: string }): Contact {
   return { phone: phone?.ok ? phone.e164 : null, email: email || null };
 }
 
-export async function supportContact({ tx }: Pick<TenantScope, 'tx'>): Promise<Contact> {
+/** A customer of a reseller reaches its reseller, and does not hear of us. */
+export async function supportContact(s: Pick<TenantScope, 'tx'>): Promise<Contact> {
+  const provider = await providerOf(s);
+  if (provider) return { phone: provider.supportPhone, email: provider.supportEmail };
+  const { tx } = s;
   const row = await tx.platformSetting.findUnique({ where: { name: CONTACT } });
   return contactOf(row?.value);
 }

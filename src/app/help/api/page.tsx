@@ -1,3 +1,4 @@
+import { siteOrigin } from '@/lib/resellers/site';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { eventText } from '@/app/app/automations/words';
@@ -8,7 +9,7 @@ import { isForPilot } from '@/lib/developer';
 import { EVENT_NAMES } from '@/lib/events';
 import { getMessages, getT } from '@/lib/i18n/server';
 import type { MessageKey } from '@/lib/i18n/translate';
-import { BODIES, ERRORS, EVENT, FIRST, LIST, PROBLEM, VERIFY, WRITE } from './samples';
+import { BODIES, ERRORS, EVENT, EXAMPLE, FIRST, LIST, PROBLEM, VERIFY, WRITE } from './samples';
 
 const Code = ({ children, label }: { children: string; label: string }) => (
   <pre
@@ -35,6 +36,8 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 );
 
 export default async function ApiHelp() {
+  const origin = await siteOrigin();
+  const here = (sample: string) => sample.replace(EXAMPLE, origin);
   if (!isForPilot()) notFound();
   const [t, messages] = await Promise.all([getT(), getMessages()]);
   const text = messages.connect.help;
@@ -58,7 +61,7 @@ export default async function ApiHelp() {
       </header>
       <Part title={text.start}>
         <p>{text.startText}</p>
-        <Code label={text.start}>{FIRST}</Code>
+        <Code label={text.start}>{here(FIRST)}</Code>
       </Part>
       <Part title={text.rules}>
         <ul className="grid list-disc gap-2 ps-5">
@@ -88,7 +91,7 @@ export default async function ApiHelp() {
       </Part>
       <Part title={text.write}>
         <p>{text.writeText}</p>
-        <Code label={text.write}>{WRITE}</Code>
+        <Code label={text.write}>{here(WRITE)}</Code>
         <Code label={text.writes}>{BODIES}</Code>
         <p>{text.writeOrder}</p>
       </Part>

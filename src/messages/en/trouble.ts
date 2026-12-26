@@ -3,6 +3,7 @@ import type { trouble as fa } from '../fa/trouble';
 
 export const trouble: Shape<typeof fa> = {
   billing: {
+    from_provider: 'Your plan is with your provider. Write to them for a change.',
     price_changed:
       'The price of this plan has just changed. Open the page again to see the new one.',
     payment_waits: 'A payment for this invoice is on its way. Please wait for its result.',
@@ -64,6 +65,15 @@ export const trouble: Shape<typeof fa> = {
     address: 'The address must start with https and be reachable from the internet.',
     scope: 'This key does not have that permission.',
     off: 'This address is off. Switch it on first.',
+  },
+  talk: {
+    text: 'Write a message of up to 4,000 letters.',
+    subject: 'Write a short subject.',
+    file: 'This file is not accepted. Send a smaller picture or PDF.',
+    over: 'This conversation was with your former provider and is closed.',
+  },
+  provider: {
+    over: 'This suggestion is not open any more, or it has changed.',
   },
   proof: { needed: 'Please show once more who you are.' },
 };

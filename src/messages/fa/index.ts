@@ -21,6 +21,7 @@ export { platformBusiness } from './platform-business';
 export { platformMoney } from './platform-money';
 export { platformPeople } from './platform-people';
 export { platformResellers } from './platform-resellers';
+export { provider } from './provider';
 export { platformSupport } from './platform-support';
 export { reports } from './reports';
 export { security } from './security';

@@ -37,7 +37,8 @@ export default async function Cancel() {
         ({ status, askedAt }) => status === 'reported' || (status === 'started' && askedAt),
       ),
   );
-  const canPause = sub?.status === 'active' && !!sub.price && sub.price.amount > 0n;
+  const canPause =
+    billing.isDirect && sub?.status === 'active' && !!sub.price && sub.price.amount > 0n;
   return (
     <div className="grid max-w-prose min-w-0 gap-8">
       <Head

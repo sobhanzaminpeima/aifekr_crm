@@ -3,7 +3,7 @@ import { onlyAllowed } from '@/lib/access/records';
 import { raiseAlert } from '@/lib/alerts';
 import { modulesOn, requireModule } from '@/lib/business/modules';
 import type { TenantScope } from '@/lib/db';
-import { parseEnv } from '@/lib/env';
+import { addressFor } from '@/lib/resellers/provider';
 import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { formatMoney } from '@/lib/money';
@@ -84,7 +84,7 @@ export async function sendReminder(s: TenantScope, data: Remind, key: string): P
   if (due) lines.push(t('invoice.chat.due', { day: formatDay(due, t.locale, 'long', calendar) }));
   if (await payWay(s)) {
     const { token } = await linkFor(s, both);
-    lines.push(t('invoice.chat.pay'), payAddress(s.businessId, token));
+    lines.push(t('invoice.chat.pay'), await payAddress(s, token));
   }
   const isSaid = await say(
     s,
@@ -96,8 +96,8 @@ export async function sendReminder(s: TenantScope, data: Remind, key: string): P
   await note(s, 'invoice', invoice.id, 'reminded');
   return invoice.id;
 }
-export const payAddress = (businessId: string, token: string): string =>
-  new URL(`/pay/${businessId}/${token}`, parseEnv(process.env).CRM_APP_URL).href;
+export const payAddress = (s: TenantScope, token: string): Promise<string> =>
+  addressFor(s, `/pay/${s.businessId}/${token}`);
 
 async function dueOf(
   { tx }: TenantScope,

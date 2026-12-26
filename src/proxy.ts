@@ -5,12 +5,18 @@ import { hostCookie, sentCookie } from '@/lib/http/cookies';
 import { refusal } from '@/lib/http/request-guard';
 import { areaOf, securityHeaders } from '@/lib/http/security-headers';
 import { requestLogger } from '@/lib/log';
+import { database } from '@/lib/db';
+import { createPartnerHosts, isPageOfPartner, PARTNER_HOST } from '@/lib/resellers/host';
 import { adminDoor, isAdminPath, isUnknownPage, NOWHERE } from '@/lib/platform/door';
 
 /** Runs before every request, also for files and unknown addresses. Without a matcher, on purpose. */
 export async function proxy(request: NextRequest) {
   const appUrl = process.env.CRM_APP_URL!; // checked when the server starts
   const area = areaOf(request.nextUrl.pathname);
+  const url = new URL(appUrl);
+  const partner = await partnerHosts().find(request.headers.get('host'), url.host);
+  // The address under which the visitor sees us. Another site must not act in the name of either.
+  const here = partner ? `${url.protocol}//${partner}` : appUrl;
   const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
   const headers = securityHeaders(area, {
     nonce,
@@ -29,8 +35,8 @@ export async function proxy(request: NextRequest) {
   const status = refusal(
     request,
     widget && /^https?:\/\//.test(request.headers.get('origin')!)
-      ? (URL.parse(request.headers.get('origin')!)?.origin ?? appUrl)
-      : appUrl,
+      ? (URL.parse(request.headers.get('origin')!)?.origin ?? here)
+      : here,
   );
   if (request.nextUrl.pathname === '/api/widget/script' && request.method === 'GET')
     headers['Cross-Origin-Resource-Policy'] = 'cross-origin';
@@ -40,7 +46,14 @@ export async function proxy(request: NextRequest) {
   }
 
   const isAdmin = isAdminPath(request.nextUrl.pathname);
-  const isClosed = isAdmin && !adminDoor().isOpen(request.headers);
+  // On the domain of a reseller nothing of ours exists, whoever asks.
+  const isElsewhere = partner !== null && !isPageOfPartner(request.nextUrl.pathname);
+  if (isElsewhere && request.nextUrl.pathname === '/' && request.method === 'GET')
+    return new NextResponse(null, {
+      status: 307,
+      headers: { ...headers, Location: `${here}/signin` },
+    });
+  const isClosed = isElsewhere || (isAdmin && !adminDoor().isOpen(request.headers));
   // An action or a form never reaches a closed /admin. A page gets the usual answer, below.
   if (isClosed && request.method !== 'GET') return new NextResponse(null, { status: 404, headers });
   if (isAdmin && !isClosed) headers['X-Robots-Tag'] = 'noindex, nofollow, noarchive';
@@ -51,6 +64,8 @@ export async function proxy(request: NextRequest) {
   passed.set('content-security-policy', headers['Content-Security-Policy']!);
   passed.set('x-nonce', nonce);
   passed.set('x-path', request.nextUrl.pathname + request.nextUrl.search);
+  if (partner) passed.set(PARTNER_HOST, partner);
+  else passed.delete(PARTNER_HOST);
   const init = { request: { headers: passed }, headers };
   // Closed: exactly the page that every unknown address gets.
   const isUnknown = area === 'page' && !isAdmin && isUnknownPage(request.nextUrl.pathname);
@@ -69,6 +84,9 @@ export async function proxy(request: NextRequest) {
   }
   return answer;
 }
+
+let hosts: ReturnType<typeof createPartnerHosts> | undefined;
+const partnerHosts = () => (hosts ??= createPartnerHosts(database()));
 
 async function newSessionToken(cookies: string | null): Promise<string | null> {
   const token = sentCookie(cookies, 'session');

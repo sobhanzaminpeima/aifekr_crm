@@ -14,8 +14,10 @@ import { getT } from '@/lib/i18n/server';
 import type { MessageKey, Translate } from '@/lib/i18n/translate';
 import type { Money } from '@/lib/money/money';
 import { planOverview, type PlanOverview } from '@/lib/plans/overview';
+import { providerOf } from '@/lib/resellers/provider';
 import { formatNumber } from '@/lib/text/digits';
 import { dayIn, formatDay } from '@/lib/time';
+import { MESSAGES } from '../provider/work';
 import { Blocked } from '../blocked';
 import { look } from '../work';
 import { keep, moneyBack, swap, tryPlan } from './actions';
@@ -135,12 +137,13 @@ export default async function PlanPage({
       uses: await usesOf(s),
       seats: await seatsOf(s),
       place: await placeOfBusiness(s),
+      provider: await providerOf(s),
       mayChange: allows(access, 'subscription.change'),
     };
   });
   if (why) return <Blocked why={why} />;
   const t = await getT();
-  const { plans, billing, uses, seats, place, mayChange, business } = found;
+  const { plans, billing, uses, seats, place, mayChange, business, provider } = found;
   const { sub } = billing;
   const current = plans.plans.find(({ isCurrent }) => isCurrent)!;
   const day = (at: Date) => formatDay(dayIn(at, place.zone), t.locale, undefined, place.calendar);
@@ -154,9 +157,15 @@ export default async function PlanPage({
   else if (status === 'trial' && last) lines.push(t('billing.now.trial', { day: last }));
   else if (status === 'past_due' && sub?.endsAt)
     lines.push(
-      t('billing.now.pastDue', { day: day(sub.endsAt), grace: day(sub.graceUntil ?? sub.endsAt) }),
+      t(provider ? 'provider.plan.late' : 'billing.now.pastDue', {
+        day: day(sub.endsAt),
+        grace: day(sub.graceUntil ?? sub.endsAt),
+      }),
     );
-  else lines.push(last ? t('billing.now.paid', { day: last }) : t('billing.now.open'));
+  else {
+    const paid = provider ? 'provider.plan.until' : 'billing.now.paid';
+    lines.push(last ? t(paid, { day: last }) : t('billing.now.open'));
+  }
   if (sub?.pausedUntil) lines.push(t('billing.now.paused', { day: day(sub.pausedUntil) }));
   const plannedDay = last ?? '';
   const planned = wish?.cancelledAt
@@ -194,7 +203,13 @@ export default async function PlanPage({
         {lines.map((line) => (
           <p key={line}>{line}</p>
         ))}
-        {plans.agreed && !isFree && (
+        {provider && (
+          <div className="grid justify-items-start gap-3 border-y border-border py-4">
+            <p>{t('provider.plan.text', { name: provider.name })}</p>
+            <ButtonLink href={`${MESSAGES}/new`}>{t('provider.write')}</ButtonLink>
+          </div>
+        )}
+        {plans.agreed && !isFree && !provider && (
           <p className="text-sm">
             {t('business.plan.agreedPrice')}{' '}
             <Price t={t} value={plans.agreed.price} period={plans.agreed.period} />
@@ -303,29 +318,33 @@ export default async function PlanPage({
         </Section>
       )}
 
-      <Section title={t('billing.plans.title')} text={t('billing.plans.text')}>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {plans.plans.map((plan) => (
-            <li key={plan.id} className="grid">
-              <PlanCard
-                t={t}
-                plan={plan}
-                mayChange={mayChange}
-                trial={billing.canTry ? billing.rules.trialDays : null}
-                business={business}
-              />
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {!provider && (
+        <Section title={t('billing.plans.title')} text={t('billing.plans.text')}>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {plans.plans.map((plan) => (
+              <li key={plan.id} className="grid">
+                <PlanCard
+                  t={t}
+                  plan={plan}
+                  mayChange={mayChange}
+                  trial={billing.canTry ? billing.rules.trialDays : null}
+                  business={business}
+                />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
-      <Section title={t('billing.invoice.list')}>
-        {billing.invoices.length === 0 ? (
-          <p className="text-sm text-secondary">{t('billing.invoice.none')}</p>
-        ) : (
-          <InvoiceTable rows={billing.invoices} place={place} t={t} />
-        )}
-      </Section>
+      {(!provider || billing.invoices.length > 0) && (
+        <Section title={t('billing.invoice.list')}>
+          {billing.invoices.length === 0 ? (
+            <p className="text-sm text-secondary">{t('billing.invoice.none')}</p>
+          ) : (
+            <InvoiceTable rows={billing.invoices} place={place} t={t} />
+          )}
+        </Section>
+      )}
 
       {mayChange && billing.refundable && (
         <Section title={t('billing.refund.title')}>

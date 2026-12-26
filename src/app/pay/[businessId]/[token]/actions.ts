@@ -1,8 +1,8 @@
 'use server';
 
+import { siteOrigin } from '@/lib/resellers/site';
 import { notFound, redirect } from 'next/navigation';
 import type { FormResult } from '@/components/ui/form';
-import { parseEnv } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import type { MessageKey } from '@/lib/i18n/translate';
 import { translator } from '@/lib/i18n/translator';
@@ -34,7 +34,7 @@ export async function pay(address: PayAddress): Promise<FormResult> {
   if (!(await mayAsk())) return { message: t('ui.form.failed') };
   let url: string;
   try {
-    const page = new URL(pageOf(address), parseEnv(process.env).CRM_APP_URL).href;
+    const page = new URL(pageOf(address), await siteOrigin()).href;
     url = await beginPayment(run, provider, address.token, page);
   } catch (error) {
     if (!(error instanceof AppError)) throw error;

@@ -87,7 +87,7 @@ export const security = {
     access_closed: 'دسترسی شما به «{business}» بسته شد.',
     ownership_received: 'شما حالا صاحب «{business}» هستید.',
     support_requested:
-      '{person} از پشتیبانی AI فکر برای کمک به «{business}» اجازه‌ی دسترسی می‌خواهد. تا شما اجازه ندهید چیزی نمی‌بیند.',
+      '{person} از پشتیبانی برای کمک به «{business}» اجازه‌ی دسترسی می‌خواهد. تا شما اجازه ندهید چیزی نمی‌بیند.',
     support_ended: 'دسترسی پشتیبانی به «{business}» بسته شد.',
     business_suspended:
       '«{business}» معلق شد و فعلا کسی به آن دسترسی ندارد. اطلاعات آن سر جایش است. با پشتیبانی تماس بگیرید.',

@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { siteBrand } from '@/lib/resellers/site';
 import { Step } from '@/components/shell/step';
 import { FrameLink, TextLink } from '@/components/ui/button';
 import { accounts } from '@/lib/accounts';
@@ -14,6 +16,8 @@ const REGIONS = ['iran', 'international'] as const;
 
 export default async function NewBusinessPage() {
   const { userId } = await requireSignedIn();
+  // On its domain only the reseller opens a business.
+  if (await siteBrand()) redirect('/signin/business');
   const businesses = await accounts().businessesOf(userId);
   const invitations = await database().invitationsOf(userId);
   const t = await getT();

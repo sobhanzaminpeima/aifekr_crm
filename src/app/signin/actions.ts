@@ -11,6 +11,7 @@ import { AppError } from '@/lib/errors';
 import { noCookie } from '@/lib/http/cookies';
 import { readForm } from '@/lib/http/read-form';
 import { getT } from '@/lib/i18n/server';
+import { isServedHere } from '@/lib/resellers/site';
 import { arrive, browserOf, cookieOf } from './code/arrive';
 import {
   ask,
@@ -61,7 +62,11 @@ export async function chooseBusiness(next: string, data: FormData): Promise<Form
   const person = await open(await sessionToken());
   if (!person) redirect(withNext('/signin', next));
   try {
-    await enter(person, readForm(businessForm, data).businessId);
+    const { businessId } = readForm(businessForm, data);
+    // The same answer as for a business that does not exist.
+    if (z.uuid().safeParse(businessId).success && !(await isServedHere(businessId)))
+      throw new AppError('not_found');
+    await enter(person, businessId);
   } catch (error) {
     if (!(error instanceof AppError) || error.code !== 'not_found') throw error;
     return { message: (await getT())('signin.cannotEnter') };

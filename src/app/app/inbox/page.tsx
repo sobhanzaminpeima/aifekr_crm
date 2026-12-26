@@ -1,3 +1,4 @@
+import { siteOrigin } from '@/lib/resellers/site';
 import { advice } from '@/lib/team/assist';
 import { hours } from '@/lib/channels/hours';
 import { listStaff } from '@/lib/staff/people';
@@ -33,6 +34,7 @@ export default async function Inbox({
   }>;
 }) {
   if (!isForPilot()) notFound();
+  const origin = await siteOrigin();
   const t = await getT(),
     q = await searchParams;
   const openId = z.uuid().safeParse(q.id).data ?? null;
@@ -184,7 +186,7 @@ export default async function Inbox({
                     className="block select-all rounded-lg border border-border p-3 text-sm"
                   >
                     {'<script defer src="' +
-                      process.env.CRM_APP_URL +
+                      origin +
                       '/api/widget/script" data-business-id="' +
                       business +
                       '" data-id="' +

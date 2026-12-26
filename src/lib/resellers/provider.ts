@@ -1,3 +1,4 @@
+import { parseEnv } from '@/lib/env';
 import { writeAudit } from '@/lib/audit';
 import { periodEnd, placeOfBusiness } from '@/lib/billing/rules';
 import { lockBusiness } from '@/lib/business/lock';
@@ -147,7 +148,7 @@ export async function readMoves(s: TenantScope) {
     to: row.toId ? (names.get(row.toId) ?? '') : null,
   }));
   return {
-    provider,
+    provider: provider && { ...provider, canLeave: provider.stage === 'released' },
     waiting: named.find(({ state, expiresAt }) => state === 'asked' && expiresAt > now) ?? null,
     past: named.filter(({ state }) => state === 'done'),
   };
@@ -182,4 +183,12 @@ export async function leaveProvider(s: TenantScope, proof: Proof): Promise<void>
     targetType: 'Business',
     targetId: s.businessId,
   });
+}
+
+/** An address of ours for the people of this business: on the domain of its reseller, when it has one. */
+export async function addressFor(s: Pick<TenantScope, 'tx'>, path: string): Promise<string> {
+  const provider = await providerOf(s);
+  const ours = parseEnv(process.env).CRM_APP_URL;
+  const base = provider?.domain ? `${new URL(ours).protocol}//${provider.domain}` : ours;
+  return new URL(path, base).href;
 }
