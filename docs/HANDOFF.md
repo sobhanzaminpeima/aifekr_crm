@@ -3,11 +3,13 @@
 For another Claude on another computer. `docs/STATE.json` and `docs/private/` are not on GitHub, so this file says what is needed to go on. The conductor updates it before every push. If it disagrees with the Git history, the history is right.
 
 ## Now (26 December 2026)
-- The owner's command was: go on by yourself **until the end of stage 07**, then stop. Stage 07 passed its full gate at `17a0d15`, on this computer and in GitHub Actions; its release and restore were practised on this computer only. **Do not start stage 08 and release nothing** without a new written command.
+- On 26 December 2026 the owner ordered in writing: **start stage 08** (products, orders, Telegram shop). Build it to the end, report, then stop. **Do not start stage 09 and release nothing** without a new written command.
+- Stage 07 passed its full gate at `17a0d15`, on this computer and in GitHub Actions; its release and restore were practised on this computer only.
+- Stage 08 so far: the tables (`prisma/migrations/20261226130000_shop`), prices, discounts and taxes, the ledger of the stock, orders, payments with a test provider, the shop inside a Telegram chat (played by tests, nothing leaves the computer), the tools of the assistants, the import of goods, labels and the sales report. All of it is in `src/lib/shop` with tests `tests/integration/shop-*.test.ts`. Next: the pages, one independent check of money, stock and rights, the full gate, the evidence.
 - What was built, measured and not tried: `docs/plans/07-evidence.md`, with the go or no-go list. The verdict is no-go: a sender of SMS, a server, a second storage, the lawyer's text and the owner's yes are missing.
 - How to run the platform: `docs/RUNBOOK.md`. Limits, keys, data and logs: `docs/SECURITY-FACTS.md`. Decisions: `docs/DECISIONS.md`, last section.
-- For local development after a pull: `npm ci`, `npm run db:setup` (there is a new role `crm_backup`), `npm run db:migrate`. For the full gate use fresh databases.
-- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 07 passed. `STATE.json` stays on stage 07 until the owner orders the next one.
+- For local development after a pull: `npm ci`, `npm run db:setup` `npm run db:migrate`. For the full gate use fresh databases.
+- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 07 passed; 08 is being built.
 - Everything that acts by itself stays locked, attachments stay locked without a scanner, and no real channel, model or payment is connected.
 
 ## Open points
