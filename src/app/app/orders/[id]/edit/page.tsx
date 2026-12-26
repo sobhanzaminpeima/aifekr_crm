@@ -51,6 +51,9 @@ export default async function EditDraft({ params }: { params: Promise<{ id: stri
           label: t('shop.orders.one', { number: order.number }),
         }}
       />
+      {order.pricesAgreed && (
+        <p className="rounded-md bg-warning-soft px-4 py-3">{t('invoice.pricesAgreed')}</p>
+      )}
       <DraftForm
         id={order.id}
         version={order.version}

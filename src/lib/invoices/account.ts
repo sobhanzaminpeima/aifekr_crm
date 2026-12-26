@@ -5,7 +5,7 @@ import { writeAudit } from '@/lib/audit';
 import { encrypt } from '@/lib/crypto';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
-import { ACCOUNT_PURPOSE } from '@/lib/payment/zarinpal';
+import { ACCOUNT_PURPOSE, zarinpalMode } from '@/lib/payment/zarinpal';
 import { ownersOf } from '@/lib/pilot/owners';
 import { wordsFor } from '@/lib/shop/notices';
 import { begin, look, todayOf } from './common';
@@ -17,9 +17,14 @@ export async function paymentAccount(scope: TenantScope) {
   const { region } = await todayOf(scope);
   const row = await scope.tx.paymentAccount.findFirst({
     where: { deletedAt: null },
-    select: { id: true, provider: true, hint: true, status: true, checkedAt: true },
+    select: { id: true, provider: true, hint: true, status: true, checkedAt: true, mode: true },
   });
-  return { account: row, isPossible: region === 'iran' };
+  // What only the sandbox has tried is not tried for real money.
+  const isOther = row?.status === 'works' && row.mode !== zarinpalMode(process.env);
+  return {
+    account: row && (isOther ? { ...row, status: 'new' } : row),
+    isPossible: region === 'iran',
+  };
 }
 
 const saving = z.strictObject({
@@ -45,14 +50,17 @@ export async function saveAccount(
   const { tx, businessId, actor } = scope;
   await retire(scope);
   const now = await databaseNow(tx);
+  const mode = zarinpalMode(process.env);
+  const works = result === 'works' && mode !== 'off';
   const row = await tx.paymentAccount.create({
     data: {
       businessId,
       provider: 'zarinpal',
       secretBox: await encrypt(scope, ACCOUNT_PURPOSE, merchantId.toLowerCase()),
       hint: merchantId.slice(-4),
-      status: result === 'works' ? 'works' : 'new',
-      checkedAt: result === 'works' ? now : null,
+      status: works ? 'works' : 'new',
+      mode: works ? mode : null,
+      checkedAt: works ? now : null,
       actorType: actor.type,
       actorId: actor.id,
     },

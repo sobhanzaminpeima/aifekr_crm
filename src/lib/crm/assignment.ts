@@ -1,5 +1,5 @@
 import { accessOf, authorize, grantOf } from '@/lib/access';
-import type { TenantScope } from '@/lib/db';
+import { Prisma, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import type { TransferKind } from '@/lib/staff/transfer';
 
@@ -36,32 +36,31 @@ export const transferContacts: TransferKind = {
   },
 };
 
+/** The tables with an owner and a branch. The names come from here only, never from outside. */
 const WORK = {
-  deal: { name: 'deals', action: 'deal.view' },
-  task: { name: 'tasks', action: 'task.view' },
-  order: { name: 'orders', action: 'order.view' },
+  deal: { name: 'deals', table: 'Deal', action: 'deal.view' },
+  task: { name: 'tasks', table: 'Task', action: 'task.view' },
+  order: { name: 'orders', table: 'Order', action: 'order.view' },
+  quote: { name: 'quotes', table: 'Quote', action: 'quote.view' },
+  invoice: { name: 'invoices', table: 'Invoice', action: 'invoice.view' },
+  cheque: { name: 'cheques', table: 'Cheque', action: 'payment.view' },
+  contract: { name: 'contracts', table: 'Contract', action: 'contract.view' },
 } as const;
 
 export function transferWork(kind: keyof typeof WORK): TransferKind {
-  const { name, action } = WORK[kind];
+  const { name, table, action } = WORK[kind];
+  const from = Prisma.raw(`"${table}"`);
   return {
     name,
-    count: ({ tx }, ownerId) =>
-      kind === 'deal'
-        ? tx.deal.count({ where: { ownerId } })
-        : kind === 'task'
-          ? tx.task.count({ where: { ownerId } })
-          : tx.order.count({ where: { ownerId } }),
-    async give(scope, from, to) {
+    async count({ tx }, ownerId) {
+      const [row] = await tx.$queryRaw<{ count: number }[]>`
+        select count(*)::int as "count" from ${from} where "ownerId" = ${ownerId}::uuid`;
+      return row!.count;
+    },
+    async give(scope, giver, to) {
       const { tx } = scope;
-      const where = { ownerId: from };
-      const places = { where, distinct: ['branchId' as const], select: { branchId: true } };
-      const rows =
-        kind === 'deal'
-          ? await tx.deal.findMany(places)
-          : kind === 'task'
-            ? await tx.task.findMany(places)
-            : await tx.order.findMany(places);
+      const rows = await tx.$queryRaw<{ branchId: string }[]>`
+        select distinct "branchId"::text from ${from} where "ownerId" = ${giver}::uuid`;
       if (!rows.length) return 0;
       const receiver = grantOf(
         await accessOf({ ...scope, actor: { type: 'user', id: to } }),
@@ -77,14 +76,9 @@ export function transferWork(kind: keyof typeof WORK): TransferKind {
         )
       )
         throw new AppError('staff.wrong_receiver');
-      const data = { ownerId: to, version: { increment: 1 } };
-      const { count } =
-        kind === 'deal'
-          ? await tx.deal.updateMany({ where, data })
-          : kind === 'task'
-            ? await tx.task.updateMany({ where, data })
-            : await tx.order.updateMany({ where, data });
-      return count;
+      return tx.$executeRaw`
+        update ${from} set "ownerId" = ${to}::uuid, "version" = "version" + 1, "updatedAt" = now()
+        where "ownerId" = ${giver}::uuid`;
     },
   };
 }

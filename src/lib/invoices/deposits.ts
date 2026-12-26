@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { writeAudit } from '@/lib/audit';
+import { lockBusiness } from '@/lib/business/lock';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { audited, currencyOf, mayBeLine, price } from '@/lib/shop/common';
@@ -155,6 +156,7 @@ export async function matchDeposit(scope: TenantScope, raw: z.input<typeof match
     amount: row.amount,
     method: 'transfer',
     receipt: row.trace,
+    isInBank: true,
   });
   await tx.deposit.update({
     where: { id },
@@ -197,6 +199,40 @@ async function openDeposit({ tx }: TenantScope, id: string, version: number, sta
   if (!row) throw new AppError('not_found');
   if (row.version !== version || row.status !== status) throw new AppError('crm.conflict');
   return row;
+}
+
+/**
+ * A person has looked at the panel of the gateway: this visit brought no money. It frees the invoice
+ * for another payment. Money that is found later is written down by hand.
+ */
+export async function closeUnclear(scope: TenantScope, visitId: string): Promise<void> {
+  const { grant } = await begin(scope, 'payment.record');
+  mustSeeAll(grant);
+  const { tx } = scope;
+  await lockBusiness(scope);
+  const visit = await tx.paymentTry.findFirst({
+    where: { id: z.uuid().parse(visitId), state: 'unclear' },
+    include: { payment: true },
+  });
+  if (!visit) throw new AppError('not_found');
+  await tx.paymentTry.update({
+    where: { id: visit.id },
+    data: { state: 'failed', version: { increment: 1 } },
+  });
+  await tx.payment.updateMany({
+    where: { id: visit.paymentId, claimId: visit.id, status: 'started' },
+    data: { claimId: null },
+  });
+  await writeAudit(scope, {
+    action: 'payment.close',
+    targetType: 'PaymentTry',
+    targetId: visit.id,
+    before: { state: 'unclear' },
+    after: {
+      state: 'failed',
+      amount: audited(visit.payment.amount, currencyOf(visit.payment.currency)),
+    },
+  });
 }
 
 /** Visits to the bank that nobody could clear up. A person asks again or looks at the provider. */

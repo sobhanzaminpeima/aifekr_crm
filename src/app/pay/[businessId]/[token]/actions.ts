@@ -19,6 +19,7 @@ const SAID: Record<string, MessageKey> = {
   'payment.account_refused': 'invoice.payPage.noAccount',
   'payment.unreachable': 'invoice.payPage.unreachable',
   'payment.amount': 'invoice.payPage.noAccount',
+  'shop.payment_pending': 'shop.pay.pendingText',
   'payment.too_large': 'invoice.payPage.tooLarge',
 };
 

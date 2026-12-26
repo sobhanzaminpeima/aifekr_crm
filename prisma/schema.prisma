@@ -2428,6 +2428,8 @@ model Order {
   trackingCode   String
   channel        String
   status         String
+  /// From a quote: placed at its prices, not at those of today.
+  pricesAgreed   Boolean       @default(false)
   currency       String
   name           String        @default("")
   phone          String?
@@ -2703,6 +2705,10 @@ model PaymentAccount {
   secretBox String
   hint      String
   status    String    @default("new")
+  /// Where it was tried: sandbox or live.
+  mode      String?
+  /// When the gateway last refused a payment because of it.
+  troubleAt DateTime? @db.Timestamptz(3)
   checkedAt DateTime? @db.Timestamptz(3)
   actorType ActorType
   actorId   String

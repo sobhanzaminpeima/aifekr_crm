@@ -11,6 +11,8 @@ export const security = {
     invoice_paid: 'The money for invoice {number} in “{business}” has arrived.',
     invoice_problem:
       'Invoice {number} in “{business}” needs a look: its cheque bounced, too much money came, or its payment is unclear.',
+    payment_account_refused:
+      'Zarinpal refused the payment of a customer of “{business}” because of the ID or the address of the gateway. See the settings “Money and invoices”.',
     payment_account_changed:
       'The payment gateway of “{business}” was changed or removed. If it was not you, look at the money settings now.',
     money_day:

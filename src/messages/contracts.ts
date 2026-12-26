@@ -27,7 +27,10 @@ export const STARTERS: Record<'iran' | 'other', readonly { name: string; body: s
 ماده ۶. اختلاف
 دو طرف نخست با گفت‌وگو و سپس از راه مرجع قانونی صالح اختلاف را حل می‌کنند.
 
-امضای فروشنده                                        امضای خریدار`,
+امضای فروشنده:
+
+
+امضای خریدار:`,
     },
   ],
   other: [
@@ -55,7 +58,10 @@ If one party does not meet its obligations, the other may end the agreement with
 6. Disputes
 The parties first try to settle a dispute by talking, then before the competent court.
 
-Seller                                        Buyer`,
+Seller:
+
+
+Buyer:`,
     },
   ],
 };

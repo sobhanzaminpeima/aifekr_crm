@@ -27,5 +27,16 @@ export const fill = (body: string, values: Readonly<Record<string, string>>): st
   body.replace(PLACE, (place, name: string) =>
     Object.hasOwn(values, name) && values[name]!.trim() ? values[name]! : place,
   );
+/** A short place can stand in a text thousands of times, so the filled text has its own limit. */
+export const MOST_FILLED = 100_000;
+/** Counted without writing the text. */
+export const filledLength = (body: string, values: Readonly<Record<string, string>>): number =>
+  [...body.matchAll(PLACE)].reduce(
+    (sum, [place, name]) =>
+      Object.hasOwn(values, name!) && values[name!]!.trim()
+        ? sum + values[name!]!.length - place.length
+        : sum,
+    body.length,
+  );
 export const missingIn = (body: string, values: Readonly<Record<string, string>>): string[] =>
   placesOf(body).filter((name) => !Object.hasOwn(values, name) || !values[name]!.trim());

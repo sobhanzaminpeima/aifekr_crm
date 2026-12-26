@@ -10,6 +10,8 @@ export const security = {
     invoice_paid: 'پول فاکتور {number} در «{business}» رسید.',
     invoice_problem:
       'فاکتور {number} در «{business}» به رسیدگی نیاز دارد: چکش برگشته، بیش از مبلغش پول رسیده، یا وضعیت پرداختش روشن نیست.',
+    payment_account_refused:
+      'زرین‌پال پرداخت یک مشتری «{business}» را به‌خاطر شناسه یا نشانی درگاه قبول نکرد. تنظیمات «پول و فاکتور» را ببینید.',
     payment_account_changed:
       'درگاه پرداخت «{business}» عوض یا قطع شد. اگر کار شما نبوده، همین حالا تنظیمات «پول و فاکتور» را ببینید.',
     money_day:

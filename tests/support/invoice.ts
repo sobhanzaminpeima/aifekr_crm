@@ -43,12 +43,14 @@ export function fakeZarinpal(merchants: readonly string[]) {
   const calls: { method: string; body: Record<string, unknown> }[] = [];
   let down: string | null = null;
   let lost: string | null = null;
+  let refusal: number | null = null;
   const good = (data: object) => Response.json({ data, errors: [] });
   const bad = (code: number, status = 401, validations: object[] = []) =>
     Response.json({ data: [], errors: { code, message: 'x', validations } }, { status });
   const answer = (method: string, body: Record<string, unknown>): Response => {
     const merchant = String(body.merchant_id);
     if (!merchants.includes(merchant)) return bad(-10);
+    if (method === 'request' && refusal !== null) return bad(refusal);
     if (method === 'request') {
       const reference = 'S' + crypto.randomUUID().replaceAll('-', '').padStart(35, '0');
       visits.set(reference, {
@@ -87,6 +89,8 @@ export function fakeZarinpal(merchants: readonly string[]) {
     pay: (reference: string) => void (visits.get(reference)!.status = 'PAID'),
     cancel: (reference: string) => void (visits.get(reference)!.status = 'FAILED'),
     fail: (method: string | null) => void (down = method),
+    /** Every new payment is answered with this code. */
+    refuse: (code: number | null) => void (refusal = code),
     lose: (method: string | null) => void (lost = method),
   };
 }

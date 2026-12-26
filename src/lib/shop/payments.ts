@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { onlyAllowed } from '@/lib/access/records';
-import { accessOf } from '@/lib/access';
 import { hashToken, isToken, newToken } from '@/lib/accounts/token';
 import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
@@ -12,7 +11,7 @@ import { money } from '@/lib/money';
 import { openOf as openOfInvoice } from '@/lib/invoices/balance';
 import { note } from '@/lib/invoices/common';
 import { lockInvoice } from '@/lib/invoices/invoices';
-import { addPaid, numberOf, paidKind, tellOwner } from '@/lib/invoices/settle';
+import { addPaid, numberOf, paidKind, tellOwner, whoLooks } from '@/lib/invoices/settle';
 import { enqueue } from '@/lib/outbox';
 import { payWay, type Answer, type PaymentProvider, type Run, type Visit } from '@/lib/payment';
 import { moneySetting } from '@/lib/invoices/setting';
@@ -38,7 +37,7 @@ import {
 const REPLACED = 'replaced';
 
 /** What still can be paid for an order: without what came back, and without what was credited. */
-async function openForOrder(
+export async function openForOrder(
   { tx }: TenantScope,
   order: Parameters<typeof openOf>[0] & { id: string },
 ) {
@@ -157,8 +156,18 @@ export async function paymentByToken(scope: TenantScope, token: string) {
   const { t, shop, region } = await wordsFor(scope);
   const { order, invoice, tries, ...payment } = row;
   const open = order ? await openForOrder(scope, order) : openOfInvoice(invoice!);
+  const claimed = await scope.tx.payment.findFirst({
+    where: {
+      ...(order ? { orderId: order.id } : { invoiceId: invoice!.id }),
+      status: 'started',
+      claimId: { not: null },
+    },
+    select: { id: true },
+  });
   return {
     ...payment,
+    /** The payment, of this link or another one, whose money the bank was asked to give us. */
+    claimedBy: claimed?.id ?? null,
     order: order && {
       ...order,
       taxAdded: order.lines.reduce((sum, one) => (one.taxIncluded ? sum : sum + one.tax), 0n),
@@ -208,6 +217,8 @@ export async function beginPayment(
     payment.isOver
   )
     throw new AppError('shop.payment_over');
+  // Its money may have been taken already. Whoever pays now would only wait for it to come back.
+  if (payment.claimedBy) throw new AppError('shop.payment_pending');
   const { reference, url, accountId } = await provider.start({
     paymentId: payment.id,
     amount: money(payment.amount, payment.currency),
@@ -295,13 +306,20 @@ export async function reconcile(
       : isOurs && !provider.look
         ? 'waiting'
         : 'unknown';
+  // After the payment is over, another visit brings nothing: the bank gives its money back by itself.
+  const state =
+    payment.status !== 'started' || seen === 'waiting'
+      ? 'left'
+      : seen === 'failed'
+        ? 'failed'
+        : 'unclear';
   await run(async (scope) => {
     await lockBusiness(scope);
     const { count } = await scope.tx.paymentTry.updateMany({
       where: { id, state: 'open' },
-      data: { state: seen === 'waiting' ? 'left' : 'unclear', version: { increment: 1 } },
+      data: { state, version: { increment: 1 } },
     });
-    if (count === 0 || seen === 'waiting') return;
+    if (count === 0 || state !== 'unclear') return;
     if (payment.orderId)
       await tellColleague(scope, await lockOrder(scope, payment.orderId), 'order_problem');
     else await tellOwner(scope, await lockInvoice(scope, payment.invoiceId!), 'invoice_problem');
@@ -616,12 +634,11 @@ async function tellColleague(
   kind: 'order_paid' | 'order_problem',
 ): Promise<void> {
   const { t, shop } = await wordsFor(scope);
-  // Somebody who works here no more gets nothing. The list of the orders shows it to everybody else.
-  if (!(await accessOf({ ...scope, actor: { type: 'user', id: order.ownerId } }))) return;
-  await raiseAlert(scope, order.ownerId, kind, {
-    business: shop,
-    number: localDigits(order.number, t.locale),
-  });
+  for (const userId of await whoLooks(scope, order.ownerId))
+    await raiseAlert(scope, userId, kind, {
+      business: shop,
+      number: localDigits(order.number, t.locale),
+    });
 }
 
 /**
@@ -663,13 +680,15 @@ export type ByHand = {
   amount: bigint;
   method: 'cash' | 'card' | 'transfer' | 'cheque';
   receipt: string;
+  /** A deposit that stands in the bank account. */
+  isInBank?: boolean;
 };
 /** The caller has checked the right of the person and holds the order. */
 export async function recordOnOrder(
   scope: TenantScope,
   order: Row,
   version: number,
-  { provider, reference, amount, method, receipt }: ByHand,
+  { provider, reference, amount, method, receipt, isInBank = false }: ByHand,
 ): Promise<string> {
   const { tx, businessId, actor } = scope;
   const { id } = order;
@@ -679,7 +698,10 @@ export async function recordOnOrder(
     return same.id;
   }
   if (order.version !== version) throw new AppError('crm.conflict');
-  if (order.status === 'draft' || order.status === 'cancelled') throw new AppError('crm.conflict');
+  // What is in the bank already is written down, also when the order was cancelled meanwhile.
+  const isThere = provider === 'cheque' || isInBank;
+  if (order.status === 'draft' || (order.status === 'cancelled' && !isThere))
+    throw new AppError('crm.conflict');
   price(amount, currencyOf(order.currency));
   // The money of a cheque is in the bank already, also when it is too much.
   if (provider === 'hand' && amount > (await openForOrder(scope, order)))
@@ -712,6 +734,7 @@ export async function recordOnOrder(
     targetId: id,
     after: { number: order.number, paid: audited(changed.paid, order.currency), method },
   });
+  if (order.status === 'cancelled') await tellColleague(scope, changed, 'order_problem');
   if (isStuck(changed)) {
     const done = await confirmPaid(scope, changed);
     await tellPaid(scope, done);

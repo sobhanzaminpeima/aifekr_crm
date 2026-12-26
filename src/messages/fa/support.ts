@@ -159,7 +159,11 @@ export const support = {
       status: 'وضعیت قرارداد عوض شد',
     },
     template: { save: 'قالب برگه ذخیره شد', drop: 'قالب برگه حذف شد' },
-    payment: { account: 'درگاه پرداخت عوض شد' },
+    payment: {
+      account: 'درگاه پرداخت عوض شد',
+      account_refused: 'زرین‌پال شناسه یا نشانی درگاه را قبول نکرد',
+      close: 'پرداخت آنلاین نامشخص بسته شد',
+    },
     deposit: {
       create: 'واریزی ثبت شد',
       match: 'واریزی به فاکتور وصل شد',

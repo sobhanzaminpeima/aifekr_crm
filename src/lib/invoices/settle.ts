@@ -2,6 +2,7 @@ import { accessOf } from '@/lib/access';
 import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
 import type { TenantScope } from '@/lib/db';
+import { ownersOf } from '@/lib/pilot/owners';
 import { audited } from '@/lib/shop/common';
 import { wordsFor } from '@/lib/shop/notices';
 import type { Locale } from '@/lib/i18n/locale';
@@ -42,18 +43,24 @@ export async function addPaid(
   return row;
 }
 
-/** Tells whoever the invoice belongs to. Somebody who works here no more gets nothing. */
+/** Whoever it belongs to. When that person works here no more, the owners of the business. */
+export const whoLooks = async (scope: TenantScope, ownerId: string): Promise<string[]> =>
+  (await accessOf({ ...scope, actor: { type: 'user', id: ownerId } }))
+    ? [ownerId]
+    : ownersOf(scope);
+
+/** Tells whoever has to look at the invoice. */
 export async function tellOwner(
   scope: TenantScope,
   invoice: InvoiceRow,
   kind: 'invoice_paid' | 'invoice_problem',
 ): Promise<void> {
-  if (!(await accessOf({ ...scope, actor: { type: 'user', id: invoice.ownerId } }))) return;
   const { t, shop } = await wordsFor(scope);
-  await raiseAlert(scope, invoice.ownerId, kind, {
-    business: shop,
-    number: numberIn(invoice, t.locale),
-  });
+  for (const userId of await whoLooks(scope, invoice.ownerId))
+    await raiseAlert(scope, userId, kind, {
+      business: shop,
+      number: numberIn(invoice, t.locale),
+    });
 }
 export const paidKind = (invoice: InvoiceRow) =>
   owedOf(invoice) > 0n ? 'invoice_problem' : 'invoice_paid';

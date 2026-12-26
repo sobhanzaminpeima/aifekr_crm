@@ -7,6 +7,7 @@ import { visualRuns, type Direction } from './bidi';
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 42;
 const FOOT = 34;
+const MOST_SIGNS = 1_000;
 export const INK = '#1f2421';
 export const PALE = '#5c645f';
 export const RULE = '#cfd4d0';
@@ -89,7 +90,7 @@ export class Sheet {
       let filled = 0;
       const space = this.measure(' ', size);
       for (let word of paragraph.split(' ')) {
-        let wide = this.widthOf(word, size, dir);
+        let wide = this.wordWidth(word, size, dir);
         if (line && filled + space + wide > width) {
           lines.push(line);
           line = '';
@@ -97,18 +98,34 @@ export class Sheet {
         }
         // One word that is longer than a line is cut.
         while (wide > width && word.length > 1) {
-          let count = word.length - 1;
-          while (count > 1 && this.widthOf(word.slice(0, count), size, dir) > width)
-            count = Math.max(1, Math.min(count - 1, Math.floor((count * width) / wide) + 2));
+          const count = this.fitting(word, width, size, dir);
+          if (count >= word.length) break;
           lines.push(word.slice(0, count));
           word = word.slice(count);
-          wide = this.widthOf(word, size, dir);
+          wide = this.wordWidth(word, size, dir);
         }
         filled += (line ? space : 0) + wide;
         line = line ? `${line} ${word}` : word;
       }
       return [...lines, line];
     });
+  }
+  /** No line holds so many signs, so the shaper never gets a whole page as one word. */
+  private wordWidth = (word: string, size: number, dir: Direction): number =>
+    word.length > MOST_SIGNS ? Infinity : this.widthOf(word, size, dir);
+  /** How many signs of a word fill a line. Each sign is measured alone, so the work stays small. */
+  private fitting(word: string, width: number, size: number, dir: Direction): number {
+    let count = 0;
+    let filled = 0;
+    for (const sign of word.slice(0, MOST_SIGNS)) {
+      filled += this.measure(sign, size);
+      if (count > 0 && filled > width) break;
+      count += sign.length;
+    }
+    // Joined letters are rarely wider than single ones.
+    while (count > 2 && this.widthOf(word.slice(0, count), size, dir) > width)
+      count = Math.floor(count * 0.9);
+    return count;
   }
   private paragraphs(text: string): string[] {
     return text.split(/\r?\n/).map((one) => this.clean(one).trim());

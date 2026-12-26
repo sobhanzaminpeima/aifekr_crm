@@ -32,6 +32,8 @@ export type Alerts = {
   invoice_problem: { business: string; number: string };
   /** To all owners: the money of online payments goes somewhere else now, or nowhere. */
   payment_account_changed: { business: string };
+  /** To all owners: the gateway did not take the account when a customer wanted to pay. */
+  payment_account_refused: { business: string };
   /** Every morning with something to do: what customers owe, and what comes due. */
   money_day: { business: string; got: string; overdue: string; due: string; cheques: string };
   /** A buyer has left the shop in the chat and waits for a person. */

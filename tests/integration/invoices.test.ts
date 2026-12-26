@@ -32,9 +32,17 @@ import {
 import { saveMoneySetting, readMoneySetting } from '@/lib/invoices/setting';
 import { fakeTaxSystem, queueTax, sendTax } from '@/lib/invoices/tax';
 import { switchModule } from '@/lib/business/modules';
-import { cancelOrder, confirmOrder, createOrder, orderById } from '@/lib/shop/orders';
+import {
+  cancelOrder,
+  confirmOrder,
+  createOrder,
+  editDraft,
+  orderById,
+  placeOrder,
+} from '@/lib/shop/orders';
 import { recordPayment } from '@/lib/shop/payments';
 import { recordRefund } from '@/lib/shop/returns';
+import { giveRecords } from '@/lib/staff/transfer';
 import { editVariants } from '@/lib/shop/catalog';
 import { addDays } from '@/lib/time';
 import { connect, testDatabase } from '../support/database';
@@ -430,6 +438,54 @@ describe('a cheque', () => {
     });
   });
 
+  it('and a deposit bring their money also when the order was cancelled meanwhile', async () => {
+    const office = await newOffice(db, owner);
+    const { goods, contactId, run, read, alerts } = office;
+    const { variantId } = await goods(5);
+    const { id: orderId } = await run((s) =>
+      createOrder(s, { contactId, lines: [{ variantId, quantity: 1 }], place: true }),
+    );
+    const at = async () => ({
+      id: orderId,
+      version: (await run((s) => orderById(s, orderId))).version,
+    });
+    let which = await at();
+    await run((s) => confirmOrder(s, which));
+    const made = await run((s) => invoiceOfOrder(s, orderId));
+    await run((s) => issueInvoice(s, made));
+    const { today } = await read(made.id);
+    const id = await run((s) =>
+      addCheque(s, { ...paper, amount: 4_000_000n, dueOn: today, invoiceId: made.id }),
+    );
+    which = await at();
+    await run((s) => cancelOrder(s, { ...which, reason: 'x' }));
+    await expect(pay(office, made.id, 1_000_000n)).rejects.toThrow('crm.conflict');
+    await run((s) => moveCheque(s, { id, version: 1, to: 'cleared' }));
+    const depositId = await run((s) =>
+      addDeposit(s, { nonce: nonce(), amount: 6_000_000n, paidOn: today }),
+    );
+    await run((s) => matchDeposit(s, { id: depositId, version: 1, invoiceId: made.id }));
+    expect(await read(made.id)).toMatchObject({
+      paid: 10_000_000n,
+      order: { status: 'cancelled' },
+    });
+    expect((await alerts()).filter((kind) => kind === 'order_problem')).toHaveLength(2);
+  });
+
+  it('is not written down again after it was cleared, with or without its Sayad number', async () => {
+    const { run, contactId, read, issued } = await newOffice(db, owner);
+    const { today } = await read((await issued()).id);
+    const add = (more: object = {}) =>
+      run((s) => addCheque(s, { ...paper, contactId, amount: 1_000_000n, dueOn: today, ...more }));
+    const sayad = '1234567812345678';
+    const id = await add({ sayad });
+    await run((s) => moveCheque(s, { id, version: 1, to: 'cleared' }));
+    await expect(add()).rejects.toThrow('cheque.twice');
+    await expect(add({ sayad })).rejects.toThrow('cheque.twice');
+    // The same number of another account at the same bank.
+    await add({ sayad: '8765432187654321' });
+  });
+
   it('stands in the calendar beside the instalments', async () => {
     const { issued, run, read, at, contactId } = await newOffice(db, owner);
     const { id } = await issued();
@@ -493,10 +549,53 @@ describe('a quote', () => {
     await run((s) => editVariants(s, { productId, changes: [{ variantId, price: 20_000_000n }] }));
     at = { id, version: await version() };
     const made = await run((s) => convertQuote(s, { ...at, to: 'order' }));
-    expect(await run((s) => orderById(s, made.id))).toMatchObject({
-      status: 'draft',
-      total: 19_000_000n,
+    const order = () => run((s) => orderById(s, made.id));
+    expect(await order()).toMatchObject({ status: 'draft', total: 19_000_000n });
+    // The shop asks for more today. The promise counts until somebody changes the goods by hand.
+    const first = await order();
+    expect(await run((s) => placeOrder(s, { id: made.id, version: first.version }))).toEqual({
+      changed: false,
     });
+    expect(await order()).toMatchObject({ status: 'waiting', total: 19_000_000n });
+    expect((await order()).lines[0]!.unitPrice).toBe(9_500_000n);
+  });
+
+  it('gives up its prices only when somebody changes the order by hand', async () => {
+    const { run, draft, goods } = await newOffice(db, owner);
+    const { variantId } = await goods(5);
+    const lines = [{ title: 'مانتو', variantId, quantity: 2, unitPrice: 9_500_000n }];
+    const content = without(draft({ lines }), 'dueOn');
+    const { id } = await run((s) => createQuote(s, { ...content, title: 'مانتو' }));
+    await run(async (s) => sendQuote(s, { id, version: (await quoteById(s, id)).version }));
+    const made = await run(async (s) =>
+      convertQuote(s, { id, version: (await quoteById(s, id)).version, to: 'order' }),
+    );
+    const at = async () => ({
+      id: made.id,
+      version: (await run((s) => orderById(s, made.id))).version,
+    });
+    const which = await at();
+    await run((s) => editDraft(s, { ...which, lines: [{ variantId, quantity: 1 }] }));
+    const now = await at();
+    expect(await run((s) => placeOrder(s, now))).toEqual({ changed: false });
+    expect((await run((s) => orderById(s, made.id))).total).toBe(10_000_000n);
+  });
+
+  it('can be used again after its draft invoice was thrown away', async () => {
+    const { run, draft } = await newOffice(db, owner);
+    const { id } = await run((s) =>
+      createQuote(s, { ...without(draft(), 'dueOn'), title: 'خدمات' }),
+    );
+    const convert = () =>
+      run(async (s) =>
+        convertQuote(s, { id, version: (await quoteById(s, id)).version, to: 'invoice' }),
+      );
+    await run((s) => sendQuote(s, { id, version: 1 }));
+    const first = await convert();
+    await expect(convert()).rejects.toThrow('quote.closed');
+    await run((s) => dropInvoice(s, { id: first.id, version: 1 }));
+    expect((await run((s) => quoteById(s, id))).state).toBe('accepted');
+    expect((await convert()).id).not.toBe(first.id);
   });
 
   it('expires by itself, and free text cannot become an order', async () => {
@@ -727,4 +826,105 @@ it('takes back goods of an order without asking twice for the same money', async
   const { version } = await order();
   await run((s) => cancelOrder(s, { id: orderId, version, reason: 'x' }));
   expect(await read(made.id)).toMatchObject({ paid: 10_000_000n, order: { status: 'cancelled' } });
+});
+
+it('is not issued for an order that was cancelled', async () => {
+  const { goods, contactId, run, read } = await newOffice(db, owner);
+  const { variantId } = await goods(5);
+  const { id: orderId } = await run((s) =>
+    createOrder(s, { contactId, lines: [{ variantId, quantity: 1 }], place: true }),
+  );
+  const at = (s: Parameters<typeof orderById>[0]) =>
+    orderById(s, orderId).then(({ version }) => ({ id: orderId, version }));
+  await run(async (s) => confirmOrder(s, await at(s)));
+  const made = await run((s) => invoiceOfOrder(s, orderId));
+  await run(async (s) => cancelOrder(s, { ...(await at(s)), reason: 'x' }));
+  await expect(run((s) => issueInvoice(s, made))).rejects.toThrow('invoice.order_cancelled');
+  expect((await read(made.id)).number).toBeNull();
+});
+
+it('goes to a colleague with all other papers when somebody leaves', async () => {
+  const office = await newOffice(db, owner);
+  const { as, boss, member, customer, draft, issued, read, run, alerts } = office;
+  const seller = await member({ role: 'accountant' });
+  const contactId = (await customer(boss)).id;
+  await office.system(({ tx }) =>
+    tx.contact.update({ where: { id: contactId }, data: { ownerId: seller } }),
+  );
+  const { id } = await issued({ contactId });
+  const quote = await run((s) =>
+    createQuote(s, { ...without(draft({ contactId }), 'dueOn'), title: 'x' }),
+  );
+  await run((s) => createContract(s, { contactId, title: 'x', body: 'متن' }));
+  const { today } = await read(id);
+  const chequeId = await run((s) =>
+    addCheque(s, {
+      direction: 'received',
+      number: '77',
+      bank: 'ملی',
+      holder: 'x',
+      amount: 1_000_000n,
+      dueOn: today,
+      invoiceId: id,
+    }),
+  );
+  expect((await read(id)).ownerId).toBe(seller);
+  // Nobody has taken the work yet, so the owners of the business hear of a problem.
+  await inBusiness(owner, office.businessId, () =>
+    owner.query(`update "Membership" set "status" = 'inactive' where "userId" = $1`, [seller]),
+  );
+  await run((s) => moveCheque(s, { id: chequeId, version: 1, to: 'deposited' }));
+  await run((s) => moveCheque(s, { id: chequeId, version: 2, to: 'bounced', reason: 'x' }));
+  expect(await alerts()).toContain('invoice_problem');
+  const given = await as(boss, (s) => giveRecords(s, { from: seller, to: boss }));
+  expect(given).toMatchObject({ contacts: 1, quotes: 1, invoices: 1, cheques: 1, contracts: 1 });
+  expect((await read(id)).ownerId).toBe(boss);
+  expect((await run((s) => quoteById(s, quote.id))).ownerId).toBe(boss);
+});
+
+it('has only the number that the series gave, also behind the back of the program', async () => {
+  const { system, run, draft, businessId, branchId, boss, issued } = await newOffice(db, owner);
+  const { year, number } = await issued();
+  const { id } = await run((s) => createInvoice(s, draft()));
+  const stamp = { status: 'issued', year, issuedAt: new Date(), issuedOn: new Date(), seller: {} };
+  for (const wrong of [number + 1, number + 5])
+    await expect(
+      system(({ tx }) => tx.invoice.update({ where: { id }, data: { ...stamp, number: wrong } })),
+    ).rejects.toThrow(/not the next one|denied/);
+  await expect(
+    system(({ tx }) =>
+      tx.invoice.create({
+        data: {
+          ...stamp,
+          number: number + 1,
+          businessId,
+          branchId,
+          ownerId: boss,
+          kind: 'invoice',
+          currency: 'IRR',
+          buyer: {},
+          subtotal: 1n,
+          discountTotal: 0n,
+          taxTotal: 0n,
+          shipping: 0n,
+          total: 1n,
+        },
+      }),
+    ),
+  ).rejects.toThrow(/begins as a draft|denied/);
+});
+
+it('keeps the text of a contract small, also when a place stands in it very often', async () => {
+  const { run, contactId } = await newOffice(db, owner);
+  const make = (count: number) =>
+    run((s) =>
+      createContract(s, {
+        contactId,
+        title: 'x',
+        body: '{{a}} '.repeat(count),
+        values: { a: 'ب'.repeat(2_000) },
+      }),
+    );
+  await expect(make(9_000)).rejects.toThrow('contract.too_long');
+  await make(20);
 });

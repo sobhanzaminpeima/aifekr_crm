@@ -111,6 +111,10 @@ export const invoice = {
   oweBack: '{amount} has to go back to the customer.',
   orderCancelled:
     'The order of this invoice was cancelled. If the goods were not delivered, make a credit note.',
+  orderReturned:
+    'Some goods of this order came back. Make a credit note, so the balance is right. Until then we send no reminder for that amount.',
+  pricesAgreed:
+    'The prices of this order come from a quote. If you change it, all prices become those of today.',
   ofOrder: 'Order {number}',
   ofQuote: 'Quote {number}',
   collect: 'Get the money',
@@ -353,6 +357,11 @@ export const invoice = {
       'The bank gave no clear answer about these. Ask again or look in the gateway panel.',
     ask: 'Ask the bank again',
     askDone: 'We asked the bank. See the new status.',
+    close: 'No money came',
+    closeText:
+      'Look at the panel of the gateway first. If the money of this payment did not come, close it, so the customer can pay again. If it came, do not close it: ask the bank again.',
+    closeGo: 'Close this payment',
+    closeDone: 'This payment is closed. The customer can pay again.',
   },
   assistant: {
     title: 'Finance assistant',
@@ -447,6 +456,7 @@ export const invoice = {
     due_past: 'This day is over. Write today or a later day.',
     future: 'This day has not come yet.',
     order_open: 'Confirm the order first. Until then goods and prices can change.',
+    order_cancelled: 'The order of this invoice was cancelled. Throw this draft away.',
     credit_too_much: 'This is more than what is left.',
     plan_sum: 'The instalments do not add up to the balance.',
     plan_count: 'Write a number from 2 to 60.',
@@ -460,6 +470,7 @@ export const invoice = {
     cheque_twice: 'This cheque is here already.',
     contract_closed: 'This contract is closed.',
     contract_places: 'There are open places in the text. Fill them in first.',
+    contract_too_long: 'With its values the text of the contract gets too long. Make it shorter.',
     contract_days: 'The contract ends before it begins.',
     deposit_twice: 'This deposit is here already.',
     payment_no_account:

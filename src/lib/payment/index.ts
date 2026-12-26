@@ -2,7 +2,7 @@ import type { TenantScope } from '@/lib/db';
 import { isForDevelopers } from '@/lib/developer';
 import type { Money } from '@/lib/money';
 import { testProvider } from './test-provider';
-import { zarinpal, zarinpalMode, zarinpalName } from './zarinpal';
+import { worksIn, zarinpal, zarinpalMode, zarinpalName } from './zarinpal';
 
 /** What a provider says when our server asks it. Never what the browser of the buyer brings back. */
 export type Answer =
@@ -75,7 +75,7 @@ export async function payWay(
   const mode = zarinpalMode(env);
   if (mode === 'off') return hasTestBank(env) ? 'test' : null;
   const account = await tx.paymentAccount.findFirst({
-    where: { provider: 'zarinpal', status: 'works', deletedAt: null },
+    where: worksIn(mode),
     select: { id: true },
   });
   return account && zarinpalName(mode);

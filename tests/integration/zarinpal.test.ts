@@ -1,6 +1,7 @@
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { removeAccount, saveAccount } from '@/lib/invoices/account';
+import { paymentAccount, removeAccount, saveAccount } from '@/lib/invoices/account';
+import { closeUnclear } from '@/lib/invoices/deposits';
 import { makeLink, recordInvoicePayment } from '@/lib/invoices/money';
 import { onlineProvider, payWay } from '@/lib/payment';
 import { MOST, tryMerchant, zarinpal } from '@/lib/payment/zarinpal';
@@ -145,6 +146,48 @@ describe('a payment at Zarinpal', () => {
     expect(await alerts()).toEqual(['payment_account_changed', 'invoice_problem']);
   });
 
+  it('lets nobody pay again while the answer of the bank is lost, until a person closes it', async () => {
+    const office = await connected();
+    const { issued, link, visit, bank, system, provider, tries, run, check, read, member } = office;
+    const { id } = await issued();
+    const one = await link(id);
+    bank.pay(await visit(one.token));
+    bank.fail('verify');
+    expect(await check(one.id)).toBe('pending');
+    await expect(visit(one.token)).rejects.toThrow('shop.payment_pending');
+    const next = await link(id);
+    await expect(visit(next.token)).rejects.toThrow('shop.payment_pending');
+    expect((await system((s) => paymentByToken(s, next.token))).claimedBy).toBe(one.id);
+    const [lost] = await tries(one.id);
+    // Only what nobody could clear up, and only by a person who may write down money.
+    await expect(run((s) => closeUnclear(s, lost!.id))).rejects.toThrow('not_found');
+    await reconcile(system, provider, lost!.id, 6);
+    expect((await tries(one.id))[0]!.state).toBe('unclear');
+    const seller = await member({ role: 'seller' });
+    await expect(office.as(seller, (s) => closeUnclear(s, lost!.id))).rejects.toThrow(
+      'access.denied',
+    );
+    await run((s) => closeUnclear(s, lost!.id));
+    bank.fail(null);
+    bank.pay(await visit(next.token));
+    expect(await check(next.id)).toBe('paid');
+    expect((await read(id)).paid).toBe(1_000_000n);
+  });
+
+  it('raises no alarm for a visit that was left before the payment', async () => {
+    const { issued, link, visit, bank, system, provider, tries, check, alerts } = await connected();
+    const { id } = await issued();
+    const { id: paymentId, token } = await link(id);
+    const [first, second] = [await visit(token), await visit(token)];
+    bank.pay(second);
+    expect(await check(paymentId)).toBe('paid');
+    bank.cancel(first);
+    const open = (await tries(paymentId)).find((one) => one.reference === first)!;
+    if (open.state === 'open') await reconcile(system, provider, open.id, 6);
+    expect((await tries(paymentId)).map((one) => one.state)).not.toContain('unclear');
+    expect(await alerts()).toEqual(['payment_account_changed', 'invoice_paid']);
+  });
+
   it('refuses another amount and calls a person', async () => {
     const { issued, link, visit, bank, check, read, alerts } = await connected();
     const { id } = await issued();
@@ -269,6 +312,31 @@ describe('the merchant id of a business', () => {
     const at = await none.at(invoice.id);
     await expect(none.run((s) => makeLink(s, at))).rejects.toThrow('payment.no_account');
     expect(await none.system(payWay)).toBeNull();
+  });
+
+  it('tells the owners when the gateway refuses it, and stays when only an address is wrong', async () => {
+    const { issued, link, visit, bank, alerts, system } = await connected();
+    const { token } = await link((await issued()).id);
+    bank.refuse(-14);
+    for (let round = 0; round < 2; round += 1)
+      await expect(visit(token)).rejects.toThrow('payment.account_refused');
+    expect(await system(payWay)).toBe('zarinpal-sandbox');
+    // Once a day, not for each customer.
+    expect(await alerts()).toEqual(['payment_account_changed', 'payment_account_refused']);
+    bank.refuse(-11);
+    await expect(visit(token)).rejects.toThrow('payment.account_refused');
+    expect(await system(payWay)).toBeNull();
+    expect(await alerts()).toHaveLength(3);
+  });
+
+  it('that only the sandbox has tried takes no real money', async () => {
+    const { system, run } = await connected();
+    const live = { NODE_ENV: 'production', CRM_ZARINPAL: 'live' };
+    expect(await system((s) => payWay(s, live))).toBeNull();
+    vi.stubEnv('CRM_ZARINPAL', 'live');
+    expect((await run(paymentAccount)).account!.status).toBe('new');
+    vi.stubEnv('CRM_ZARINPAL', 'sandbox');
+    expect((await run(paymentAccount)).account!.status).toBe('works');
   });
 
   it('is kept only encrypted, and what was begun with an old one is still found', async () => {

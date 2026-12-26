@@ -23,7 +23,7 @@ import {
   revision,
   todayOf,
 } from './common';
-import { fill, KNOWN, missingIn, placesOf } from './contract-text';
+import { fill, filledLength, KNOWN, missingIn, MOST_FILLED, placesOf } from './contract-text';
 import { takeNumber } from './quotes';
 import { sellerOf } from './setting';
 
@@ -158,8 +158,10 @@ async function merged(
     ...(await known(scope, contract, contact)),
   };
   for (const [name, value] of Object.entries(typed)) if (value.trim()) all[name] = value;
-  const places = placesOf(contract.body);
-  return Object.fromEntries(Object.entries(all).filter(([name]) => places.includes(name)));
+  const places = new Set(placesOf(contract.body));
+  const used = Object.fromEntries(Object.entries(all).filter(([name]) => places.has(name)));
+  if (filledLength(contract.body, used) > MOST_FILLED) throw new AppError('contract.too_long');
+  return used;
 }
 const audit = (
   scope: TenantScope,

@@ -166,6 +166,8 @@ export async function insertOrder(
   source: Source,
   to: Delivery,
   found: Quote,
+  /** The customer has said yes to these prices in a quote. */
+  pricesAgreed = false,
 ): Promise<Row> {
   const { tx, businessId } = scope;
   if (found.gone.length > 0) throw new AppError('shop.gone');
@@ -181,6 +183,7 @@ export async function insertOrder(
       ...amountsOf(found),
       businessId,
       number: next!.number,
+      pricesAgreed,
       trackingCode: newTrackingCode(),
       status: 'draft',
       currency: found.currency,
@@ -530,7 +533,8 @@ export async function editDraft(scope: TenantScope, raw: z.input<typeof draftCha
   await tx.orderLine.createMany({ data: linesOf(businessId, order.id, found) });
   await tx.order.update({
     where: { id: order.id },
-    data: { ...amountsOf(found), version: { increment: 1 } },
+    // Changed by hand, it is an order like every other: at the prices of today.
+    data: { ...amountsOf(found), pricesAgreed: false, version: { increment: 1 } },
   });
   await addEvent(scope, order.id, 'edited');
   await writeAudit(scope, {
@@ -586,13 +590,17 @@ export async function placeOrder(
     now.map((one) => one.variantId),
   );
   const old = readRule(order.rule);
-  const found = await quote(scope, now, {
-    code: old?.code ?? null,
-    hand: old && !old.id ? handOf(old) : null,
-    shipping: order.shipping,
-  });
-  if (found.gone.length > 0) throw new AppError('shop.gone');
-  if (found.total !== order.total || found.rule?.id !== (old?.id ?? undefined)) {
+  const found = order.pricesAgreed
+    ? null
+    : await quote(scope, now, {
+        code: old?.code ?? null,
+        hand: old && !old.id ? handOf(old) : null,
+        shipping: order.shipping,
+      });
+  const { gone } = found ?? (await quote(scope, now));
+  if (gone.length > 0) throw new AppError('shop.gone');
+  // What a customer has accepted in a quote stays, whatever the goods cost today.
+  if (found && (found.total !== order.total || found.rule?.id !== (old?.id ?? undefined))) {
     await tx.orderLine.deleteMany({ where: { orderId: order.id } });
     await tx.orderLine.createMany({ data: linesOf(businessId, order.id, found) });
     await tx.order.update({

@@ -156,7 +156,11 @@ export const support = {
       status: 'Status of a contract changed',
     },
     template: { save: 'Paper template saved', drop: 'Paper template deleted' },
-    payment: { account: 'Payment gateway changed' },
+    payment: {
+      account: 'Payment gateway changed',
+      account_refused: 'Zarinpal refused the ID or the address of the gateway',
+      close: 'Unclear online payment closed',
+    },
     deposit: {
       create: 'Deposit added',
       match: 'Deposit recorded for an invoice',

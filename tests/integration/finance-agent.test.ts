@@ -12,9 +12,12 @@ import {
 import { connectChannel } from '@/lib/channels/receipts';
 import { matches, moneyDay, overdueToRemind, summary } from '@/lib/invoices/assistant';
 import { addDeposit } from '@/lib/invoices/deposits';
+import { invoiceOfOrder, issueInvoice, debts, invoiceById } from '@/lib/invoices/invoices';
 import { recordInvoicePayment } from '@/lib/invoices/money';
+import { cancelOrder, confirmOrder, createOrder, orderById, sendOrder } from '@/lib/shop/orders';
+import { returnGoods } from '@/lib/shop/returns';
 import { connect, testDatabase } from '../support/database';
-import { newOffice } from '../support/invoice';
+import { newOffice, type Office } from '../support/invoice';
 import { inBusiness } from '../support/members';
 
 const db = testDatabase(6);
@@ -28,10 +31,10 @@ afterAll(async () => {
 });
 
 /** An office with an invoice that is late, and a chat with its customer. */
-async function fixture() {
+async function fixture(first?: (office: Office) => Promise<string>) {
   const office = await newOffice(db, owner);
   const { run, issued, businessId, branchId, boss, contactId, line, system } = office;
-  const { id } = await issued({ lines: [line(5_000_000n)] });
+  const id = first ? await first(office) : (await issued({ lines: [line(5_000_000n)] })).id;
   await inBusiness(owner, businessId, async () => {
     await owner.query('alter table "Invoice" disable trigger user');
     await owner.query('update "Invoice" set "dueOn" = "dueOn" - 60 where "id" = $1', [id]);
@@ -195,4 +198,61 @@ it('tells the day once to whoever looks after the money', async () => {
   const days = async (who?: string) =>
     (await alerts(who)).filter((kind) => kind === 'money_day').length;
   expect([await days(), await days(accountant), await days(seller)]).toEqual([1, 1, 0]);
+});
+
+/** The invoice of an order of two pieces, each for 10,000,000 rials. */
+const ofOrder =
+  (after: (office: Office, orderId: string) => Promise<void>) => async (office: Office) => {
+    const { goods, contactId, run } = office;
+    const { variantId } = await goods(5);
+    const { id: orderId, version } = await run((s) =>
+      createOrder(s, { contactId, lines: [{ variantId, quantity: 2 }], place: true }),
+    );
+    await run((s) => confirmOrder(s, { id: orderId, version }));
+    const made = await run((s) => invoiceOfOrder(s, orderId));
+    await run((s) => issueInvoice(s, made));
+    await after(office, orderId);
+    return made.id;
+  };
+const orderAt = (office: Office, id: string) =>
+  office.run((s) => orderById(s, id)).then(({ version, lines }) => ({ id, version, lines }));
+
+it('asks after a return only for what is left, and says that a credit note is missing', async () => {
+  const { run, id, remind, said } = await fixture(
+    ofOrder(async (office, orderId) => {
+      const { run } = office;
+      const sent = await orderAt(office, orderId);
+      await run((s) => sendOrder(s, { id: orderId, version: sent.version }));
+      const { version, lines } = await orderAt(office, orderId);
+      await run((s) =>
+        returnGoods(s, {
+          id: orderId,
+          version,
+          nonce: crypto.randomUUID(),
+          reason: 'x',
+          restock: true,
+          lines: [{ lineId: lines[0]!.id, quantity: 1 }],
+        }),
+      );
+    }),
+  );
+  expect(await run(overdueToRemind)).toMatchObject([{ id, open: 10_000_000n }]);
+  expect(await run(debts)).toMatchObject({ open: 10_000_000n, overdue: 10_000_000n });
+  expect((await run((s) => invoiceById(s, id))).isUncredited).toBe(true);
+  const row = await run((s) => propose(s, remind));
+  await run((s) => decide(s, row.id, row.digest, true));
+  await run((s) => execute(s, row.id, row.digest));
+  expect((await said())[0]).toContain('۱٬۰۰۰٬۰۰۰ تومان');
+});
+
+it('asks nobody for the money of an order that was cancelled', async () => {
+  const { run, remind } = await fixture(
+    ofOrder(async (office, orderId) => {
+      const { version } = await orderAt(office, orderId);
+      await office.run((s) => cancelOrder(s, { id: orderId, version, reason: 'x' }));
+    }),
+  );
+  expect(await run(overdueToRemind)).toEqual([]);
+  expect(await run(debts)).toMatchObject({ open: 0n, count: 0 });
+  await expect(run((s) => propose(s, remind))).rejects.toThrow('invoice.nothing');
 });

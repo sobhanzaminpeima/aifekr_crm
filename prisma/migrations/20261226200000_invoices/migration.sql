@@ -4,6 +4,9 @@ ADD COLUMN     "invoiceId" UUID,
 ALTER COLUMN "orderId" DROP NOT NULL;
 
 -- AlterTable
+ALTER TABLE "Order" ADD COLUMN     "pricesAgreed" BOOLEAN NOT NULL DEFAULT false;
+
+-- AlterTable
 ALTER TABLE "Refund" ADD COLUMN     "invoiceId" UUID,
 ALTER COLUMN "orderId" DROP NOT NULL;
 
@@ -44,6 +47,8 @@ CREATE TABLE "PaymentAccount" (
     "secretBox" TEXT NOT NULL,
     "hint" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'new',
+    "mode" TEXT,
+    "troubleAt" TIMESTAMPTZ(3),
     "checkedAt" TIMESTAMPTZ(3),
     "actorType" "ActorType" NOT NULL,
     "actorId" TEXT NOT NULL,
@@ -688,7 +693,7 @@ END $$;
 
 GRANT UPDATE ("updatedAt",version,"sellerName","nationalId","economicCode",phone,address,"postalCode",footer,
   "quoteDays","dueDays","linkDays","remindDays","nextQuote","nextContract") ON "MoneySetting" TO crm_app;
-GRANT UPDATE ("updatedAt",version,"deletedAt",status,"checkedAt") ON "PaymentAccount" TO crm_app;
+GRANT UPDATE ("updatedAt",version,"deletedAt",status,"checkedAt","troubleAt") ON "PaymentAccount" TO crm_app;
 GRANT UPDATE ("updatedAt",version,next) ON "InvoiceSeries" TO crm_app;
 GRANT UPDATE ("updatedAt",version,"deletedAt",name,data) ON "MoneyTemplate" TO crm_app;
 GRANT UPDATE ("updatedAt",version,title,status,round,total,"validUntil","sentAt","closedAt",reason,"orderId")
@@ -708,6 +713,9 @@ GRANT UPDATE ("updatedAt",version,status,"paymentId") ON "Deposit" TO crm_app;
 GRANT UPDATE ("updatedAt",version,state,round) ON "PaymentTry" TO crm_app;
 GRANT UPDATE ("updatedAt",version,status,attempts,reference,problems,"sentAt") ON "TaxSubmission" TO crm_app;
 GRANT UPDATE ("claimId") ON "Payment" TO crm_app;
+GRANT UPDATE ("pricesAgreed") ON "Order" TO crm_app;
+-- When somebody leaves, a colleague gets the papers.
+GRANT UPDATE ("ownerId") ON "Quote", "Invoice", "Cheque", "Contract" TO crm_app;
 
 -- One active merchant id, and one invoice for an order.
 CREATE UNIQUE INDEX "PaymentAccount_one" ON "PaymentAccount" ("businessId") WHERE "deletedAt" IS NULL;
@@ -722,7 +730,8 @@ ALTER TABLE "Payment" ADD CONSTRAINT payment_known CHECK (amount > 0
   AND (status <> 'verified' OR "verifiedAt" IS NOT NULL) AND num_nonnulls("orderId","invoiceId") = 1);
 ALTER TABLE "Refund" ADD CONSTRAINT refund_of_one CHECK (num_nonnulls("orderId","invoiceId") = 1);
 ALTER TABLE "PaymentAccount" ADD CONSTRAINT account_known
-  CHECK (provider = 'zarinpal' AND status IN ('new','works','refused'));
+  CHECK (provider = 'zarinpal' AND status IN ('new','works','refused')
+    AND mode IN ('sandbox','live') AND (status <> 'works' OR mode IS NOT NULL));
 ALTER TABLE "MoneySetting" ADD CONSTRAINT money_setting_range CHECK ("quoteDays" BETWEEN 1 AND 365
   AND "dueDays" BETWEEN 0 AND 365 AND "linkDays" BETWEEN 1 AND 30 AND "remindDays" BETWEEN 0 AND 60);
 ALTER TABLE "InvoiceSeries" ADD CONSTRAINT series_known CHECK (kind IN ('invoice','credit') AND next >= 1);
@@ -757,14 +766,26 @@ ALTER TABLE "TaxSubmission" ADD CONSTRAINT tax_known
 -- What is issued never changes: only the sums of its money do. Not even a mistake of the program may.
 CREATE FUNCTION keep_invoice() RETURNS trigger LANGUAGE plpgsql
   SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE may text[] := ARRAY['paid','refunded','credited','planBase','version','updatedAt'];
+DECLARE may text[] := ARRAY['paid','refunded','credited','planBase','ownerId','version','updatedAt'];
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status <> 'draft' THEN
+      RAISE EXCEPTION 'an invoice begins as a draft' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NEW;
+  END IF;
+  -- The number that the series has just given, and no other: no gap, also not by a mistake.
+  IF TG_OP = 'UPDATE' AND OLD.status = 'draft' AND NEW.status = 'issued' AND NOT EXISTS (
+      SELECT FROM "InvoiceSeries" s WHERE s."businessId" = NEW."businessId" AND s.kind = NEW.kind
+        AND s.year = NEW.year AND s.next = NEW.number + 1) THEN
+    RAISE EXCEPTION 'the number is not the next one' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF OLD.status = 'issued' AND (TG_OP = 'DELETE' OR to_jsonb(NEW) - may <> to_jsonb(OLD) - may) THEN
     RAISE EXCEPTION 'an issued invoice does not change' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN CASE TG_OP WHEN 'DELETE' THEN OLD ELSE NEW END;
 END $$;
-CREATE TRIGGER keep_invoice BEFORE UPDATE OR DELETE ON "Invoice"
+CREATE TRIGGER keep_invoice BEFORE INSERT OR UPDATE OR DELETE ON "Invoice"
   FOR EACH ROW EXECUTE FUNCTION keep_invoice();
 
 CREATE FUNCTION keep_invoice_line() RETURNS trigger LANGUAGE plpgsql

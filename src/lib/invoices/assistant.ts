@@ -9,13 +9,14 @@ import { formatMoney } from '@/lib/money';
 import { payWay } from '@/lib/payment';
 import { currencyOf } from '@/lib/shop/common';
 import { wordsFor } from '@/lib/shop/notices';
+import { openForOrder } from '@/lib/shop/payments';
 import { ORDER_KEY, say } from '@/lib/shop/say';
 import { localDigits } from '@/lib/text/digits';
 import { addDays, formatDay, startOfDay } from '@/lib/time';
 import { openOf } from './balance';
 import { dateOf, dayOf, look, note, todayOf, within } from './common';
 import { deposits, matchDeposit } from './deposits';
-import { BALANCE, DUE, settledOf } from './invoices';
+import { DUE, OWING, settledOf, type InvoiceRow } from './invoices';
 import { linkFor, lockBoth } from './money';
 import { numberIn } from './settle';
 import { moneySetting } from './setting';
@@ -35,10 +36,16 @@ export async function remindTarget(s: TenantScope, grant: Grant, data: Remind): 
       where: { id: data.invoiceId, kind: 'invoice', status: 'issued' },
     }),
   );
-  if (openOf(invoice) <= 0n) throw new AppError('invoice.nothing');
+  if ((await owingOf(s, invoice)) <= 0n) throw new AppError('invoice.nothing');
   const chat = invoice.contactId ? await chatOf(s, invoice.contactId, data.conversationId) : null;
   if (!chat) throw new AppError('invoice.no_chat');
   return invoice.version;
+}
+/** As OWING says it for a list. */
+async function owingOf(s: TenantScope, invoice: InvoiceRow): Promise<bigint> {
+  if (!invoice.orderId) return openOf(invoice);
+  const order = await s.tx.order.findFirst({ where: { id: invoice.orderId } });
+  return order && order.status !== 'cancelled' ? openForOrder(s, order) : 0n;
 }
 const chatOf = ({ tx }: TenantScope, contactId: string, id?: string) =>
   tx.conversation.findFirst({
@@ -66,7 +73,10 @@ export async function sendReminder(s: TenantScope, data: Remind, key: string): P
     t('invoice.chat.reminder', {
       business: shop,
       number: numberIn(invoice, t.locale),
-      amount: formatMoney({ amount: openOf(invoice), currency: currencyOf(invoice.currency) }, t),
+      amount: formatMoney(
+        { amount: await owingOf(s, invoice), currency: currencyOf(invoice.currency) },
+        t,
+      ),
     }),
   ];
   const due = await dueOf(s, invoice);
@@ -145,11 +155,11 @@ export async function overdueToRemind(s: TenantScope) {
     }[]
   >`
     select i."id"::text, i."year", i."number", i."buyer"->>'name' as "name", i."currency",
-      i."contactId"::text, ${BALANCE}::bigint as "open", ${DUE} as "due",
+      i."contactId"::text, ${OWING}::bigint as "open", ${DUE} as "due",
       (select max(e."createdAt") from "MoneyEvent" e where e."subject" = 'invoice'
         and e."subjectId" = i."id" and e."kind" = 'reminded') as "reminded"
     from "Invoice" i
-    where i."kind" = 'invoice' and i."status" = 'issued' and ${BALANCE} > 0
+    where i."kind" = 'invoice' and i."status" = 'issued' and ${OWING} > 0
       and ${DUE} < ${today}::date and ${within(grant, 'i')}
     order by ${DUE}, i."id" limit 50`;
   const quiet = startOfDay(addDays(today, -PAUSE), zone);
@@ -201,8 +211,8 @@ async function numbers(s: TenantScope, grant: Grant) {
       (count(*) filter (where x.due between ${today}::date and ${soon}::date))::int as "due",
       (select count(*)::int from "Cheque" c where c."status" in ('pending', 'deposited')
         and c."dueOn" <= ${soon}::date and ${within(grant, 'c')}) as "cheques"
-    from (select ${BALANCE} as b, ${DUE} as due from "Invoice" i
-      where i."kind" = 'invoice' and i."status" = 'issued' and ${BALANCE} > 0
+    from (select ${OWING} as b, ${DUE} as due from "Invoice" i
+      where i."kind" = 'invoice' and i."status" = 'issued' and ${OWING} > 0
         and ${within(grant, 'i')}) x`;
   return { ...row!, currency };
 }

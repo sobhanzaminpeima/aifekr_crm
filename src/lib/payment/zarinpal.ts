@@ -1,7 +1,12 @@
 import { z } from 'zod';
+import { raiseAlert } from '@/lib/alerts';
+import { writeAudit } from '@/lib/audit';
 import { decrypt } from '@/lib/crypto';
+import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { toExactNumber, type Money } from '@/lib/money';
+import { ownersOf } from '@/lib/pilot/owners';
+import { wordsFor } from '@/lib/shop/notices';
 import { HOST } from './hosts';
 import type { PaymentProvider, Run, Visit } from '.';
 
@@ -28,8 +33,10 @@ const PAID_BEFORE = 101;
 const OTHER_AMOUNT = -50;
 /** The visit is over or was never paid. */
 const NOT_PAID = [-51, -54, -55];
-/** Wrong or closed merchant id, wrong address of this server or of the return. */
-const ACCOUNT = [-10, -11, -14, -15, -16, -17, -18, -19];
+/** Wrong, closed or limited merchant id. */
+const ACCOUNT = [-10, -11, -15, -16, -17, -19];
+/** The address of the return or of this server is not the one that Zarinpal knows for this id. */
+const ADDRESS = [-14, -18];
 const VALIDATION = -9;
 
 // 36 signs. Not every one of them is a UUID of a known version.
@@ -91,7 +98,7 @@ const authority = z.string().regex(/^[AS][0-9A-Za-z]{35}$/);
 type Begin = { merchantId: string; amount: bigint; title: string; page: string; order: string };
 type Begun =
   | { ok: true; reference: string; url: string }
-  | { ok: false; why: 'account' | 'amount' | 'unreachable' };
+  | { ok: false; why: 'account' | 'address' | 'amount' | 'unreachable' };
 async function begin(
   request: Fetch,
   mode: 'sandbox' | 'live',
@@ -115,6 +122,7 @@ async function begin(
     };
   if (ACCOUNT.includes(said.code) || said.fields.includes('merchant_id'))
     return { ok: false, why: 'account' };
+  if (ADDRESS.includes(said.code)) return { ok: false, why: 'address' };
   if (said.code === -41 || (said.code === VALIDATION && said.fields.includes('amount')))
     return { ok: false, why: 'amount' };
   return { ok: false, why: 'unreachable' };
@@ -135,7 +143,50 @@ export async function tryMerchant(
     order: 'test',
   });
   if (found.ok) return 'works';
-  return found.why === 'account' ? 'refused' : 'unknown';
+  return found.why === 'account' || found.why === 'address' ? 'refused' : 'unknown';
+}
+
+/** The account that can take money now. One that only the sandbox knows is none for real money. */
+export const worksIn = (mode: 'sandbox' | 'live') =>
+  ({ provider: 'zarinpal', status: 'works', mode, deletedAt: null }) as const;
+
+/**
+ * Zarinpal refuses the account of a business in the middle of a payment. With a wrong or closed id
+ * online payment ends until there is a new one. A wrong address can be ours, so it stays open. The
+ * owners hear of both, at most once a day.
+ */
+async function refusedBy(scope: TenantScope, id: string, why: 'account' | 'address') {
+  const { tx } = scope;
+  const now = await databaseNow(tx);
+  const { count } = await tx.paymentAccount.updateMany({
+    where: {
+      id,
+      status: 'works',
+      ...(why === 'account'
+        ? {}
+        : {
+            OR: [
+              { troubleAt: null },
+              { troubleAt: { lt: new Date(now.getTime() - 24 * 3_600_000) } },
+            ],
+          }),
+    },
+    data: {
+      troubleAt: now,
+      ...(why === 'account' ? { status: 'refused' } : {}),
+      version: { increment: 1 },
+    },
+  });
+  if (count === 0) return;
+  await writeAudit(scope, {
+    action: 'payment.account_refused',
+    targetType: 'PaymentAccount',
+    targetId: id,
+    after: { why },
+  });
+  const { shop } = await wordsFor(scope);
+  for (const userId of await ownersOf(scope))
+    await raiseAlert(scope, userId, 'payment_account_refused', { business: shop });
 }
 
 export function zarinpal(
@@ -162,7 +213,7 @@ export function zarinpal(
       if (amount.amount > MOST) throw new AppError('payment.too_large');
       const account = await run(async (scope) => {
         const row = await scope.tx.paymentAccount.findFirst({
-          where: { provider: 'zarinpal', status: 'works', deletedAt: null },
+          where: worksIn(mode),
           select: { id: true, secretBox: true },
         });
         // Never an id of ours: the money of a shop goes to that shop or nowhere.
@@ -179,12 +230,8 @@ export function zarinpal(
       if (found.ok) return { reference: found.reference, url: found.url, accountId: account.id };
       if (found.why === 'amount') throw new AppError('payment.amount');
       if (found.why === 'unreachable') throw new AppError('payment.unreachable');
-      await run(({ tx }) =>
-        tx.paymentAccount.updateMany({
-          where: { id: account.id, status: 'works' },
-          data: { status: 'refused', version: { increment: 1 } },
-        }),
-      );
+      const { why } = found;
+      await run((scope) => refusedBy(scope, account.id, why));
       throw new AppError('payment.account_refused');
     },
     async look({ reference }: Visit) {

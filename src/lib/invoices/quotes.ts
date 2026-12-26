@@ -351,6 +351,7 @@ export async function convertQuote(scope: TenantScope, raw: z.input<typeof conve
         return { ...one, unitPrice, taxRate, taxIncluded, discount, tax, total };
       }),
     },
+    true,
   );
   await close(scope, row, 'converted', { closedAt, orderId: order.id });
   return { to, id: order.id };

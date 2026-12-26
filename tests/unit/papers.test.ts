@@ -97,6 +97,24 @@ describe('the file of a paper', () => {
     expect(pagesOf(file)).toBeGreaterThan(2);
   });
 
+  it('never keeps the server busy, however long one word is', async () => {
+    const started = performance.now();
+    const file = await contractFile(
+      {
+        number: '۱',
+        title: 'x',
+        round: 1,
+        isDraft: true,
+        text: 'بپج'.repeat(33_000),
+        seller: 'آوا',
+      },
+      iran,
+      new Date(),
+    );
+    expect(pagesOf(file)).toBeGreaterThan(5);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
   it('works in English and for a contract', async () => {
     const abroad = { region: 'other', calendar: 'gregorian' as const };
     keep(

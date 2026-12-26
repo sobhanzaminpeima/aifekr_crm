@@ -2,7 +2,13 @@
 
 import type { FormResult } from '@/components/ui/form';
 import { todayOf } from '@/lib/invoices/common';
-import { addDeposit, ignoreDeposit, matchDeposit, unclear } from '@/lib/invoices/deposits';
+import {
+  addDeposit,
+  closeUnclear,
+  ignoreDeposit,
+  matchDeposit,
+  unclear,
+} from '@/lib/invoices/deposits';
 import { moneySetting } from '@/lib/invoices/setting';
 import { AppError } from '@/lib/errors';
 import { onlineProvider } from '@/lib/payment';
@@ -60,4 +66,12 @@ export async function askAgain(business: string, id: string): Promise<FormResult
   const provider = onlineProvider(run);
   if (provider) await checkPayment(run, provider, paymentId);
   return shopWork(business, async () => PAGE + 'asked');
+}
+
+/** After a person has looked at the panel of the gateway and found no money. */
+export async function closeVisit(business: string, id: string): Promise<FormResult> {
+  return shopWork(business, async (scope) => {
+    await closeUnclear(scope, id);
+    return PAGE + 'closed';
+  });
 }

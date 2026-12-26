@@ -113,7 +113,7 @@ async function main() {
         address: 'تهران، خیابان نمونه، کوچه‌ی بهار، پلاک ۱۲',
         postalCode: '1234567890',
       },
-      footer: 'پیش‌فاکتور بدون مهر فروشگاه اعتبار ندارد.',
+      footer: 'کالای سالم تا ۷ روز تعویض می‌شود.',
       quoteDays: 10,
       dueDays: 7,
       linkDays: 7,

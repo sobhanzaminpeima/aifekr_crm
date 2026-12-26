@@ -91,9 +91,19 @@ export async function addCheque(scope: TenantScope, raw: z.input<typeof newChequ
   }
   // The same paper is not written down twice.
   const twin = await tx.cheque.findFirst({
-    where: data.sayad
-      ? { sayad: data.sayad }
-      : { number: data.number, bank: data.bank, direction: data.direction, status: 'pending' },
+    where: {
+      OR: [
+        ...(data.sayad ? [{ sayad: data.sayad }] : []),
+        {
+          number: data.number,
+          bank: data.bank,
+          direction: data.direction,
+          status: { not: 'returned' },
+          // Two Sayad numbers that differ are two papers, of two accounts at the same bank.
+          ...(data.sayad ? { sayad: null } : {}),
+        },
+      ],
+    },
     select: { id: true },
   });
   if (twin) throw new AppError('cheque.twice');

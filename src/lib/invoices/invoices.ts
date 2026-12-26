@@ -186,6 +186,14 @@ export async function dropInvoice(scope: TenantScope, raw: z.input<typeof revisi
   if (row.status !== 'draft') throw new AppError('invoice.issued');
   await scope.tx.invoiceLine.deleteMany({ where: { invoiceId: row.id } });
   await scope.tx.invoice.delete({ where: { id: row.id } });
+  // Its quote can be used again.
+  if (row.quoteId) {
+    const { count } = await scope.tx.quote.updateMany({
+      where: { id: row.quoteId, status: 'converted' },
+      data: { status: 'accepted', version: { increment: 1 } },
+    });
+    if (count > 0) await note(scope, 'quote', row.quoteId, 'accepted');
+  }
   await writeAudit(scope, {
     action: 'invoice.drop',
     targetType: 'Invoice',
@@ -194,6 +202,7 @@ export async function dropInvoice(scope: TenantScope, raw: z.input<typeof revisi
   });
 }
 
+const SOLD = ['confirmed', 'sent', 'delivered'];
 /** The invoice of an order, with exactly its goods, prices and money. Also when it is there already. */
 export async function invoiceOfOrder(scope: TenantScope, orderId: string) {
   const { grant } = await begin(scope, 'invoice.edit');
@@ -211,8 +220,7 @@ export async function invoiceOfOrder(scope: TenantScope, orderId: string) {
   });
   if (there) return there;
   // Before that the goods and the price can still change.
-  if (!['confirmed', 'sent', 'delivered'].includes(order.status))
-    throw new AppError('invoice.order_open');
+  if (!SOLD.includes(order.status)) throw new AppError('invoice.order_open');
   const row = await tx.invoice.create({
     data: {
       businessId,
@@ -277,9 +285,12 @@ async function issueCore(scope: TenantScope, row: InvoiceRow): Promise<InvoiceRo
   const order = row.orderId
     ? await tx.order.findFirst({
         where: { id: row.orderId },
-        select: { paid: true, refunded: true },
+        select: { status: true, paid: true, refunded: true },
       })
     : null;
+  // A number is never given to a sale that does not happen.
+  if (isInvoice && order && !SOLD.includes(order.status))
+    throw new AppError('invoice.order_cancelled');
   const issued = await tx.invoice.update({
     where: { id: row.id },
     data: {
@@ -290,7 +301,7 @@ async function issueCore(scope: TenantScope, row: InvoiceRow): Promise<InvoiceRo
       issuedAt: await databaseNow(tx),
       issuedOn: dateOf(today),
       dueOn,
-      ...(isInvoice && order ? order : {}),
+      ...(isInvoice && order ? { paid: order.paid, refunded: order.refunded } : {}),
       version: { increment: 1 },
     },
   });
@@ -514,7 +525,7 @@ export async function debts(scope: TenantScope) {
       (count(*) filter (where b > 0 and due < ${today}::date))::int as "late",
       (count(*) filter (where status = 'draft'))::int as "drafts"
     from (select case when i."status" = 'issued'
-        then ${BALANCE} else 0 end as b,
+        then ${OWING} else 0 end as b,
         ${DUE} as due, i."status" as status
       from "Invoice" i where i."kind" = 'invoice' and ${within(grant, 'i')}) x`;
   const { currency } = await moneySetting(scope);
@@ -577,6 +588,9 @@ export async function invoiceById(scope: TenantScope, invoiceId: string) {
     seesMoney && row.kind === 'invoice'
       ? await tx.refund.findMany({ where, orderBy: { id: 'desc' }, take: 50 })
       : [];
+  const back = row.orderId
+    ? await tx.orderReturn.aggregate({ where: { orderId: row.orderId }, _sum: { amount: true } })
+    : null;
   const { instalments, cheques, taxSubmissions, seller, buyer, ...rest } = row;
   const plan = partsOf(
     instalments.map(({ id, amount, dueOn }) => ({ id, amount, dueOn: dayOf(dueOn) })),
@@ -599,6 +613,8 @@ export async function invoiceById(scope: TenantScope, invoiceId: string) {
     state: row.kind === 'credit' ? ('credit' as const) : stateOf({ ...row, dueOn: nextDue }, today),
     open: row.kind === 'invoice' && row.status === 'issued' ? openOf(row) : 0n,
     owed: row.kind === 'invoice' ? owedOf(row) : 0n,
+    /** Goods of the order came back, and no credit note says so yet. */
+    isUncredited: row.kind === 'invoice' && (back?._sum.amount ?? 0n) > row.credited,
     instalments: plan,
     cheques: seesMoney ? cheques.map((one) => ({ ...one, dueOn: dayOf(one.dueOn) })) : [],
     tax: taxSubmissions[0] ?? null,
@@ -633,6 +649,16 @@ export const DUE = Prisma.sql`case when i."planBase" is null then i."dueOn" else
     from "Instalment" where "invoiceId" = i."id" and "cancelledAt" is null) p
   where p."upto" > i."paid" - i."refunded" + i."credited" - i."planBase"), i."dueOn") end`;
 export const BALANCE = Prisma.sql`(i."total" - i."credited" - (i."paid" - i."refunded"))`;
+
+/**
+ * What the customer really still owes. Goods of an order that came back, or an order that was
+ * cancelled, may not have their credit note yet: nobody is asked for that money.
+ */
+export const OWING = Prisma.sql`(case when i."orderId" is null then ${BALANCE} else coalesce((
+  select case when o."status" = 'cancelled' then 0 else least(${BALANCE},
+      o."total" - (o."paid" - o."refunded") - coalesce((select sum(r."amount") from "OrderReturn" r
+        where r."orderId" = o."id"), 0)) end
+    from "Order" o where o."id" = i."orderId"), 0) end)`;
 
 /** The customers that an invoice, a quote or a cheque can be written for: only names. */
 export async function payers(scope: TenantScope, action: Action, q: string) {

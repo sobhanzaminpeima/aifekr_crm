@@ -24,8 +24,9 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
   const isAtBank = () =>
     payment!.status === 'started' && ['open', 'unclear'].includes(payment!.lastVisit ?? '');
   // Back from the bank. What the browser brings back is not believed; our server asks the bank.
-  if (isAtBank() && provider?.name === payment.provider && (await mayAsk())) {
-    await checkPayment(run, provider, payment.id);
+  const asked = payment.claimedBy ?? (isAtBank() ? payment.id : null);
+  if (asked && provider?.name === payment.provider && (await mayAsk())) {
+    await checkPayment(run, provider, asked);
     payment = (await readPayment(address))!;
   }
   const t = translator(payment.locale);
@@ -71,6 +72,15 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
     content = say(
       t('shop.pay.over'),
       t(payment.isDouble ? 'invoice.payPage.paidTwice' : 'shop.pay.overText'),
+    );
+  // Paying again now would only send money that has to come back.
+  else if (payment.claimedBy)
+    content = say(
+      t('shop.pay.pending'),
+      t('shop.pay.pendingText'),
+      <ButtonLink href={`/pay/${address.businessId}/${address.token}`}>
+        {t('shop.pay.again')}
+      </ButtonLink>,
     );
   else if (!canPay)
     content = say(

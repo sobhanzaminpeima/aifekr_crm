@@ -198,6 +198,10 @@ export default async function InvoicePage({
         <p className="rounded-md bg-warning-soft px-4 py-3">{t('invoice.orderCancelled')}</p>
       )}
 
+      {isOpen && row.order?.status !== 'cancelled' && row.isUncredited && (
+        <p className="rounded-md bg-warning-soft px-4 py-3">{t('invoice.orderReturned')}</p>
+      )}
+
       {isDraft && isInvoice && may.edit && (
         <section className="grid gap-4 border-y border-border py-5">
           <Form action={act('issue')} className="gap-2">

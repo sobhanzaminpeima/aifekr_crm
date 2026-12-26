@@ -19,10 +19,14 @@ import { Head } from '../../products/parts';
 import { Blocked } from '../../settings/blocked';
 import { look } from '../../settings/work';
 import { DayText, MoneyNav, one, Revision, summary, type Query } from '../parts';
-import { askAgain, moveDeposit, saveDeposit } from './actions';
+import { askAgain, closeVisit, moveDeposit, saveDeposit } from './actions';
 
 const STATUSES = ['open', 'matched', 'ignored'] as const;
-const DONE = { saved: 'invoice.saved', asked: 'invoice.deposit.askDone' } as const;
+const DONE = {
+  saved: 'invoice.saved',
+  asked: 'invoice.deposit.askDone',
+  closed: 'invoice.deposit.closeDone',
+} as const;
 
 export default async function Deposits({ searchParams }: { searchParams: Query }) {
   if (!isForPilot()) notFound();
@@ -74,6 +78,23 @@ export default async function Deposits({ searchParams }: { searchParams: Query }
                   <Form action={askAgain.bind(null, business, visit.id)} className="gap-1">
                     <SubmitButton variant="secondary">{t('invoice.deposit.ask')}</SubmitButton>
                   </Form>
+                )}
+                {mayWrite && (
+                  <details className="basis-full">
+                    <summary className="flex min-h-control cursor-pointer items-center text-sm text-link">
+                      {t('invoice.deposit.close')}
+                    </summary>
+                    <Form action={closeVisit.bind(null, business, visit.id)} className="gap-2 pb-2">
+                      <p className="max-w-xl text-sm text-secondary">
+                        {t('invoice.deposit.closeText')}
+                      </p>
+                      <div>
+                        <SubmitButton variant="secondary">
+                          {t('invoice.deposit.closeGo')}
+                        </SubmitButton>
+                      </div>
+                    </Form>
+                  </details>
                 )}
               </li>
             ))}
