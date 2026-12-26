@@ -25,7 +25,7 @@ export const platformCare: Shape<typeof fa> = {
     usual: 'From the results of earlier messages.',
   },
   approve: 'Approve and send',
-  approveOf: 'Approve the message for “{name}”',
+  approveOf: 'Approve and send the message for “{name}”',
   approveText:
     'It goes to the owner inside the product at a good hour, within the limit of the week.',
   approved: 'It is in the queue',
@@ -76,7 +76,7 @@ export const platformCare: Shape<typeof fa> = {
     silent: 'Gave no reason',
   },
   fixed: 'This has been put right',
-  fixedOf: '“{reason}” has been put right',
+  fixedOf: 'This has been put right: “{reason}”',
   fixedTitle: 'Has “{reason}” been put right?',
   fixedText:
     'Makes one proposal for everybody who left for this reason in the last six months. It is sent only after your yes, and only to people who asked for news.',

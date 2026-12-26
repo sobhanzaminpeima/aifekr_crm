@@ -18,11 +18,12 @@ const as = <T>(role: PlatformRole, fn: (scope: PlatformScope) => Promise<T>) =>
   platform.withPlatform({ type: 'support', id: staff[role] }, fn);
 const change = ({ businessId }: One, sql: string, more: unknown[] = []) =>
   inBusiness(owner, businessId, () => owner.query(sql, [businessId, ...more]));
+// Long ago, so that the money of this month in other tests stays as it is.
 const pays = (one: One, monthly: number) =>
   change(
     one,
-    `insert into "SubscriptionEvent" ("businessId", kind, "planId", monthly, before, currency)
-     select $1, 'start', id, $2, 0, 'IRR' from "Plan" where code = 'basic'`,
+    `insert into "SubscriptionEvent" ("businessId", kind, "planId", monthly, before, currency, "createdAt")
+     select $1, 'start', id, $2, 0, 'IRR', now() - interval '60 days' from "Plan" where code = 'basic'`,
     [monthly],
   );
 const run = (one: One, cost: number, ago = '1 minute') =>
@@ -143,7 +144,9 @@ it('the brief comes once a day, not before the morning, and changes nothing else
 });
 
 it('the home shows first what is broken, and to each role only its own part', async () => {
-  await owner.query(`insert into "OperationIncident" (key) values ('disk_low')`);
+  await owner.query(
+    `insert into "OperationIncident" (key) values ('disk_low') on conflict do nothing`,
+  );
   await change(
     dear,
     `update "Subscription" set status = 'trial', "endsAt" = now() + interval '3 days' where "businessId" = $1`,
