@@ -90,10 +90,13 @@ export function problemsOf(seen: Seen): Problem[] {
     hours: hoursOf(backup),
   });
   if (backup && !backup.ok) add(backup.reason === 'small' ? 'backup_small' : 'backup_failed', true);
-  add('wal_late', wal !== null && (!wal.ok || age(wal.createdAt) > 30 * MINUTE), {
-    minutes: wal ? Math.round(age(wal.createdAt) / MINUTE) : 0,
+  // Also when none has ever come: a program that cannot start reports nothing.
+  const quiet = age(wal?.createdAt ?? seen.watchedSince);
+  add('wal_late', wal?.ok === false || quiet > 30 * MINUTE, {
+    minutes: Math.round(quiet / MINUTE),
   });
-  add('files_failed', files !== null && !files.ok);
+  // Every hour there is one. A copy that hangs leaves the last good report as it is.
+  add('files_failed', files?.ok === false || age(files?.createdAt ?? seen.watchedSince) > 3 * HOUR);
   add('drill_late', age(drill?.createdAt ?? seen.watchedSince) > 8 * DAY, {
     hours: hoursOf(drill),
   });

@@ -23,6 +23,8 @@ const secret = (bytes = 24) => randomBytes(bytes).toString('hex');
 const isLocal = url.hostname === 'localhost';
 const month = new Date().toISOString().slice(0, 7);
 const lines = {
+  // release.mjs keeps it right. Every other command of docker compose needs it too.
+  CRM_VERSION: version,
   CRM_APP_URL: site,
   CRM_HTTPS_PORT: url.port || '443',
   CRM_HTTPS_LISTEN: `${isLocal ? '127.0.0.1:' : ''}${url.port || '443'}`,
@@ -46,6 +48,8 @@ const lines = {
   CRM_COPIES_RECIPIENT: recipient,
   CRM_COPIES_KEY_PATH: join(home, 'copies.age'),
   CRM_COPIES_SCOPE: 'test',
+  // Less on a small computer: this much of the disk is always taken.
+  ...(isLocal && { CRM_PG_KEEP: '256MB' }),
   CRM_ALERT_URL: isLocal ? 'http://127.0.0.1:9099/alerts' : '',
   CRM_ALERT_SECRET: secret(),
 };

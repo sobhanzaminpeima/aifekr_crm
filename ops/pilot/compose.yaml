@@ -31,7 +31,7 @@ x-application: &application
   CRM_PROXY_HOPS: ${CRM_PROXY_HOPS:-1}
   # More room for short-lived objects: a page makes many, and a quarter of the time went into
   # collecting them.
-  NODE_OPTIONS: --max-old-space-size=320 --max-semi-space-size=48
+  NODE_OPTIONS: --max-old-space-size=${CRM_HEAP_MB:-320} --max-semi-space-size=48
 
 x-web: &web
   <<: *limits
@@ -42,7 +42,7 @@ x-web: &web
   # `outside`: the check of leaked passwords and the connected shops and channels.
   networks: [front, data, outside]
   stop_grace_period: 35s
-  mem_limit: 512m
+  mem_limit: ${CRM_WEB_MEMORY:-512m}
 
 x-copies: &copies
   <<: *limits
@@ -50,6 +50,11 @@ x-copies: &copies
   tmpfs: ['/tmp']
   networks: [data, vault, outside]
   mem_limit: 384m
+  # It has reached the database and the other storage, and the key fits. A wrong one never gets there.
+  healthcheck:
+    test: ['CMD', 'test', '-e', '/tmp/ready']
+    interval: 5s
+    retries: 24
 
 x-copies-settings: &copies-settings
   CRM_COPIES_DATABASE_URL: postgresql://crm_backup:${CRM_BACKUP_PASSWORD:?}@postgres:5432/aifekr_crm
@@ -97,7 +102,7 @@ services:
     tmpfs: ['/tmp']
     networks: [data, outside]
     stop_grace_period: 40s
-    mem_limit: 512m
+    mem_limit: ${CRM_WORKER_MEMORY:-512m}
 
   postgres:
     <<: *limits
@@ -115,6 +120,8 @@ services:
       - --archive_timeout=60
       # When the copies stand still, the log must not fill the disk. Then a new whole copy is due.
       - --max_slot_wal_keep_size=${CRM_PG_SLOT_LIMIT:-4GB}
+      # A whole copy collects the changes of its own time at its end. So they must still be there.
+      - --wal_keep_size=${CRM_PG_KEEP:-1GB}
       - --log_min_duration_statement=1000
       # Without this a slow statement would write the values of a customer into the log.
       - --log_parameter_max_length=0
@@ -171,7 +178,8 @@ services:
       timeout: 5s
       retries: 20
 
-  # Copies everything into another storage without an end. It can write copies and not open them.
+  # Copies everything into another storage without an end. This container can write copies and not open
+  # them. Whoever rules the whole server can, because `checker` has the key: docs/RUNBOOK.md.
   copies:
     <<: *copies
     environment: *copies-settings

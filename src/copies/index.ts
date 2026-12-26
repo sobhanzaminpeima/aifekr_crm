@@ -1,23 +1,25 @@
-import { mkdir, readdir, rm, statfs } from 'node:fs/promises';
+import { mkdir, readdir, rm, statfs, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { MasterKeyEnv } from '@/lib/env/master-keys';
 import { createLogger } from '@/lib/log';
-import { baseBefore, basesIn, dropOldBases, makeBase } from './base';
+import { baseBefore, basesIn, dropOldBases, isBaseNeeded, makeBase } from './base';
 import { createChanges, lastTick, timelineOf } from './changes';
 import { drill } from './drill';
 import { copyFiles, dropOldFiles, fileListsIn, openFile, openFileList } from './files';
-import { around, timeOf } from './keep';
+import { around, NAME, timeOf } from './keep';
 import { layOut, type Target } from './restore';
 import { openCopies, report, type Copies } from './settings';
-import { CopyError, runProgram } from './streams';
+import { CopyError, runProgram, textOf } from './streams';
 
 // node dist/copies.js run            copies without an end: changes, files, and a whole copy each night
 // node dist/copies.js test           tests a restore every week, away from the part that copies
 // node dist/copies.js base|files|drill    one of these, now
-// node dist/copies.js restore <folder> [time]   lays out a server from the copies, see docs/RUNBOOK.md
-// node dist/copies.js restore-files [time]      puts the files back into an empty storage
+// node dist/copies.js restore <folder> [time or name of a copy]   lays out a server, see docs/RUNBOOK.md
+// node dist/copies.js restore-files [the same]    puts the files back into an empty storage
+// node dist/copies.js missing-files  which of the names in the input have no file
+// node dist/copies.js take-over      from now on this server writes the copies, and no other one
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -48,10 +50,15 @@ async function base(copies: Copies) {
 async function files(copies: Copies, signal: AbortSignal) {
   const started = Date.now();
   try {
-    const { count, copied, bytes } = await copyFiles(copies, signal);
+    const { count, copied, bytes, unread } = await copyFiles(copies, signal);
     const seconds = Math.round((Date.now() - started) / 1000);
-    await report(copies, 'files', { ok: true, data: { bytes, seconds, count, copied } });
-    return true;
+    const data = { bytes, seconds, count, copied, unread };
+    await report(
+      copies,
+      'files',
+      unread > 0 ? { ok: false, reason: 'unread', data } : { ok: true, data },
+    );
+    return unread === 0;
   } catch (err) {
     if (signal.aborted) return false;
     copies.log.error({ err }, 'the copy of the files failed');
@@ -85,32 +92,55 @@ async function every(
 }
 
 const SERVER = 'server.json';
-/** Two servers in one storage would write over each other's changes. */
-async function sameServer({ vault, pg }: Copies) {
-  const id = (
+const serverSchema = z.object({ id: z.string(), timeline: z.string() });
+/** A restored server has the number of the old one, and a timeline of its own. */
+async function thisServer({ pg }: Copies) {
+  const [id, timeline] = (
     await runProgram('psql', ['-XAtq', '-c', 'IDENTIFY_SYSTEM', 'replication=true'], {
       env: pg,
       reason: 'database',
     })
-  ).split('|')[0]!;
-  if (!(await vault.list(SERVER)).includes(SERVER)) {
-    await vault.write(SERVER, Buffer.from(JSON.stringify({ id })));
-    return;
-  }
-  const known = z.object({ id: z.string() });
-  const text = Buffer.from(await vault.read(SERVER)).toString();
-  if (known.parse(JSON.parse(text)).id !== id) {
-    throw new CopyError('other_server', 'This storage belongs to another database server.');
+  ).split('|');
+  return serverSchema.parse({ id, timeline });
+}
+async function takeOver(copies: Copies) {
+  await copies.vault.write(SERVER, Buffer.from(JSON.stringify(await thisServer(copies))));
+}
+/**
+ * Two servers in one storage would write over each other's changes, and a later restore would follow
+ * the wrong one. So a server that was restored, for practice or for good, writes nothing before a
+ * person says that it is the real one now. And the old one stops when it comes back.
+ */
+async function checkServer(copies: Copies) {
+  const { vault } = copies;
+  if (!(await vault.list(SERVER)).includes(SERVER)) return takeOver(copies);
+  const known = serverSchema.parse(JSON.parse(Buffer.from(await vault.read(SERVER)).toString()));
+  const own = await thisServer(copies);
+  if (known.id !== own.id || known.timeline !== own.timeline) {
+    throw new CopyError(
+      'other_server',
+      'These copies belong to another server. For a restored one see "take-over" in docs/RUNBOOK.md.',
+    );
   }
 }
+
+/** For the check of the container: this part has reached what it needs. Gone after each start. */
+const isReady = () => writeFile('/tmp/ready', '');
 
 async function run(copies: Copies, room: string, signal: AbortSignal) {
   const { vault, log } = copies;
   const changes = createChanges(copies, join(room, 'wal'));
   signal.addEventListener('abort', changes.stop, { once: true });
-  await sameServer(copies);
-  // Without an unbroken row of changes the last whole copy cannot go on, so a new one is due.
-  let isDue = !(await changes.prepare());
+  await checkServer(copies);
+  await changes.prepare();
+  await isReady();
+  /** Ends the program when another server has taken over. Then the check at the start refuses. */
+  const watchServer = () =>
+    checkServer(copies).catch((err: unknown) => {
+      if (!(err instanceof CopyError && err.reason === 'other_server')) throw err;
+      log.fatal({ err }, 'another server writes the copies now');
+      process.exit(1);
+    });
   // By itself, so that a copy counts as made also when an old one cannot be removed.
   const tidy = async () => {
     const removed = (await dropOldBases(copies)) + (await dropOldFiles(copies));
@@ -120,12 +150,13 @@ async function run(copies: Copies, room: string, signal: AbortSignal) {
     const last = (await basesIn(vault)).at(-1);
     const age = last ? Date.now() - timeOf(last).getTime() : Infinity;
     const isNight = new Date().getUTCHours() === NIGHT && age > DAY / 2;
-    if (isDue || age > DAY + 2 * HOUR || isNight) isDue = !(await base(copies)) && isDue;
+    if (isNight || age > DAY + 2 * HOUR || (await isBaseNeeded(vault))) await base(copies);
   };
   await Promise.all([
     changes.receive(signal),
     every(5000, signal, log, changes.carry),
     every(5 * MINUTE, signal, log, changes.tick),
+    every(MINUTE, signal, log, watchServer),
     every(10 * MINUTE, signal, log, nightly),
     every(HOUR, signal, log, () => files(copies, signal)),
     every(HOUR, signal, log, () => disk(copies, room)),
@@ -152,7 +183,13 @@ async function testRestore(copies: Copies, keys: MasterKeyEnv, room: string): Pr
 }
 /** Every week, and after a failure again the next day. */
 async function weekly(copies: Copies, keys: MasterKeyEnv, room: string, signal: AbortSignal) {
-  const { vault, log } = copies;
+  const { vault, log, keyFile, recipient } = copies;
+  // A wrong key would show only after a week.
+  const own = await runProgram('age-keygen', ['-y', keyFile ?? ''], { reason: 'no_key' });
+  if (!own.split('\n').includes(recipient))
+    throw new CopyError('no_key', 'not the key of the copies');
+  await vault.list(LAST_DRILL);
+  await isReady();
   await every(10 * MINUTE, signal, log, async () => {
     const last = await readLastDrill(vault);
     if (last) {
@@ -168,7 +205,7 @@ async function weekly(copies: Copies, keys: MasterKeyEnv, room: string, signal: 
 
 function momentOf(text: string | undefined): Date | null {
   if (text === undefined) return null;
-  const time = new Date(text);
+  const time = NAME.test(text) ? timeOf(text) : new Date(text);
   if (Number.isNaN(time.getTime())) throw new CopyError('time', 'not a time');
   return time;
 }
@@ -176,11 +213,19 @@ function momentOf(text: string | undefined): Date | null {
 async function restore(copies: Copies, folder: string, until: string | undefined) {
   if (!copies.keyFile) throw new CopyError('no_key', 'CRM_COPIES_KEY_FILE is missing');
   const time = momentOf(until);
-  const name = time
-    ? (await baseBefore(copies.vault, time))?.name
-    : (await basesIn(copies.vault)).at(-1);
-  if (!name) throw new CopyError('no_copy', 'there is no copy from before this time');
-  const target: Target = time ? { time } : 'latest';
+  const names = await basesIn(copies.vault);
+  let name = names.at(-1);
+  let target: Target = 'latest';
+  if (until && NAME.test(until)) {
+    name = names.find((one) => one === until);
+    target = 'copy';
+  } else if (time) {
+    name = (await baseBefore(copies.vault, time))?.name;
+    target = { time };
+  }
+  if (!name) {
+    throw new CopyError('no_copy', `There is no copy for this. There are: ${names.join(', ')}`);
+  }
   await mkdir(folder, { recursive: true, mode: 0o700 });
   const result = await layOut(copies.vault, { name, folder, keyFile: copies.keyFile, target });
   copies.log.info({ name, folder, ...result }, 'the folder of the server is ready');
@@ -203,6 +248,19 @@ async function restoreFiles(copies: Copies, until: string | undefined) {
     }
   }
   log.info({ names, count }, 'files are back');
+}
+
+/**
+ * Rows of a restored database can name a file that came after the last copy of the files. Reads the
+ * names or beginnings of names from the input, one in each line, and says which have no file.
+ */
+async function missingFiles({ files: store }: Copies) {
+  const there = new Set(
+    (await store.list('')).flatMap((key) => [key, key.slice(0, key.lastIndexOf('/') + 1)]),
+  );
+  const wanted = (await textOf(process.stdin)).split('\n').filter(Boolean);
+  const missing = wanted.filter((name) => !there.has(name));
+  process.stdout.write(`missing: ${[missing.length, ...missing.slice(0, 20)].join(' ')}\n`);
 }
 
 async function main() {
@@ -233,6 +291,8 @@ async function main() {
     drill: () => testRestore(copies, keys(), room),
     restore: () => restore(copies, z.string().min(2).parse(rest[0]), rest[1]),
     'restore-files': () => restoreFiles(copies, rest[0]),
+    'take-over': () => takeOver(copies),
+    'missing-files': () => missingFiles(copies),
   };
   const work = commands[command ?? ''];
   if (!work) throw new Error(`Use one of: ${Object.keys(commands).join(', ')}`);

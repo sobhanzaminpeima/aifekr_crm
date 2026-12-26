@@ -57,7 +57,7 @@ Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/pla
 | Key of each business, and of our own people | AES-256-GCM | database, wrapped | with the master key |
 | Keyed hashes of numbers and codes | HMAC-SHA256 | derived from the master key | with it |
 | Passwords | Argon2id, 19 MB, 2 passes | database, only the hash | when the person changes it |
-| Copies of the platform | age, X25519 or the post-quantum kind | public part on the server that writes; secret part with the checker, password manager and safe | once a year; the old one stays 12 months |
+| Copies of the platform | age, X25519 or the post-quantum kind | public part with the program that writes; secret part with the checker (on the same server, or better on another one), password manager and safe | once a year; the old one stays 14 months |
 | Alerts to the second route | HMAC-SHA256 | settings of the server and of the receiver | once a year |
 | Certificate of the site | Let's Encrypt, ECDSA P-256 | volume of the proxy | by itself, 30 days before its end |
 
@@ -84,7 +84,7 @@ The firewall of the server should allow exactly these on the way out, port 443 o
 | Internal | numbers of use, states, the log of our own people | `/admin` by role |
 | Public | help, terms, status, the script of the chat | no rule |
 
-**How long:** codes and steps 1 day after their end, sessions 30 days (our own people: 90), alerts 1 year, finished jobs 7 days, exports 1 day, the copy before a restore 30 days, daily copies of a business 7 or 30 days by plan, copies of the platform 35 days and 12 months, the recycle bin 30 days. A business is deleted 30 days after its owner asks and we agree. The logs of who did what stay as long as the business.
+**How long:** codes and steps 1 day after their end, sessions 30 days (our own people: 90), alerts 1 year, finished jobs 7 days, exports 1 day, the copy before a restore 30 days, daily copies of a business 7 or 30 days by plan, copies of the platform 35 days and 12 months, and what was removed from them 40 days more, the recycle bin 30 days. A business is deleted 30 days after its owner asks and we agree. The logs of who did what stay as long as the business.
 
 ## 8. Logs
 | Log | What is in it | Where | Who reads it | How long |

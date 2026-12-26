@@ -6,7 +6,10 @@ import type { PlatformProof } from '../proof';
 
 const AT_ONCE = 100;
 
-/** Gives events that failed at every attempt another chance. Each one is once in the log of its business. */
+/**
+ * Gives events that failed at every attempt another chance, but not the ones that a restore held back.
+ * Each one is once in the log of its business.
+ */
 export async function retryDead(scope: PlatformScope, proof?: PlatformProof): Promise<number> {
   await authorizePlatform(scope, 'jobs.retry', proof);
   const db = database();
@@ -14,7 +17,7 @@ export async function retryDead(scope: PlatformScope, proof?: PlatformProof): Pr
   let retried = 0;
   for (const { businessId, eventId } of events) {
     const done = await db.withTenant({ businessId, actor: scope.actor }, (own) =>
-      retryDeadEvent(own, eventId),
+      retryDeadEvent(own, eventId, true),
     );
     if (done) retried += 1;
   }

@@ -237,7 +237,10 @@ export const support = {
       create: 'The key for the data of this business was made',
       rewrap: 'The protection of the key was renewed',
     },
-    outbox_event: { retry: 'Work that had failed was started again' },
+    outbox_event: {
+      retry: 'Work that had failed was started again',
+      close: 'Work that had failed was closed without running it',
+    },
     support_access: {
       request: 'Support asked for access',
       accept: 'The request of support was allowed',

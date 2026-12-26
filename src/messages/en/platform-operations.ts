@@ -103,7 +103,8 @@ export const platformOperations = {
     last: 'Last hour',
     retry: 'Try all again',
     retryTitle: 'Run the failed events again?',
-    retryText: 'First remove the reason of the error. Each event goes back to the queue once.',
+    retryText:
+      'First remove the reason of the error. Each event goes back to the queue once. What a restore held back stays where it is.',
     retried: 'The events are in the queue again.',
   },
 } as const satisfies Shape<typeof fa>;

@@ -136,7 +136,7 @@ export const help = {
         },
         s7: {
           title: 'How long',
-          text: 'As long as the business uses the service. Automatic copies stay 7 to 30 days, depending on the plan, and a full export 24 hours. After a business is deleted, the encrypted backup of the whole service still holds it for [approved time, we propose 12 months].',
+          text: 'As long as the business uses the service. Automatic copies stay 7 to 30 days, depending on the plan, and a full export 24 hours. After a business is deleted, the encrypted backup of the whole service still holds it for [approved time, we propose 14 months].',
         },
         s8: {
           title: 'Your rights',

@@ -45,21 +45,35 @@ async function sealed(copies: Copies, data: Uint8Array): Promise<Buffer> {
   return Buffer.concat(pieces);
 }
 
-/** Copies what is new since the last time, and writes down which files there are now. */
+/** Somebody removed it between the list and now. Every other error is one. */
+const isGone = (error: unknown) =>
+  error instanceof Error && ['NoSuchKey', 'NotFound'].includes(error.name);
+
+/**
+ * Copies what is new since the last time, and writes down which files there are now. One that cannot be
+ * read does not stop the others, but `unread` says that the copy is not whole.
+ */
 export async function copyFiles(copies: Copies, signal: AbortSignal) {
-  const { vault, files } = copies;
+  const { vault, files, log } = copies;
   const known = new Set(await vault.list('files/objects/'));
   const now = await files.details('');
   const entries: FileEntry[] = [];
   let copied = 0;
+  let unread = 0;
   let bytes = 0;
   for (const file of now) {
     signal.throwIfAborted();
     const id = idOf(file);
     let digest: string | null = null;
     if (!known.has(objectKey(id))) {
-      const data = await files.read(file.key).catch(() => null);
-      if (!data) continue; // removed in the meantime
+      const data = await files.read(file.key).catch((err: unknown) => {
+        if (!isGone(err)) {
+          unread += 1;
+          log.error({ err }, 'a file of a business cannot be read');
+        }
+        return null;
+      });
+      if (!data) continue;
       digest = sha256(data);
       await vault.write(objectKey(id), await sealed(copies, data));
       copied += 1;
@@ -75,7 +89,7 @@ export async function copyFiles(copies: Copies, signal: AbortSignal) {
   );
   const list = { name, ids: entries.map(({ id }) => id), parts };
   await vault.write(listKey(name), Buffer.from(JSON.stringify(list)));
-  return { name, count: entries.length, copied, bytes };
+  return { name, count: entries.length, copied, bytes, unread };
 }
 
 /** Keeps one list for each day, and removes files that no list names any more. */

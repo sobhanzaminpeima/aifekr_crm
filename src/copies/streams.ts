@@ -59,13 +59,13 @@ export function outputOf(command: string, args: string[], source: Readable | nul
 
 /** Runs a program to its end and gives its short output. */
 export async function runProgram(command: string, args: string[], run: Run = {}): Promise<string> {
-  return text(outputOf(command, args, null, run));
+  return textOf(outputOf(command, args, null, run));
 }
 /** Gives everything to a program that only reads, such as tar. */
 export async function feed(command: string, args: string[], source: Readable, run: Run = {}) {
-  await text(outputOf(command, args, source, run));
+  await textOf(outputOf(command, args, source, run));
 }
-async function text(source: Readable) {
+export async function textOf(source: Readable) {
   const pieces: Buffer[] = [];
   for await (const piece of source) pieces.push(piece as Buffer);
   return Buffer.concat(pieces).toString().trim();

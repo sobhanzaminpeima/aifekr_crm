@@ -15,6 +15,20 @@ const manifestSchema = z.object({
 });
 export type Base = z.infer<typeof manifestSchema>;
 
+const NEEDED = 'needed.json';
+const needed = z.object({ at: z.iso.datetime() });
+/**
+ * Something is missing in the row of the changes, so the copies from before do not lead to now. The
+ * note is with the copies, because a program that starts again has forgotten it.
+ */
+export const needBase = (vault: Store) =>
+  vault.write(NEEDED, Buffer.from(JSON.stringify({ at: new Date().toISOString() })));
+export async function isBaseNeeded(vault: Store): Promise<Date | null> {
+  if (!(await vault.list(NEEDED)).includes(NEEDED)) return null;
+  const note = Buffer.from(await vault.read(NEEDED)).toString();
+  return new Date(needed.parse(JSON.parse(note)).at);
+}
+
 const folder = (name: string) => `base/${name}`;
 export const baseParts = folder;
 const manifestKey = (name: string) => `${folder(name)}/manifest.json`;
@@ -54,8 +68,9 @@ export async function makeBase({
   recipient,
   pg,
 }: Copies): Promise<Base & { small: boolean }> {
+  const started = new Date();
   const before = (await basesIn(vault)).at(-1);
-  const name = nameOf(new Date());
+  const name = nameOf(started);
   const segment = await ask(pg, 'select pg_walfile_name(pg_current_wal_insert_lsn())');
   const timeline = segment.slice(0, 8);
   const args = ['--pgdata=-', '--format=tar', '--wal-method=fetch', '--checkpoint=fast'];
@@ -69,6 +84,8 @@ export async function makeBase({
   const bytes = parts.reduce((sum, part) => sum + part.bytes, 0);
   const base = { name, finishedAt: new Date().toISOString(), timeline, bytes, parts };
   await vault.write(manifestKey(name), Buffer.from(JSON.stringify(base)));
+  const gap = await isBaseNeeded(vault);
+  if (gap && gap < started) await vault.discard(NEEDED);
   const last = before ? (await readBase(vault, before)).bytes : 0;
   return { ...base, small: bytes < last / 2 };
 }

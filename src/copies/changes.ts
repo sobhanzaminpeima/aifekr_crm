@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Store } from '@/lib/files/storage';
+import { needBase } from './base';
 import { nameOf } from './keep';
 import { ask, type Copies } from './settings';
 import { runProgram, seal } from './streams';
@@ -33,7 +34,20 @@ export async function lastTick(vault: Store): Promise<Tick | null> {
   return tickSchema.parse(JSON.parse(Buffer.from(await vault.read(LAST_TICK)).toString()));
 }
 
+/** The newest first. */
+export async function* ticksIn(vault: Store): AsyncGenerator<Tick> {
+  const keys = (await vault.list('ticks/')).filter((key) => key !== LAST_TICK).toSorted();
+  for (const key of keys.toReversed()) {
+    yield tickSchema.parse(JSON.parse(Buffer.from(await vault.read(key)).toString()));
+  }
+}
+
 const LATE_MS = 15 * 60 * 1000;
+/**
+ * So many pieces of 16 MB may wait on this disk, 2 GB. Then the database keeps the rest itself, up to
+ * its own limit (max_slot_wal_keep_size), and the disk that both use does not run full.
+ */
+export const MAX_WAITING = 128;
 
 /** Receives without an end. The slot makes the server keep what has not arrived here yet. */
 export function createChanges(copies: Copies, folder: string) {
@@ -44,31 +58,43 @@ export function createChanges(copies: Copies, folder: string) {
   let arrivedAt = Date.now();
 
   const slot = ['--slot', SLOT];
+  const stop = () => child?.kill('SIGINT');
+  const isFull = async () => (await readdir(folder).catch(() => [])).length >= MAX_WAITING;
+
   /**
    * The slot must be there before the first whole copy, so that nothing is missing between the two.
    * After a long stop the server may have given it up. Then the changes begin again from now, and
-   * the answer is false: only a new whole copy makes the row complete.
+   * only a new whole copy makes the row complete.
    */
-  async function prepare(): Promise<boolean> {
+  async function prepare(): Promise<void> {
     await mkdir(folder, { recursive: true });
     const state = await ask(
       pg,
       `select wal_status from pg_replication_slots where slot_name = '${SLOT}'`,
     );
+    if (state !== '' && state !== 'lost') return;
+    // First the note, so that nobody forgets it when this ends in the middle.
+    await needBase(vault);
+    // The program goes on behind the last piece in the folder, and the server has not got that any more.
+    await carry();
+    for (const name of await readdir(folder)) await unlink(join(folder, name));
+    waiting = [];
     if (state === 'lost') {
+      log.error('the database has given up the changes that were not fetched in time');
       await runProgram('pg_receivewal', ['--drop-slot', ...slot], { env: pg });
-      for (const name of await readdir(folder)) {
-        if (name.endsWith('.partial')) await unlink(join(folder, name));
-      }
     }
-    await runProgram('pg_receivewal', ['--create-slot', '--if-not-exists', ...slot], { env: pg });
-    return state !== 'lost' && state !== '';
+    await runProgram('pg_receivewal', ['--create-slot', ...slot], { env: pg });
   }
 
   async function receive(signal: AbortSignal) {
     for (let pause = 1000; !signal.aborted; pause = Math.min(pause * 2, 60_000)) {
       const started = Date.now();
       try {
+        await prepare();
+        if (await isFull()) {
+          await sleep(5000, undefined, { signal }).catch(() => undefined);
+          continue;
+        }
         child = spawn('pg_receivewal', ['--directory', folder, '--no-loop', ...slot], {
           env: { PATH: process.env.PATH, NODE_ENV: 'production', ...pg },
           stdio: ['ignore', 'ignore', 'pipe'],
@@ -88,8 +114,16 @@ export function createChanges(copies: Copies, folder: string) {
     }
   }
 
-  /** Takes away what is finished. A piece leaves this folder only after it has arrived. */
-  async function carry() {
+  let carrying: Promise<number> | undefined;
+  /** Takes away what is finished, never twice at the same time. */
+  const carry = () => (carrying ??= carryAll().finally(() => (carrying = undefined)));
+
+  /** A piece leaves this folder only after it has arrived. */
+  async function carryAll() {
+    if (await isFull()) {
+      log.error('the storage of the copies does not take the changes, so receiving pauses');
+      stop();
+    }
     const names = (await readdir(folder).catch(() => [])).filter((name) => FINISHED.test(name));
     for (const name of names.toSorted()) {
       const path = join(folder, name);
@@ -121,6 +155,5 @@ export function createChanges(copies: Copies, folder: string) {
     if (!ok) log.error('the changes do not arrive in the storage of the copies');
   }
 
-  const stop = () => child?.kill('SIGINT');
   return { prepare, receive, carry, tick, stop };
 }

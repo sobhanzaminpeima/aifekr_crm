@@ -1,10 +1,14 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { differenceOf } from '@/copies/drill';
 import { baseBefore } from '@/copies/base';
+import { copyFiles } from '@/copies/files';
 import { around, DAILY, MONTHLY, nameOf, sortOut, timeOf } from '@/copies/keep';
 import type { Store } from '@/lib/files/storage';
-import { withGoal } from '@/copies/restore';
+import { checkRow, endOfRow, withGoal } from '@/copies/restore';
 import { CopyError, outputOf, readParts, runProgram, writeParts } from '@/copies/streams';
 
 const DAY = 86_400_000;
@@ -82,6 +86,99 @@ describe('which copy leads to a moment', () => {
   it('is never one from a life of the server that was given up', async () => {
     expect(await at('2026-12-26T03:00:00Z', '00000003')).toBeNull();
     expect(await at('2026-12-26T05:00:00Z', '00000003')).toBe('20261226T040000Z');
+  });
+});
+
+describe('the row of the changes', () => {
+  const T = '00000001';
+  const piece = (place: number, timeline = T) =>
+    timeline +
+    [Math.floor(place / 256), place % 256]
+      .map((part) => part.toString(16).toUpperCase().padStart(8, '0'))
+      .join('');
+
+  it('is whole, also over the end of a block and into another life of the server', () => {
+    const pieces = [piece(254), piece(255), piece(256), piece(257, '00000002')];
+    expect(endOfRow(pieces, piece(254))).toBeNull();
+    expect(endOfRow([], piece(254))).toBeNull();
+    // What is older than the copy does not matter.
+    expect(endOfRow([piece(3), ...pieces], piece(254))).toBeNull();
+  });
+  it('ends before a piece that is missing', () => {
+    expect(endOfRow([piece(1), piece(2), piece(4)], piece(1))).toBe(2);
+    expect(endOfRow([piece(4)], piece(1))).toBe(0);
+  });
+
+  /** A mark every hour, each in the piece with the number of its hour. */
+  const vault = {
+    list: async () => ['ticks/latest.json', 'ticks/01.json', 'ticks/02.json', 'ticks/04.json'],
+    read: async (key: string) => {
+      const hour = Number(key.slice(6, 8));
+      const at = `2026-12-26T0${hour}:00:00Z`;
+      return Buffer.from(
+        JSON.stringify({ xid: `${hour}00`, at, segment: piece(hour), totals: {} }),
+      );
+    },
+  } as unknown as Store;
+  const look = (places: number[], target: Parameters<typeof checkRow>[3]) =>
+    checkRow(
+      vault,
+      places.map((place) => piece(place)),
+      piece(1),
+      target,
+    ).then(
+      () => 'goes',
+      (error: Error) => error.message,
+    );
+
+  it('is never used past a gap without a word, and the answer says until when it is whole', async () => {
+    expect(await look([1, 2, 3, 4], 'latest')).toBe('goes');
+    expect(await look([1, 2, 4], 'latest')).toContain('2026-12-26T02:00:00Z');
+    expect(await look([1, 2, 4], { time: new Date('2026-12-26T01:59:00Z') })).toBe('goes');
+    expect(await look([1, 2, 4], { time: new Date('2026-12-26T03:00:00Z') })).toContain('missing');
+    expect(await look([1, 2, 4], { xid: '200' })).toBe('goes');
+    expect(await look([1, 2, 4], { xid: '400' })).toContain('missing');
+  });
+  it('of a copy of a month is gone, and the answer says what to do', async () => {
+    expect(await look([4], { time: new Date('2026-12-26T03:00:00Z') })).toContain('give its name');
+  });
+});
+
+describe('the copy of the files', () => {
+  // The program that seals is only in the image. Here one stands in that changes nothing.
+  const path = process.env.PATH;
+  let folder = '';
+  beforeAll(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'crm-age-'));
+    await writeFile(join(folder, 'age'), '#!/bin/sh\nexec cat\n', { mode: 0o755 });
+    process.env.PATH = `${folder}:${path}`;
+  });
+  afterAll(async () => {
+    process.env.PATH = path;
+    await rm(folder, { recursive: true });
+  });
+  it('leaves out what was removed meanwhile, and says so when one cannot be read', async () => {
+    const written: string[] = [];
+    const problem = (name: string) => Object.assign(new Error(name), { name });
+    const copies = {
+      vault: {
+        // As if every copy were there already, so that nothing has to be sealed.
+        list: async () => [],
+        write: async (key: string) => void written.push(key),
+      },
+      files: {
+        details: async () =>
+          ['gone', 'slow'].map((key) => ({ key, bytes: 1, tag: 'x', at: new Date() })),
+        read: async (key: string) => {
+          throw problem(key === 'gone' ? 'NoSuchKey' : 'TimeoutError');
+        },
+      },
+      recipient: 'x',
+      log: { error: () => undefined },
+    } as unknown as Parameters<typeof copyFiles>[0];
+    const result = await copyFiles(copies, new AbortController().signal);
+    expect(result).toMatchObject({ count: 0, copied: 0, unread: 1 });
+    expect(written.at(-1)).toBe(`files/lists/${result.name}.json`);
   });
 });
 
@@ -178,6 +275,13 @@ describe('a restored database', () => {
       recovery_target_timeline: "'current'",
       recovery_target_time: "'2026-12-26 02:17:15.000+00'",
       recovery_target_inclusive: "'off'",
+    });
+  });
+  it('is only the copy, when nothing else is wanted', () => {
+    expect(made('copy')).toEqual({
+      ...always,
+      recovery_target_timeline: "'current'",
+      recovery_target: "'immediate'",
     });
   });
   it('forgets the moment of an earlier restore, and keeps every other setting', () => {

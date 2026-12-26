@@ -1,0 +1,40 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const guard = readFileSync('ops/pilot/after-restore.sql', 'utf8');
+const schema = readFileSync('prisma/schema.prisma', 'utf8');
+
+/** Tables with a state that the guard leaves alone, and why nothing starts because of them. */
+const NOTHING_STARTS: Record<string, string> = {
+  Business: 'a state, no work',
+  User: 'a state, no work',
+  Membership: 'a state; the runbook says to look at who was removed since',
+  Invitation: 'only the invited person accepts; the runbook says to look at them',
+  Subscription: 'a state, and nothing is charged',
+  PlatformStaff: 'a state; the runbook says to look at who was removed since',
+  PlatformApproval: 'only a person uses it, with a fresh proof, and it ends by itself',
+  MassActionItem: 'goes on only with its MassAction',
+  PipelineStage: 'a setting',
+  ContactImport: 'goes on only with its event',
+  ContactImportRow: 'goes on only with its event',
+  CustomerFile: 'nothing opens a file before a scan',
+  Conversation: 'open or closed',
+  ChannelConsent: 'a state, no work',
+  AgentRequest: 'only a person approves it, within 30 minutes',
+  KnowledgeEntry: 'a state, no work',
+};
+
+describe('the guard after a restore', () => {
+  const withState = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)]
+    .filter(([, , body]) => /^ {2}(?:status|state)\s/m.test(body!))
+    .map(([, name]) => name!);
+
+  it('knows every table with a state: it is held back, or there is a reason', () => {
+    expect(withState).toContain('OutboxEvent');
+    const held = withState.filter((name) => guard.includes(`UPDATE "${name}"`));
+    const open = withState.filter((name) => !held.includes(name) && !(name in NOTHING_STARTS));
+    expect(open).toEqual([]);
+    expect(Object.keys(NOTHING_STARTS).filter((name) => !withState.includes(name))).toEqual([]);
+    expect(Object.keys(NOTHING_STARTS).filter((name) => held.includes(name))).toEqual([]);
+  });
+});

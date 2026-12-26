@@ -3,6 +3,9 @@
 // knows. The person who runs it reads the plan first:
 //   npx tsx tools/erase-business.ts <id of the request>              shows what would be deleted
 //   npx tsx tools/erase-business.ts <id of the request> --for-good   deletes it
+// After a restore of the whole platform a request from before it also needs --asked-again: the owner may
+// have taken it back since. True when the owner was asked, or when the business was already deleted.
+// Only in a quiet hour: other businesses cannot write while it works.
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import pg from 'pg';
@@ -49,6 +52,7 @@ export async function eraseBusiness(
   store: Pick<Store, 'list' | 'discard'>,
   requestId: string,
   forGood: boolean,
+  askedAgain = false,
 ): Promise<Plan> {
   const order = await tablesInOrder(client);
   await client.query('begin');
@@ -57,7 +61,8 @@ export async function eraseBusiness(
     // The rows of the request can only be read inside their business, so it is found by its id first.
     await client.query('alter table "ErasureRequest" no force row level security');
     const { rows } = await client.query(
-      `select "businessId"::text, "status", "readyAt" <= clock_timestamp() as "isReady"
+      `select "businessId"::text, "status", "readyAt" <= clock_timestamp() as "isReady",
+         coalesce("counts" ? 'restored', false) as "isFromBefore"
        from "ErasureRequest" where "id" = $1 for update`,
       [requestId],
     );
@@ -66,6 +71,8 @@ export async function eraseBusiness(
     if (!request) throw new Error('There is no such request.');
     if (request.status !== 'approved') throw new Error(`The request is ${request.status}.`);
     if (!request.isReady) throw new Error('The waiting time is not over.');
+    if (request.isFromBefore && !askedAgain)
+      throw new Error('This request is from before a restore. Ask the owner, then --asked-again.');
     const { businessId } = request as { businessId: string };
     await client.query(`select set_config('app.tenant_id', $1, true)`, [businessId]);
 
@@ -124,17 +131,19 @@ export async function eraseBusiness(
 
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
-  const [requestId, flag] = process.argv.slice(2);
+  const [requestId, ...flags] = process.argv.slice(2);
   const connectionString = process.env.CRM_DATABASE_OWNER_URL;
-  if (!requestId || (flag && flag !== '--for-good') || !connectionString) {
-    throw new Error('Usage: npx tsx tools/erase-business.ts <request id> [--for-good]');
+  const isKnown = flags.every((flag) => ['--for-good', '--asked-again'].includes(flag));
+  if (!requestId || !isKnown || !connectionString) {
+    throw new Error('Usage: erase-business.ts <request id> [--for-good] [--asked-again]');
   }
   const client = new pg.Client({ connectionString });
   const store = privateStore();
   await client.connect();
   try {
-    const plan = await eraseBusiness(client, store, requestId, flag === '--for-good');
-    console.log(flag ? 'Deleted for good:' : 'This would be deleted:', plan);
+    const [forGood, askedAgain] = [flags.includes('--for-good'), flags.includes('--asked-again')];
+    const plan = await eraseBusiness(client, store, requestId, forGood, askedAgain);
+    console.log(forGood ? 'Deleted for good:' : 'This would be deleted:', plan);
   } finally {
     store.close();
     await client.end();

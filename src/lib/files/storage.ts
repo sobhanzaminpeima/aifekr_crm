@@ -40,6 +40,8 @@ export function openStore(address: StoreAddress) {
     forcePathStyle: true,
     credentials: { accessKeyId, secretAccessKey },
     requestChecksumCalculation: 'WHEN_REQUIRED',
+    // Without these a storage that takes a request and never answers would hold a worker for ever.
+    requestHandler: { connectionTimeout: 5_000, socketTimeout: 30_000 },
   });
   return {
     async ensureLocal() {
