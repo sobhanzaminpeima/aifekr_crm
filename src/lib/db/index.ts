@@ -53,6 +53,9 @@ const shared = globalThis as { crmDatabase?: Database; crmPlatform?: Platform };
 export const database = () =>
   (shared.crmDatabase ??= createDatabase(createClient(parseEnv(process.env).CRM_DATABASE_URL)));
 
+/** Another database with the same tables: the restored copy that src/copies/drill.ts looks at. */
+export const openDatabase = (url: string): Database => createDatabase(createClient(url, 2));
+
 /**
  * For /admin and nothing else: the role crm_platform, which reads no content of a business. It exists
  * only where CRM_ADMIN is on.

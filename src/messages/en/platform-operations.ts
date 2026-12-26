@@ -6,6 +6,7 @@ export const platformOperations = {
     title: 'Backups',
     text: 'Only a fresh report about real data counts as good. A test with invented data says nothing about the real copies.',
     kinds: {
+      wal: 'Stream of changes of the database',
       backup: 'Database',
       files: 'Files',
       drill: 'Weekly restore test',

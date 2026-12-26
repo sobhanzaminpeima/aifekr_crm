@@ -25,6 +25,7 @@ export const INCIDENTS = [
   'backup_late',
   'backup_failed',
   'backup_small',
+  'wal_late',
   'files_failed',
   'drill_late',
   'drill_failed',
@@ -49,6 +50,8 @@ export type Seen = {
   /** Refused proofs of customers and of our people within the last 15 minutes. */
   signInsRefused: number;
   backup: Report;
+  /** The stream of changes. Before the first whole copy there is none, and backup_late says it. */
+  wal: Report;
   files: Report;
   drill: Report;
   /** The oldest report that counts as the start of the watch: without a backup there is none. */
@@ -58,7 +61,7 @@ export type Problem = { key: IncidentKey; data: Record<string, number> };
 
 /** What is wrong now. Only numbers go with it. */
 export function problemsOf(seen: Seen): Problem[] {
-  const { now, counts, backup, files, drill } = seen;
+  const { now, counts, backup, wal, files, drill } = seen;
   const age = (date: Date) => now.getTime() - date.getTime();
   const problems: Problem[] = [];
   const add = (key: IncidentKey, is: boolean, data: Problem['data'] = {}) => {
@@ -87,6 +90,9 @@ export function problemsOf(seen: Seen): Problem[] {
     hours: hoursOf(backup),
   });
   if (backup && !backup.ok) add(backup.reason === 'small' ? 'backup_small' : 'backup_failed', true);
+  add('wal_late', wal !== null && (!wal.ok || age(wal.createdAt) > 30 * MINUTE), {
+    minutes: wal ? Math.round(age(wal.createdAt) / MINUTE) : 0,
+  });
   add('files_failed', files !== null && !files.ok);
   add('drill_late', age(drill?.createdAt ?? seen.watchedSince) > 8 * DAY, {
     hours: hoursOf(drill),
@@ -125,6 +131,7 @@ export async function look(
     oldestEvent: (await scope.waitingEvents()).oldest,
     counts: await scope.operationCounts(),
     backup: await latest('backup'),
+    wal: await latest('wal'),
     files: await latest('files'),
     drill: await latest('drill'),
   };

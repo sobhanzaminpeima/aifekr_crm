@@ -13,6 +13,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         worker: 'src/worker/index.ts',
+        copies: 'src/copies/index.ts',
         'worker-health': 'tools/worker-health.ts',
         'dead-events': 'tools/dead-events.ts',
         'rotate-master-key': 'tools/rotate-master-key.ts',

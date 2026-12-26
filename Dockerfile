@@ -1,4 +1,6 @@
-# One image with two uses: `--target app` is the website, `--target worker` does the work behind it.
+# One image with several uses: `--target app` is the website, `--target worker` does the work behind it,
+# `--target copies` copies the whole platform to another storage, and `--target build` has the tools
+# that change the database. docs/RUNBOOK.md has the commands.
 # It holds no settings and no secrets: both come from the environment when a container starts.
 FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
@@ -38,6 +40,15 @@ FROM runtime AS worker
 HEALTHCHECK --interval=15s --timeout=10s --start-period=20s --retries=3 \
   CMD ["node", "dist/worker-health.js"]
 CMD ["node", "dist/worker.js"]
+
+# The programs of PostgreSQL must have the same main version as the server. See src/copies.
+FROM runtime AS copies
+USER root
+RUN apk add --no-cache postgresql18 postgresql18-contrib age \
+  && mkdir /copies && chown node:node /copies
+USER node
+ENV TMPDIR=/copies
+CMD ["node", "dist/copies.js", "run"]
 
 # The last target is the one without --target. It speaks http and belongs behind a reverse proxy.
 FROM runtime AS app

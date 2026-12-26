@@ -24,7 +24,7 @@ const TONES: Record<Latest['state'], BadgeTone> = {
   none: 'neutral',
 };
 const isKind = (kind: string): kind is Latest['kind'] =>
-  ['backup', 'files', 'drill', 'disk'].includes(kind);
+  ['backup', 'wal', 'files', 'drill', 'disk'].includes(kind);
 
 const sizeOf = (bytes: number, t: Translate) => {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

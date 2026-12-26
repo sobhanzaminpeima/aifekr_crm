@@ -3,7 +3,7 @@ import { parseNetworks } from '../http/networks';
 import { hasRepeatedKey, masterKey, masterKeyList } from './master-keys';
 
 // Messages here are shown at startup. They must never contain the value.
-const required = z.string({ error: 'is missing' });
+export const required = z.string({ error: 'is missing' });
 
 const url = (protocols: string[]) =>
   required.refine((value) => protocols.includes(URL.parse(value)?.protocol ?? ''), {
@@ -31,6 +31,18 @@ export const postgresUrl = url(['postgresql:', 'postgres:'])
     { error: 'must end with ?sslmode=verify-full, because the database is on another computer' },
   );
 
+/** The address of an S3-compatible storage. */
+export const storageUrl = url(['http:', 'https:']).refine(
+  secured(({ protocol }) => protocol === 'https:'),
+  { error: 'must start with https://, because the storage is on another computer' },
+);
+
+/** The stream of all changes. Its role may read no table. */
+export const databaseReplicaUrl = postgresUrl.refine(
+  (value) => URL.parse(value)?.username === 'crm_backup',
+  { error: 'must use the role crm_backup' },
+);
+
 /** Every variable is explained in .env.example. A test keeps the two lists equal. */
 export const envSchema = z
   .object({
@@ -48,10 +60,7 @@ export const envSchema = z
       secured(({ protocol }) => protocol === 'rediss:'),
       { error: 'must start with rediss://, because Redis is on another computer' },
     ),
-    CRM_S3_ENDPOINT: url(['http:', 'https:']).refine(
-      secured(({ protocol }) => protocol === 'https:'),
-      { error: 'must start with https://, because the storage is on another computer' },
-    ),
+    CRM_S3_ENDPOINT: storageUrl,
     CRM_S3_REGION: required,
     CRM_S3_ACCESS_KEY: required,
     CRM_S3_SECRET_KEY: required.min(8, { error: 'must have at least 8 characters' }),

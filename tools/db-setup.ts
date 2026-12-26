@@ -7,6 +7,8 @@ import { parseEnv, parseSetupEnv } from '@/lib/env';
 import { databaseName, siblingUrl } from './db-names';
 
 const NO_POWER = 'NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION';
+/** The whole stream of changes, and no table. Only the program of the copies signs in with it. */
+const STREAM_ONLY = 'NOBYPASSRLS NOSUPERUSER NOCREATEDB NOCREATEROLE REPLICATION';
 
 function passwordOf(variable: string, url: string, role: string) {
   const { username, password } = new URL(url);
@@ -15,7 +17,11 @@ function passwordOf(variable: string, url: string, role: string) {
   return decodeURIComponent(password);
 }
 
-async function setupRoles(admin: Client, passwords: Record<string, string>) {
+async function setupRoles(
+  admin: Client,
+  passwords: Record<string, string>,
+  backupPassword: string | null,
+) {
   const make = async (role: string, options: string) => {
     const { rowCount } = await admin.query('select from pg_roles where rolname = $1', [role]);
     await admin.query(`${rowCount ? 'ALTER' : 'CREATE'} ROLE ${role} ${options}`);
@@ -23,6 +29,8 @@ async function setupRoles(admin: Client, passwords: Record<string, string>) {
   for (const [role, password] of Object.entries(passwords)) {
     await make(role, `LOGIN NOBYPASSRLS ${NO_POWER} PASSWORD ${escapeLiteral(password)}`);
   }
+  const way = backupPassword ? `LOGIN PASSWORD ${escapeLiteral(backupPassword)}` : 'NOLOGIN';
+  await make('crm_backup', `${STREAM_ONLY} ${way}`);
   // A last limit for a query outside withTenant(), which sets shorter ones itself.
   await admin.query("ALTER ROLE crm_app SET statement_timeout = '30s'");
   await admin.query("ALTER ROLE crm_platform SET statement_timeout = '30s'");
@@ -39,7 +47,7 @@ async function setupDatabase(admin: Client, name: string) {
   if (!rowCount) await admin.query(`CREATE DATABASE ${db} OWNER crm_owner`);
   await admin.query(`ALTER DATABASE ${db} OWNER TO crm_owner`);
   await admin.query(`REVOKE ALL ON DATABASE ${db} FROM PUBLIC`);
-  await admin.query(`GRANT CONNECT ON DATABASE ${db} TO crm_app, crm_platform`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${db} TO crm_app, crm_platform, crm_backup`);
 }
 
 async function main() {
@@ -54,7 +62,11 @@ async function main() {
     crm_app: passwordOf('CRM_DATABASE_URL', app, 'crm_app'),
     crm_platform: passwordOf('CRM_DATABASE_PLATFORM_URL', platform, 'crm_platform'),
   };
-  if (new Set([app, owner, platform].map(databaseName)).size > 1) {
+  const backup = setup.CRM_COPIES_DATABASE_URL;
+  const backupPassword = backup
+    ? passwordOf('CRM_COPIES_DATABASE_URL', backup, 'crm_backup')
+    : null;
+  if (new Set([app, owner, platform, ...(backup ? [backup] : [])].map(databaseName)).size > 1) {
     throw new Error('The database addresses must name the same database.');
   }
 
@@ -69,7 +81,7 @@ async function main() {
   });
   await admin.connect();
   try {
-    await setupRoles(admin, passwords);
+    await setupRoles(admin, passwords, backupPassword);
     for (const url of urls) await setupDatabase(admin, databaseName(url));
   } finally {
     await admin.end();

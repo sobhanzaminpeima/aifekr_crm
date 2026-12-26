@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseEnv as parseDotenv } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { parseEnv, parseSetupEnv } from '@/lib/env';
+import { copiesEnvSchema } from '@/lib/env/copies';
 import { envSchema } from '@/lib/env/schema';
 import { EXAMPLE_MASTER_KEY, masterKeysOf } from '@/lib/env/master-keys';
 import { setupEnvSchema } from '@/lib/env/setup';
@@ -34,7 +35,7 @@ function errorOf(source: Record<string, string | undefined>) {
 describe('.env.example', () => {
   it('lists the same variables as the schemas', () => {
     const names = [...example.matchAll(/^(\w+)=/gm)].map((match) => match[1]);
-    const known = { ...envSchema.shape, ...setupEnvSchema.shape };
+    const known = { ...envSchema.shape, ...setupEnvSchema.shape, ...copiesEnvSchema.shape };
     expect(names.toSorted()).toEqual(Object.keys(known).toSorted());
   });
 

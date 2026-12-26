@@ -2,11 +2,12 @@ import type { PlatformScope } from '@/lib/db';
 import { authorizePlatform } from '../authorize';
 
 const DAY = 24 * 60 * 60 * 1000;
-export const REPORT_KINDS = ['backup', 'files', 'drill', 'disk'] as const;
+export const REPORT_KINDS = ['backup', 'wal', 'files', 'drill', 'disk'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 /** How long a report of each kind counts. A restore is tested every week. */
 const FRESH: Record<ReportKind, number> = {
   backup: 26 * 60 * 60 * 1000,
+  wal: 30 * 60 * 1000,
   files: 26 * 60 * 60 * 1000,
   drill: 8 * DAY,
   disk: 2 * 60 * 60 * 1000,
@@ -42,7 +43,7 @@ export async function readBackups(scope: PlatformScope) {
     }),
   );
   const history = await tx.operationReport.findMany({
-    where: { kind: { not: 'disk' } },
+    where: { kind: { in: ['backup', 'files', 'drill'] } },
     orderBy: { createdAt: 'desc' },
     take: 30,
   });

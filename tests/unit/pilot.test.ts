@@ -52,6 +52,7 @@ describe('what a person must know', () => {
     errors: 0,
     signInsRefused: 0,
     backup: good(HOUR),
+    wal: good(60_000),
     files: good(HOUR),
     drill: good(DAY),
     watchedSince: ago(30 * DAY),
@@ -75,6 +76,7 @@ describe('what a person must know', () => {
       [{ backup: good(27 * HOUR) }, 'backup_late'],
       [{ backup: { ok: false, createdAt: now, reason: null } }, 'backup_failed'],
       [{ backup: { ok: false, createdAt: now, reason: 'small' } }, 'backup_small'],
+      [{ wal: good(31 * 60_000) }, 'wal_late'],
       [{ files: { ok: false, createdAt: now, reason: null } }, 'files_failed'],
       [{ drill: good(9 * DAY) }, 'drill_late'],
       [{ drill: { ok: false, createdAt: now, reason: null } }, 'drill_failed'],
@@ -83,7 +85,7 @@ describe('what a person must know', () => {
     expect(cases.map(([, key]) => key).toSorted()).toEqual([...INCIDENTS].toSorted());
   });
   it('also when there was never a backup, once the watch has begun', () => {
-    const never = { backup: null, files: null, drill: null };
+    const never = { backup: null, wal: null, files: null, drill: null };
     expect(keys(never)).toEqual(['backup_late', 'drill_late']);
     expect(keys({ ...never, watchedSince: ago(HOUR) })).toEqual([]);
   });

@@ -49,6 +49,7 @@ export const platform = {
     backup_failed: 'The backup was not made',
     backup_small: 'The backup is much smaller than before',
     files_failed: 'The copy of the files failed or is damaged',
+    wal_late: 'New changes of the database do not reach the storage of the copies',
     drill_late: 'The weekly restore test is late',
     drill_failed: 'The restore test failed. Do not trust the backup',
   },

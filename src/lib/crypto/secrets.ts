@@ -8,6 +8,9 @@ import { createEnvelope, type WrappedKey } from './envelope';
 // v1.<version of the data key>.<box>. A later format gets another first part.
 const STORED = /^v1\.([1-9]\d{0,8})\.([\w-]+)$/;
 
+/** The words that belong to the data keys of one business. */
+export const holderOf = (businessId: string) => ['crm.data-key', 'v1', businessId] as const;
+
 /**
  * Envelope encryption. Each business has its own random data key. The database keeps it only
  * wrapped with a master key, which only the environment knows. Data keys are opened for one call
@@ -19,7 +22,6 @@ const STORED = /^v1\.([1-9]\d{0,8})\.([\w-]+)$/;
 export function createSecrets(masterKeys: MasterKeyEntry[]) {
   const envelope = createEnvelope(masterKeys);
   const { current } = envelope;
-  const holderOf = (businessId: string) => ['crm.data-key', 'v1', businessId] as const;
 
   const newest = ({ tx }: TenantScope) => tx.dataKey.findFirst({ orderBy: { version: 'desc' } });
 

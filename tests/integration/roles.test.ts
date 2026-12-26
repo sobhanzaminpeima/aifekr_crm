@@ -41,6 +41,8 @@ it('the roles have exactly the attributes and memberships they need', async () =
     from pg_roles where rolname ~ '^crm_' order by 1`);
   expect(rows).toEqual([
     { role: 'crm_app', login: true, bypass: false, power: false },
+    // It may copy the whole server, which is its only work. Without an address it cannot sign in.
+    { role: 'crm_backup', login: false, bypass: false, power: true },
     { role: 'crm_definer', login: false, bypass: true, power: false },
     { role: 'crm_owner', login: true, bypass: false, power: false },
     { role: 'crm_platform', login: true, bypass: false, power: false },
@@ -116,6 +118,7 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
   // Triggers, and parts of the others: nobody calls them.
   const inner = [
     'account_closes',
+    'copy_totals',
     'add_business',
     'business_opens',
     'owns_a_business',
@@ -127,11 +130,13 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
     'support_access_rules',
     'waits_for_owner',
   ];
+  const copies = ['copy_report', 'copy_tick'];
   const expected = [
     ...app.map((name) => ({ name, may: ['crm_app', 'crm_definer'] })),
     { name: 'record_error', may: ['crm_app', 'crm_definer', 'crm_platform'] },
     ...platform.map((name) => ({ name, may: ['crm_definer', 'crm_platform'] })),
     ...inner.map((name) => ({ name, may: ['crm_definer'] })),
+    ...copies.map((name) => ({ name, may: ['crm_backup', 'crm_definer'] })),
   ].map(({ name, may }) => ({
     name,
     owner: 'crm_definer',
@@ -153,8 +158,20 @@ const rightsOf = (role: string) =>
     where c.relnamespace = 'public'::regnamespace and x.grantee in (0, '${role}'::regrole)
     order by 1`);
 
+it('crm_backup has no right on any table and calls only its two functions', async () => {
+  expect(await rightsOf('crm_backup')).toEqual([]);
+  expect(
+    await list(`
+      select p.proname as item from pg_proc p
+      where p.pronamespace = 'public'::regnamespace
+        and has_function_privilege('crm_backup', p.oid, 'EXECUTE') and p.prosecdef order by 1`),
+  ).toEqual(['copy_report', 'copy_tick']);
+});
+
 it('crm_definer has only the table rights its functions need', async () => {
   expect((await rightsOf('crm_definer')).toSorted()).toEqual([
+    'AgentCredit.id SELECT',
+    'AgentCredit.units SELECT',
     'AgentRun.createdAt SELECT',
     'AgentRun.outcome SELECT',
     'Alert DELETE',
@@ -168,6 +185,7 @@ it('crm_definer has only the table rights its functions need', async () => {
     'AuditLog.actorType INSERT',
     'AuditLog.after INSERT',
     'AuditLog.businessId INSERT',
+    'AuditLog.id SELECT',
     'AuditLog.targetId INSERT',
     'AuditLog.targetType INSERT',
     'Branch.businessId INSERT',
@@ -191,17 +209,20 @@ it('crm_definer has only the table rights its functions need', async () => {
     'ChannelReceipt.createdAt SELECT',
     'ChannelReceipt.deletedAt SELECT',
     'ChannelReceipt.processedAt SELECT',
+    'Contact.id SELECT',
     'CustomRole.businessId SELECT',
     'CustomRole.deletedAt SELECT',
     'CustomRole.id SELECT',
     'DataKey.businessId SELECT',
     'DataKey.masterKeyId SELECT',
+    'Deal.id SELECT',
     'IdempotencyKey DELETE',
     'IdempotencyKey.expiresAt SELECT',
     'IdempotencyKey.id SELECT',
     'InboxMessage.createdAt SELECT',
     'InboxMessage.deletedAt SELECT',
     'InboxMessage.direction SELECT',
+    'InboxMessage.id SELECT',
     'InboxMessage.status SELECT',
     'Invitation SELECT',
     'Invitation.endedAt UPDATE',
@@ -236,6 +257,11 @@ it('crm_definer has only the table rights its functions need', async () => {
     'OperationError INSERT',
     'OperationError SELECT',
     'OperationError.count UPDATE',
+    'OperationReport.data INSERT',
+    'OperationReport.kind INSERT',
+    'OperationReport.ok INSERT',
+    'OperationReport.reason INSERT',
+    'OperationReport.scope INSERT',
     'OutboxEvent DELETE',
     'OutboxEvent SELECT',
     'OutboxEvent.attempts UPDATE',
@@ -260,6 +286,7 @@ it('crm_definer has only the table rights its functions need', async () => {
     'PlatformApproval.requestedById SELECT',
     'PlatformApproval.status SELECT',
     'PlatformApproval.status UPDATE',
+    'PlatformAuditLog.id SELECT',
     'PlatformRateCount DELETE',
     'PlatformRateCount.expiresAt SELECT',
     'PlatformRateCount.key SELECT',
@@ -312,6 +339,7 @@ it('crm_definer has only the table rights its functions need', async () => {
     'SupportAccess.updatedAt UPDATE',
     'SupportLog INSERT',
     'SupportLog SELECT',
+    'Task.id SELECT',
     'User.createdAt SELECT',
     'User.id SELECT',
     'User.name SELECT',

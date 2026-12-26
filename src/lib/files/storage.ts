@@ -11,21 +11,44 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { parseEnv } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 
+export type StoreAddress = {
+  endpoint: string;
+  region: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  bucket: string;
+};
+/** The bucket with the files of all businesses. */
+export const PRIVATE_BUCKET = 'aifekr-crm-private';
+
 export function privateStore() {
   const env = parseEnv(process.env);
-  const endpoint = env.CRM_S3_ENDPOINT;
-  const Bucket = process.env.NODE_ENV === 'test' ? 'aifekr-crm-test' : 'aifekr-crm-private';
-  const client = new S3Client({
+  return openStore({
+    endpoint: env.CRM_S3_ENDPOINT,
     region: env.CRM_S3_REGION,
+    accessKeyId: env.CRM_S3_ACCESS_KEY,
+    secretAccessKey: env.CRM_S3_SECRET_KEY,
+    bucket: process.env.NODE_ENV === 'test' ? 'aifekr-crm-test' : PRIVATE_BUCKET,
+  });
+}
+
+export function openStore(address: StoreAddress) {
+  const { endpoint, region, accessKeyId, secretAccessKey, bucket: Bucket } = address;
+  const client = new S3Client({
+    region,
     endpoint,
     forcePathStyle: true,
-    credentials: { accessKeyId: env.CRM_S3_ACCESS_KEY, secretAccessKey: env.CRM_S3_SECRET_KEY },
+    credentials: { accessKeyId, secretAccessKey },
     requestChecksumCalculation: 'WHEN_REQUIRED',
   });
   return {
     async ensureLocal() {
       if (!['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname))
         throw new AppError('access.denied');
+      await this.ensure();
+    },
+    /** For the installation: makes the bucket if it is not there. */
+    async ensure() {
       try {
         await client.send(new HeadBucketCommand({ Bucket }));
       } catch (e) {
@@ -37,17 +60,29 @@ export function privateStore() {
     async ready() {
       if (['localhost', '127.0.0.1'].includes(new URL(endpoint).hostname)) await this.ensureLocal();
     },
-    async list(Prefix: string) {
-      const keys: string[] = [];
+    /** With what changes when the content changes, and since when it is there. */
+    async details(Prefix: string) {
+      const found: { key: string; bytes: number; tag: string; at: Date }[] = [];
       let ContinuationToken: string | undefined;
       do {
         const page = await client.send(
           new ListObjectsV2Command({ Bucket, Prefix, ContinuationToken }),
         );
-        keys.push(...(page.Contents ?? []).flatMap(({ Key }) => (Key ? [Key] : [])));
+        for (const { Key, Size, ETag, LastModified } of page.Contents ?? []) {
+          if (!Key) continue;
+          found.push({
+            key: Key,
+            bytes: Size ?? 0,
+            tag: ETag ?? '',
+            at: LastModified ?? new Date(0),
+          });
+        }
         ContinuationToken = page.NextContinuationToken;
       } while (ContinuationToken);
-      return keys;
+      return found;
+    },
+    async list(prefix: string) {
+      return (await this.details(prefix)).map(({ key }) => key);
     },
     async write(Key: string, Body: Uint8Array) {
       await client.send(
