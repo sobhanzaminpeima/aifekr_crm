@@ -407,7 +407,7 @@ export async function writeOrder(
   contact: { id: string; branchId: string; ownerId: string },
   channel: OrderChannel,
   data: Pick<z.output<typeof newOrder>, 'lines' | 'code' | 'hand' | 'place'> &
-    Partial<z.output<typeof newOrder>>,
+    Partial<z.output<typeof newOrder>> & { note?: string },
 ) {
   if (data.place)
     await sweepExpired(
@@ -419,7 +419,10 @@ export async function writeOrder(
   await checkHand(scope, contact, data.hand, found.subtotal, found.currency);
   if (data.total !== undefined && data.total !== found.total)
     throw new AppError('shop.price_changed');
-  const to = data.delivery ?? (await usualDelivery(scope, contact.id));
+  const to = data.delivery ?? {
+    ...(await usualDelivery(scope, contact.id)),
+    note: data.note ?? '',
+  };
   const { id: contactId, branchId, ownerId } = contact;
   const row = await insertOrder(scope, { channel, contactId, branchId, ownerId }, to, found);
   const placed = data.place ? await placeCore(scope, row, null) : row;

@@ -108,6 +108,9 @@ export const agents = {
   deal: 'Create deal',
   note: 'Add note',
   message: 'Send message',
+  order: 'Draft of an order',
+  oldOrder:
+    'The price or the stock has changed. A yes would write nothing; ask for a new proposal.',
   reason: 'Reason',
   source: 'Source',
   expires: 'Expires',

@@ -11,6 +11,8 @@ import { formatNumber } from '@/lib/text/digits';
 import { contacts } from '@/lib/crm/contacts';
 import { agents, requests, tools } from '@/lib/agents/actions';
 import { usage } from '@/lib/agents/ledger';
+import { orderPreview } from '@/lib/agents/shop-tools';
+import type { TenantScope } from '@/lib/db';
 import { TextLink } from '@/components/ui/button';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { TextField, TextArea, SelectField } from '@/components/ui/text-field';
@@ -19,6 +21,17 @@ import { look } from '../settings/work';
 import { Blocked } from '../settings/blocked';
 import { zoneFor } from '../deals/work';
 import { submitAgent } from './actions';
+
+/** An order is shown with the names of its goods and what it costs. */
+async function withOrders(s: TenantScope, rows: Awaited<ReturnType<typeof requests>>) {
+  const all = [];
+  for (const row of rows)
+    all.push({
+      ...row,
+      order: row.payload.tool === 'order' ? await orderPreview(s, row.payload) : null,
+    });
+  return all;
+}
 
 const tabs = ['title', 'knowledge', 'control', 'runs', 'lead', 'setup'] as const;
 export default async function Agents({
@@ -45,7 +58,7 @@ export default async function Agents({
       businessId,
       zone: await zoneFor(s),
       balance: await usage(s),
-      list: tab === 'title' ? await requests(s) : [],
+      list: tab === 'title' ? await withOrders(s, await requests(s)) : [],
       people:
         tab === 'title' && manage && allows(access, 'task.edit') && allows(access, 'customer.view')
           ? await contacts(s)
@@ -268,6 +281,15 @@ export default async function Agents({
                   <p>
                     {p.amount} {p.currency} · {p.pipelineId}
                   </p>
+                )}
+                {row.order && (
+                  <div className="grid gap-1">
+                    {row.order.lines.map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                    <p>{row.order.total}</p>
+                    {row.order.isOld && <p className="text-secondary">{t('agents.oldOrder')}</p>}
+                  </div>
                 )}
                 {'contactId' in p ? (
                   <TextLink href={'/app/customers/' + p.contactId}>

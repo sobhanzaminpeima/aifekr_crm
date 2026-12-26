@@ -6,7 +6,8 @@ import { lockBusiness } from '@/lib/business/lock';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { writeAudit } from '@/lib/audit';
 import { AppError } from '@/lib/errors';
-import { command, decide, execute, requests } from './actions';
+import { command, decide, execute, requests, type Command } from './actions';
+import { orderPreview } from './shop-tools';
 
 async function owner(s: TenantScope) {
   const { access } = await startWork(s, 'agent.edit');
@@ -138,6 +139,10 @@ import { decrypt } from '@/lib/crypto';
 import { telegramTransport, type TelegramCall } from '@/lib/channels/telegram';
 import { agents as labels } from '@/messages/fa/agents';
 
+async function orderText(s: TenantScope, payload: Extract<Command, { tool: 'order' }>) {
+  const { lines, total } = await orderPreview(s, payload);
+  return [payload.title, ...lines, total];
+}
 // Commit the challenge before exposing it. Retrying replaces both buttons.
 export async function sendDecision(
   db: Pick<Database, 'withTenant'>,
@@ -161,7 +166,7 @@ export async function sendDecision(
       const payload = command.parse(row.payload);
       const body = [
         labels[payload.tool],
-        JSON.stringify(payload),
+        ...(payload.tool === 'order' ? await orderText(s, payload) : [JSON.stringify(payload)]),
         labels.expires + ' ' + row.expiresAt.toISOString(),
       ].join('\n');
       if (body.length > 4096) throw new AppError('crm.conflict');

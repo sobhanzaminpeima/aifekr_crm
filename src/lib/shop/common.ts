@@ -60,3 +60,8 @@ export function price(value: bigint, currency: CurrencyCode): bigint {
 /** An amount in the log, which a person reads as money. */
 export const audited = (value: bigint | null, currency: string): string | null =>
   value === null ? null : `${currency} ${value}`;
+/** What an assistant may ask for. It says how many of what, and never what it costs. */
+export const orderLines = z
+  .array(z.strictObject({ variantId: z.uuid(), quantity: z.int().min(1).max(99) }))
+  .min(1)
+  .max(20);

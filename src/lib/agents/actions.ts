@@ -8,9 +8,13 @@ import { startReading, startWork } from '@/lib/staff/work';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { createTask } from '@/lib/crm/tasks';
-import { createDeal, title } from '@/lib/crm/sales';
+import { createDeal, customerForWork, title } from '@/lib/crm/sales';
 import { addNote } from '@/lib/crm/history';
 import { reply } from '@/lib/channels/delivery';
+import { requireModule } from '@/lib/business/modules';
+import { orderLines } from '@/lib/shop/common';
+import { writeOrder } from '@/lib/shop/orders';
+import { quote } from '@/lib/shop/quote';
 import { cleanText } from '@/lib/text/normalize';
 
 export const agents = z.enum([
@@ -30,6 +34,8 @@ export const tools = {
   note: { permission: 'customer.edit', risk: 'low', reversible: false },
   deal: { permission: 'deal.edit', risk: 'high', reversible: false },
   message: { permission: 'conversation.reply', risk: 'high', reversible: false },
+  /** Only a draft. It holds no goods and asks for no money until a person places it. */
+  order: { permission: 'order.edit', risk: 'high', reversible: false },
 } as const;
 export const command = z.discriminatedUnion('tool', [
   z.strictObject({ tool: z.literal('task'), contactId: z.uuid(), title, dueAt: z.iso.datetime() }),
@@ -43,6 +49,15 @@ export const command = z.discriminatedUnion('tool', [
     currency: z.enum(['IRR', 'USD']),
   }),
   z.strictObject({ tool: z.literal('message'), conversationId: z.uuid(), body: text }),
+  z.strictObject({
+    tool: z.literal('order'),
+    contactId: z.uuid(),
+    /** The note of the order. */
+    title,
+    lines: orderLines,
+    /** As the tool build_cart has said it. Another one is refused: it was made up, or is old. */
+    total: z.string().regex(/^\d{1,16}$/),
+  }),
 ]);
 export type Command = z.infer<typeof command>;
 export function effectiveLevel(
@@ -127,8 +142,16 @@ export async function controls(s: TenantScope, agent: string) {
     cap,
   };
 }
+/** Are these goods sold now, and is this what they cost? Null when everything fits. */
+async function misfit(s: TenantScope, data: Command): Promise<'gone' | 'price_changed' | null> {
+  if (data.tool !== 'order') return null;
+  const found = await quote(s, data.lines);
+  if (found.gone.length > 0) return 'gone';
+  return found.total === BigInt(data.total) ? null : 'price_changed';
+}
 async function target(s: TenantScope, data: Command) {
   const grant = await authorize(s, tools[data.tool].permission);
+  if (data.tool === 'order') await requireModule(s, 'shop');
   if (data.tool === 'message') {
     const view = await authorize(s, 'conversation.view');
     const row = onlyAllowed(
@@ -183,6 +206,8 @@ export async function propose(
   const control = await controls(s, data.agent);
   if (control.stopped || !control.cap) throw new AppError('agent.stopped');
   const targetVersion = await target(s, data.payload);
+  const wrong = await misfit(s, data.payload);
+  if (wrong) throw new AppError(`shop.${wrong}`);
   const previous = await tx.agentRequest.findFirst({ where: { eventKey: data.eventKey } });
   if (previous) {
     if (
@@ -280,7 +305,8 @@ async function validate(
     (await target(initiator, payload)) !== row.targetVersion
   )
     return 'superseded';
-  return null;
+  // Somebody has approved what stood there. At another price it has to be asked again.
+  return (await misfit(s, payload)) ? 'superseded' : null;
 }
 export async function decide(s: TenantScope, id: string, digest: string, approve: boolean) {
   const { row, payload } = await checked(s, id, digest);
@@ -322,6 +348,21 @@ export async function execute(s: TenantScope, id: string, digest: string) {
     case 'message':
       outputId = await reply(s, { conversationId: p.conversationId, body: p.body, nonce: id });
       break;
+    case 'order': {
+      const contact = await customerForWork(s, p.contactId);
+      const lines = p.lines;
+      outputId = (
+        await writeOrder(s, contact, 'agent', {
+          lines,
+          code: null,
+          hand: null,
+          place: false,
+          total: BigInt(p.total),
+          note: p.title,
+        })
+      ).id;
+      break;
+    }
   }
   return change(s, id, 'done', { outputId });
 }
