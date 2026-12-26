@@ -102,6 +102,22 @@ export const SUPPORT: Record<string, string> = {
   CartLine: 'Belongs to a private conversation.',
   Payment: 'Payment references and links.',
   Refund: 'What a person gave back to a buyer.',
+  MoneySetting: 'The papers of the business.',
+  PaymentAccount: 'The secret of the payment gateway.',
+  InvoiceSeries: 'The papers of the business.',
+  MoneyTemplate: 'The papers of the business.',
+  Quote: 'Prices and data of a buyer.',
+  QuoteVersion: 'Prices and data of a buyer.',
+  Invoice: 'Prices and data of a buyer.',
+  InvoiceLine: 'Prices and data of a buyer.',
+  Instalment: 'What a buyer owes.',
+  Cheque: 'Bank data of a buyer.',
+  Contract: 'Private contracts.',
+  ContractVersion: 'Private contracts.',
+  Deposit: 'The bank account of the business.',
+  MoneyEvent: 'What happened with money.',
+  PaymentTry: 'Payment references and links.',
+  TaxSubmission: 'The papers of the business.',
   ProductImport: 'Private upload history and column mappings belong to the operator.',
   ProductImportRow: 'An import can contain rejected private data, hidden from support.',
   ChannelConnection: 'Private inbox data.',
@@ -519,6 +535,83 @@ export const FIXTURES: Record<string, Fixture> = {
   Refund: (c, b) =>
     c.query(
       `insert into "Refund" ("businessId",id,"orderId",key,amount,currency,method,note,"actorType","actorId") values ($1,$1,$1,'k',1,'IRR','cash','test','system','test')`,
+      [b],
+    ),
+  MoneySetting: (c, b) =>
+    c.query(`insert into "MoneySetting" ("businessId",id,currency) values ($1,$1,'IRR')`, [b]),
+  PaymentAccount: (c, b) =>
+    c.query(
+      `insert into "PaymentAccount" ("businessId",id,provider,"secretBox",hint,"actorType","actorId") values ($1,$1,'zarinpal','x','0000','system','test')`,
+      [b],
+    ),
+  InvoiceSeries: (c, b) =>
+    c.query(
+      `insert into "InvoiceSeries" ("businessId",id,kind,year) values ($1,$1,'invoice',1405)`,
+      [b],
+    ),
+  MoneyTemplate: (c, b) =>
+    c.query(
+      `insert into "MoneyTemplate" ("businessId",id,kind,name,data) values ($1,$1,'quote','test','{}')`,
+      [b],
+    ),
+  Quote: (c, b, u) =>
+    c.query(
+      `insert into "Quote" ("businessId",id,"branchId","ownerId","contactId",number,title,currency,total,"validUntil") values ($1,$1,$1,$2,$1,1001,'test','IRR',1000,'2026-12-31')`,
+      [b, u],
+    ),
+  QuoteVersion: (c, b) =>
+    c.query(
+      `insert into "QuoteVersion" ("businessId",id,"quoteId",round,lines,buyer,"validUntil",subtotal,"discountTotal","taxTotal",shipping,total) values ($1,$1,$1,1,'[]','{}','2026-12-31',1000,0,0,0,1000)`,
+      [b],
+    ),
+  Invoice: (c, b, u) =>
+    c.query(
+      `insert into "Invoice" ("businessId",id,"branchId","ownerId",kind,currency,buyer,subtotal,"discountTotal","taxTotal",shipping,total) values ($1,$1,$1,$2,'invoice','IRR','{}',1000,0,0,0,1000)`,
+      [b, u],
+    ),
+  InvoiceLine: (c, b) =>
+    c.query(
+      `insert into "InvoiceLine" ("businessId",id,"invoiceId",position,title,quantity,"unitPrice",discount,"taxRate","taxIncluded",tax,total) values ($1,$1,$1,0,'test',1,1000,0,0,false,0,1000)`,
+      [b],
+    ),
+  Instalment: (c, b) =>
+    c.query(
+      `insert into "Instalment" ("businessId",id,"invoiceId",position,"dueOn",amount) values ($1,$1,$1,0,'2026-12-31',1000)`,
+      [b],
+    ),
+  Cheque: (c, b, u) =>
+    c.query(
+      `insert into "Cheque" ("businessId",id,"branchId","ownerId",direction,number,bank,holder,amount,currency,"dueOn") values ($1,$1,$1,$2,'received','1','test','test',1000,'IRR','2026-12-31')`,
+      [b, u],
+    ),
+  Contract: (c, b, u) =>
+    c.query(
+      `insert into "Contract" ("businessId",id,"branchId","ownerId","contactId",number,title) values ($1,$1,$1,$2,$1,1001,'test')`,
+      [b, u],
+    ),
+  ContractVersion: (c, b) =>
+    c.query(
+      `insert into "ContractVersion" ("businessId",id,"contractId",round,body,"values") values ($1,$1,$1,1,'test','{}')`,
+      [b],
+    ),
+  Deposit: (c, b) =>
+    c.query(
+      `insert into "Deposit" ("businessId",id,amount,currency,"paidOn",key,"actorType","actorId") values ($1,$1,1000,'IRR','2026-12-26','k','system','test')`,
+      [b],
+    ),
+  MoneyEvent: (c, b) =>
+    c.query(
+      `insert into "MoneyEvent" ("businessId",id,subject,"subjectId",kind,"actorType","actorId") values ($1,$1,'invoice',$1,'created','system','test')`,
+      [b],
+    ),
+  PaymentTry: (c, b) =>
+    c.query(
+      `insert into "PaymentTry" ("businessId",id,"paymentId",provider,reference,url) values ($1,$1,$1,'test','r','x')`,
+      [b],
+    ),
+  TaxSubmission: (c, b) =>
+    c.query(
+      `insert into "TaxSubmission" ("businessId",id,"invoiceId",provider) values ($1,$1,$1,'fake')`,
       [b],
     ),
   ProductImport: (c, b, u) =>

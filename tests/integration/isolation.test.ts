@@ -61,6 +61,10 @@ beforeAll(async () => {
       'OrderLine',
       'OrderReturn',
       'Cart',
+      'Payment',
+      'Quote',
+      'Invoice',
+      'Contract',
       'ProductImport',
     ];
     const isLate = ({ name }: TenantTable) =>

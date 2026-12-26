@@ -39,6 +39,7 @@ channel.connect           x  x  -  -  -  -  -  -
 api_key.edit              x  x  -  -  -  -  -  -
 agent.view                x  x  x  -  -  -  -  -
 agent.edit                x  x  -  -  -  -  -  -
+agent.finance             x  x  x  -  -  -  x  -
 data.import               x  x  -  -  -  -  -  -
 data.export               x  x  -  -  -  -  -  -
 customer.view             x  x  x  x  x  -  -  -
@@ -71,6 +72,9 @@ invoice.edit              x  x  x  -  -  -  x  -
 payment.view              x  x  x  -  -  -  x  -
 payment.record            x  x  x  -  -  -  x  -
 payment.refund            x  x  x  -  -  -  -  -
+payment.link              x  x  x  x  -  -  x  -
+contract.view             x  x  x  x  -  -  -  -
+contract.edit             x  x  x  x  -  -  -  -
 report.sales              x  x  x  -  -  -  -  -
 report.service            x  x  x  -  -  -  -  -
 report.finance            x  x  x  -  -  -  x  -
