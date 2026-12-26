@@ -247,6 +247,14 @@ export async function placeCore(
   return row;
 }
 
+/** What is still to be paid, when goods for this much came back. */
+export const openOf = (order: Pick<Row, 'total' | 'paid' | 'refunded'>, returned = 0n) => {
+  const open = order.total - returned - keptOf(order);
+  return open > 0n ? open : 0n;
+};
+/** What the shop still has of the money of an order. */
+export const keptOf = ({ paid, refunded }: Pick<Row, 'paid' | 'refunded'>) => paid - refunded;
+
 /** Paid, or agreed without payment: the pieces are sold. The caller holds the order. */
 export async function confirmCore(scope: TenantScope, order: Row, isPaid: boolean): Promise<Row> {
   if (order.status !== 'waiting') throw new AppError('crm.conflict');
@@ -324,7 +332,7 @@ export async function expireOrder(scope: TenantScope, id: string): Promise<boole
   const { tx } = scope;
   const [due] = await tx.$queryRaw<{ id: string }[]>`
     select "id"::text from "Order" where "id" = ${id}::uuid and "status" = 'waiting'
-      and "holdUntil" <= now() and "paid" = 0 for update`;
+      and "holdUntil" <= now() and "paid" = "refunded" for update`;
   if (!due) return false;
   const row = await cancelCore(scope, await lockOrder(scope, id), EXPIRED);
   await tellBuyer(scope, row, 'expired');
@@ -341,7 +349,7 @@ export async function sweepExpired(
 ): Promise<number> {
   const rows = await scope.tx.$queryRaw<{ id: string }[]>`
     select o."id"::text from "Order" o
-    where o."status" = 'waiting' and o."holdUntil" <= now() and o."paid" = 0
+    where o."status" = 'waiting' and o."holdUntil" <= now() and o."paid" = o."refunded"
       and exists (select from "OrderLine" l where l."businessId" = o."businessId"
         and l."orderId" = o."id" and l."variantId" = any(${[...variantIds]}::uuid[]))
     order by o."id" limit 20 for update of o skip locked`;
@@ -430,11 +438,22 @@ export async function writeOrder(
   return { id: placed.id, number: placed.number, version: placed.version };
 }
 
-/** Where the last order of this customer went, or the name and the phone of the customer. */
+/**
+ * Where the last order of this customer went, or the name and the phone of the customer. An order from
+ * a chat counts only when the chat is theirs: anybody can type the phone number of somebody else.
+ */
 async function usualDelivery(scope: TenantScope, contactId: string): Promise<Delivery> {
   const { tx } = scope;
   const last = await tx.order.findFirst({
-    where: { contactId, address: { not: '' } },
+    where: {
+      contactId,
+      address: { not: '' },
+      status: { not: 'cancelled' },
+      OR: [
+        { conversationId: null },
+        { conversation: { contact: { OR: [{ id: contactId }, { mergedIntoId: contactId }] } } },
+      ],
+    },
     orderBy: { number: 'desc' },
     select: { name: true, phone: true, address: true, postalCode: true },
   });
@@ -658,7 +677,15 @@ export async function copyOrder(scope: TenantScope, orderId: string) {
     await scope.tx.order.findFirst({ where: { id: z.uuid().parse(orderId) } }),
   );
   if (!order.contactId) throw new AppError('not_found');
-  const contact = onlyAllowed(grant, await customerForWork(scope, order.contactId));
+  // The customer may have been joined with another one since.
+  const now = await scope.tx.contact.findFirst({
+    where: { id: order.contactId },
+    select: { id: true, mergedIntoId: true },
+  });
+  const contact = onlyAllowed(
+    grant,
+    await customerForWork(scope, now?.mergedIntoId ?? order.contactId),
+  );
   const all = await currentLines(scope, order.id);
   const found = await quote(scope, all);
   const gone = new Set(found.gone);
@@ -673,6 +700,34 @@ export async function copyOrder(scope: TenantScope, orderId: string) {
     delivery: { name, phone, address, postalCode, note },
   });
 }
+
+const chat = {
+  select: { contact: { select: { id: true, mergedIntoId: true } } },
+} as const;
+/** The customer was only found by a phone number that somebody typed into a chat. */
+const isGuess = (order: {
+  contactId: string | null;
+  conversation: { contact: { id: string; mergedIntoId: string | null } | null } | null;
+}): boolean => {
+  if (!order.contactId || !order.conversation) return false;
+  const own = order.conversation.contact;
+  return own?.id !== order.contactId && own?.mergedIntoId !== order.contactId;
+};
+const covers = (
+  grant: ReturnType<typeof grantOf>,
+  record: { branchId: string; ownerId: string },
+): boolean =>
+  !!grant &&
+  (grant.branches === 'all' || grant.branches.includes(record.branchId)) &&
+  (grant.owner === null || grant.owner === record.ownerId);
+/** What has to go back to the buyer: too much was paid, goods came back, or the order is off. */
+const owedOf = (
+  order: Pick<Row, 'status' | 'total' | 'paid' | 'refunded'>,
+  returned: bigint,
+): bigint => {
+  const owed = keptOf(order) - (order.status === 'cancelled' ? 0n : order.total - returned);
+  return owed > 0n ? owed : 0n;
+};
 
 const filter = z.strictObject({
   q: z.string().max(200).default(''),
@@ -694,15 +749,21 @@ export async function orders(scope: TenantScope, raw: z.input<typeof filter> = {
   const digits = text.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
   const number = /^\d{1,9}$/.test(digits) ? Number(digits) : null;
   const read = text && allows(access, 'customer.contact_details') ? parsePhone(text) : null;
+  const owing =
+    status === 'refund'
+      ? await tx.$queryRaw<{ id: string }[]>`
+          select o."id"::text from "Order" o
+          where o."paid" > o."refunded" and o."paid" - o."refunded" > case
+            when o."status" = 'cancelled' then 0
+            else o."total" - (select coalesce(sum(r."amount"), 0) from "OrderReturn" r
+              where r."businessId" = o."businessId" and r."orderId" = o."id") end
+          order by o."number" desc limit 1000`
+      : [];
   const rows = await tx.order.findMany({
     where: {
       AND: [
         limitTo(grant),
-        status === 'refund'
-          ? { status: 'cancelled', paid: { gt: tx.order.fields.refunded } }
-          : status
-            ? { status }
-            : {},
+        status === 'refund' ? { id: { in: owing.map((one) => one.id) } } : status ? { status } : {},
         text
           ? {
               OR: [
@@ -720,27 +781,30 @@ export async function orders(scope: TenantScope, raw: z.input<typeof filter> = {
     },
     orderBy: { number: 'desc' },
     take,
-    select: {
-      id: true,
-      number: true,
-      status: true,
-      channel: true,
-      currency: true,
-      total: true,
-      paid: true,
-      refunded: true,
-      name: true,
-      createdAt: true,
-      holdUntil: true,
-      contact: { select: { name: true } },
+    include: {
+      contact: { select: { name: true, branchId: true, ownerId: true } },
+      conversation: chat,
+      returns: { select: { amount: true } },
     },
   });
-  return rows.map(({ contact, name, ...row }) => ({
-    ...row,
+  const customers = grantOf(access, 'customer.view');
+  return rows.map((row) => ({
+    id: row.id,
+    number: row.number,
+    total: row.total,
+    createdAt: row.createdAt,
+    owed: owedOf(
+      row,
+      row.returns.reduce((sum, one) => sum + one.amount, 0n),
+    ),
     status: statusOf(row),
     channel: z.enum(CHANNELS).parse(row.channel),
     currency: currencyOf(row.currency),
-    name: contact?.name ?? name,
+    // A stranger's chat must not show the name of a customer to somebody who may not see them.
+    name:
+      row.contact && (!isGuess(row) || covers(customers, row.contact))
+        ? row.contact.name
+        : row.name,
   }));
 }
 
@@ -753,7 +817,8 @@ export async function orderById(scope: TenantScope, orderId: string) {
     await tx.order.findFirst({
       where: { id: z.uuid().parse(orderId) },
       include: {
-        contact: { select: { id: true, name: true } },
+        contact: { select: { id: true, name: true, branchId: true, ownerId: true } },
+        conversation: chat,
         lines: {
           orderBy: { position: 'asc' },
           include: { variant: { select: { productId: true, barcode: true } } },
@@ -765,20 +830,35 @@ export async function orderById(scope: TenantScope, orderId: string) {
       },
     }),
   );
-  const { rule, payments, refunds, returns, lines: found_, ...order } = found;
-  const covered = (action: Parameters<typeof grantOf>[1]) => {
-    const own = grantOf(access, action);
-    return (
-      !!own &&
-      (own.branches === 'all' || own.branches.includes(order.branchId)) &&
-      (own.owner === null || own.owner === order.ownerId)
-    );
-  };
+  const {
+    rule,
+    payments,
+    refunds,
+    returns,
+    lines: found_,
+    contact,
+    conversation,
+    ...order
+  } = found;
+  const covered = (
+    action: Parameters<typeof grantOf>[1],
+    record: { branchId: string; ownerId: string } = order,
+  ) => covers(grantOf(access, action), record);
   const seesContact = covered('customer.contact_details');
   const seesMoney = covered('payment.view');
   const seesCost = allows(access, 'stock.view');
+  const guess = isGuess({ contactId: order.contactId, conversation });
+  const returned = returns.reduce((sum, one) => sum + one.amount, 0n);
   return {
     ...order,
+    // A stranger's chat must not show the name of a customer to somebody who may not see them.
+    contact:
+      contact && (!guess || covered('customer.view', contact))
+        ? { id: contact.id, name: contact.name }
+        : null,
+    isGuess: guess,
+    owed: owedOf(order, returned),
+    open: order.status === 'cancelled' ? 0n : openOf(order, returned),
     status: statusOf(order),
     channel: z.enum(CHANNELS).parse(order.channel),
     currency: currencyOf(order.currency),
@@ -792,7 +872,7 @@ export async function orderById(scope: TenantScope, orderId: string) {
       unitCost: seesCost ? unitCost : null,
     })),
     returns,
-    returned: returns.reduce((sum, one) => sum + one.amount, 0n),
+    returned,
     payments: seesMoney
       ? payments.map(
           ({ id, provider, method, status, amount, receipt, createdAt, verifiedAt }) => ({

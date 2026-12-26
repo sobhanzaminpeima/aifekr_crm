@@ -41,9 +41,10 @@ import {
   statusOf,
   sweepExpired,
   type Row,
+  openOf,
 } from './orders';
 import { openPayment } from './payments';
-import { say, SHOP_KEY, type Say } from './say';
+import { clip, say, SHOP_KEY, type Say } from './say';
 import { shopSetting } from './setting';
 
 // The shop inside a chat. Every message of the buyer is one turn: it reads the database, answers with
@@ -505,7 +506,8 @@ async function addToCart(turn: Turn, variantId: string) {
   if (same)
     await tx.cartLine.updateMany({
       where: { id: same.id },
-      data: { quantity: next, seenPrice: variant.price, version: { increment: 1 } },
+      // The old price stays as the seen one, so that the cart tells what is new.
+      data: { quantity: next, version: { increment: 1 } },
     });
   else
     await tx.cartLine.createMany({
@@ -542,7 +544,8 @@ const goodsLines = ({ t, money, number }: Turn, lines: Line[]) =>
   lines
     .map(({ title, quantity, unitPrice }) =>
       joined(
-        title,
+        // Twenty long names would not fit into one message.
+        title.length > 100 ? clip(title, 100) : title,
         t('shopBot.cartLine', {
           quantity: number(quantity),
           price: money(unitPrice),
@@ -757,7 +760,7 @@ async function placeCart(turn: Turn, seen: bigint) {
   if (view.short.length > 0 || view.problem) return showCart(turn);
   const online = canPayOnline();
   const { holdMinutes } = await shopSetting(scope);
-  const minutes = online ? holdMinutes : HAND_MINUTES;
+  const minutes = online && view.total > 0n ? holdMinutes : HAND_MINUTES;
   let order: Row;
   await tx.$executeRaw`savepoint place_cart`;
   try {
@@ -842,7 +845,7 @@ async function showOrders(turn: Turn) {
 const canPay = async ({ scope }: Turn, order: Row) =>
   canPayOnline() &&
   order.status === 'waiting' &&
-  order.paid < order.total &&
+  openOf(order) > 0n &&
   (order.holdUntil === null || order.holdUntil > (await databaseNow(scope.tx)));
 const canCancel = (order: Row) => order.status === 'waiting' && order.paid === 0n;
 
@@ -886,7 +889,7 @@ async function payAgain(turn: Turn, id: string) {
   const { token } = await openPayment(scope, order, TEST_PROVIDER);
   turn.tell(
     joined(
-      t('shopBot.total', { amount: money(order.total - order.paid) }),
+      t('shopBot.total', { amount: money(openOf(order)) }),
       t('shopBot.payHere'),
       payLink(turn, token),
     ),

@@ -94,9 +94,9 @@ export default async function OrderPage({
     </>
   );
   const nonce = <input type="hidden" name="nonce" value={randomUUID()} />;
-  const open = order.total - order.paid;
+  const { open, owed } = order;
   const isOver = status === 'cancelled';
-  const owed = order.paid - order.refunded;
+  const kept = order.paid - order.refunded;
   const canReturn =
     may.cancel &&
     (status === 'sent' || status === 'delivered') &&
@@ -172,7 +172,10 @@ export default async function OrderPage({
               : t('shop.orders.over')}
           </p>
         )}
-        {isOver && owed > 0n && (
+        {order.isGuess && !isOver && status !== 'delivered' && (
+          <p className="rounded-md bg-warning-soft px-4 py-3">{t('shop.orders.guess')}</p>
+        )}
+        {owed > 0n && (
           <p role="alert" className="rounded-md bg-danger-soft px-4 py-3 text-danger">
             {t('shop.orders.oweBack', { amount: formatMoney({ amount: owed, currency }, t) })}
           </p>
@@ -443,8 +446,8 @@ export default async function OrderPage({
       )}
 
       <div className="grid">
-        {may.refund && owed > 0n && (
-          <details open={isOver} className="border-t border-border py-2">
+        {may.refund && kept > 0n && (
+          <details open={owed > 0n} className="border-t border-border py-2">
             <summary className={summary}>{t('shop.orders.refund')}</summary>
             <Form action={writeMoney.bind(null, business, 'refund')} className="max-w-md py-3">
               {revision}
@@ -454,7 +457,7 @@ export default async function OrderPage({
                 name="amount"
                 label={t('shop.orders.amount')}
                 currency={currency}
-                defaultValue={isOver ? { amount: owed, currency } : undefined}
+                defaultValue={owed > 0n ? { amount: owed, currency } : undefined}
                 required
               />
               <SelectField

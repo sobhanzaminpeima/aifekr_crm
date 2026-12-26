@@ -246,6 +246,7 @@ type Work = {
   currency: string;
   prices: { sku: string; from: string | null; to: string | null }[];
   categories: Map<string, string>;
+  importId: string;
 };
 type Item = { id: string; row: number; data: ProductRow; problems: ProductReason[] };
 type Done = { state: 'added' | 'changed' | 'same' | 'refused'; variantId?: string };
@@ -341,6 +342,13 @@ async function update(work: Work, item: Item, variantId: string): Promise<Done> 
   return { state: isChanged || isOther ? 'changed' : 'same', variantId: old.id };
 }
 
+/** For a code that the program makes up: no goods have it, and no other row of the file brings it. */
+async function isFreeCode({ scope: { tx }, importId }: Work, sku: string): Promise<boolean> {
+  if (await tx.productVariant.count({ where: { sku } })) return false;
+  const where = { importId, data: { path: ['sku'], equals: sku } };
+  return (await tx.productImportRow.count({ where })) === 0;
+}
+
 /** One more colour or size of a product that is there. */
 async function join(
   work: Work,
@@ -373,8 +381,7 @@ async function join(
   let sku = data.sku;
   const base = last.sku.replace(/-\d+$/, '');
   for (let next = siblings.length + 1; !sku; next++)
-    if (!(await tx.productVariant.count({ where: { sku: `${base}-${next}` } })))
-      sku = `${base}-${next}`;
+    if (await isFreeCode(work, `${base}-${next}`)) sku = `${base}-${next}`;
   const key = keyOf(values);
   const made = await tx.productVariant.create({
     data: {
@@ -516,6 +523,7 @@ export async function productImportPage(worker: TenantScope, id: string): Promis
     currency,
     prices: [],
     categories: new Map(),
+    importId: id,
   };
   const finished: (Item & { done: Done })[] = [];
   for (const item of items) {

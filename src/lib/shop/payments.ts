@@ -18,7 +18,9 @@ import {
   confirmCore,
   expireOrder,
   EXPIRED,
+  keptOf,
   lockOrder,
+  openOf,
   placeCore,
   type Row,
 } from './orders';
@@ -26,11 +28,19 @@ import {
 // Money that comes in. An order counts as paid only after our server has asked the provider and the
 // amount, the currency and the order fit. What the browser says is never enough.
 
+/** The note of a link after which there is a newer one. */
+const REPLACED = 'replaced';
+
 /** One link to pay what is open. Older links of the order stop working. */
 export async function openPayment(scope: TenantScope, order: Row, provider: string) {
   const { tx, businessId, actor } = scope;
-  const open = order.total - order.paid;
+  const open = openOf(order);
   if (order.status !== 'waiting' || open <= 0n) throw new AppError('crm.conflict');
+  // Not failed: somebody may be at the bank with one of them, and that money must be found.
+  await tx.payment.updateMany({
+    where: { orderId: order.id, method: 'online', status: 'started' },
+    data: { note: REPLACED, version: { increment: 1 } },
+  });
   const token = newToken();
   const { id } = await tx.payment.create({
     data: {
@@ -67,6 +77,8 @@ export async function paymentByToken(scope: TenantScope, token: string) {
           shipping: true,
           discountTotal: true,
           total: true,
+          paid: true,
+          refunded: true,
           lines: {
             orderBy: { position: 'asc' },
             select: {
@@ -91,7 +103,11 @@ export async function paymentByToken(scope: TenantScope, token: string) {
     currency: currencyOf(row.currency),
     shop,
     locale: t.locale,
-    isOver: row.expiresAt !== null && row.expiresAt <= (await databaseNow(scope.tx)),
+    // Also when something else was paid meanwhile, so nobody pays twice with an old link.
+    isOver:
+      row.note === REPLACED ||
+      row.amount !== openOf(row.order) ||
+      (row.expiresAt !== null && row.expiresAt <= (await databaseNow(scope.tx))),
   };
 }
 
@@ -102,10 +118,14 @@ export async function beginPayment(
   token: string,
   page: string,
 ): Promise<string> {
-  const payment = await run(async (scope) => {
-    await requireModule(scope, 'shop');
-    return paymentByToken(scope, token);
-  });
+  const read = () =>
+    run(async (scope) => {
+      await requireModule(scope, 'shop');
+      return paymentByToken(scope, token);
+    });
+  let payment = await read();
+  // The buyer may have paid with an older link and not come back.
+  if (await checkOrder(run, provider, payment.order.id, payment.id)) payment = await read();
   if (
     payment.status !== 'started' ||
     payment.provider !== provider.name ||
@@ -128,6 +148,26 @@ export async function beginPayment(
     if (count !== 1) throw new AppError('shop.payment_over');
   });
   return url;
+}
+
+/** Asks about everything that was begun at the bank for this order. How many were asked about? */
+async function checkOrder(run: Run, provider: PaymentProvider, orderId: string, except?: string) {
+  const begun = await run(({ tx }) =>
+    tx.payment.findMany({
+      where: {
+        orderId,
+        provider: provider.name,
+        status: 'started',
+        reference: { not: null },
+        ...(except ? { id: { not: except } } : {}),
+      },
+      orderBy: { id: 'desc' },
+      take: 10,
+      select: { id: true },
+    }),
+  );
+  for (const { id } of begun) await checkPayment(run, provider, id);
+  return begun.length;
 }
 
 export type Settled = 'paid' | 'failed' | 'pending' | 'late';
@@ -209,19 +249,43 @@ async function settlePayment(scope: TenantScope, id: string, answer: Answer): Pr
       method: payment.method,
     },
   });
-  if (order.status === 'cancelled' && order.cancelReason === EXPIRED)
+  // An order that was confirmed before has its movements already, so only a person brings it back.
+  if (order.status === 'cancelled' && order.cancelReason === EXPIRED && !order.confirmedAt)
     order = await wakeOrder(scope, order);
-  if (order.status === 'waiting' && order.paid >= order.total)
-    order = await confirmCore(scope, order, true);
+  order = await confirmPaid(scope, order);
   if (order.status === 'cancelled') {
     // The money is here and the goods are not. A person gives it back and writes it down.
     await tellBuyer(scope, order, 'late');
     await tellColleague(scope, order, 'order_problem');
     return 'late';
   }
-  await tellBuyer(scope, order, 'paid');
-  await tellColleague(scope, order, 'order_paid');
+  await tellPaid(scope, order);
+  // More than the order costs, or no goods for it: a person has to look.
+  const isWrong = keptOf(order) > order.total || isStuck(order);
+  await tellColleague(scope, order, isWrong ? 'order_problem' : 'order_paid');
   return 'paid';
+}
+
+/** Paid, but the goods are not on the shelf: somebody counted fewer than were promised. */
+const isStuck = (order: Row) => order.status === 'waiting' && openOf(order) === 0n;
+const tellPaid = (scope: TenantScope, order: Row) =>
+  tellBuyer(scope, order, isStuck(order) ? 'checking' : 'paid');
+
+/**
+ * Confirms an order whose money is here. The money stays written down also when the pieces are not
+ * there: then the order goes on waiting, without an end, for a person.
+ */
+async function confirmPaid(scope: TenantScope, order: Row): Promise<Row> {
+  if (!isStuck(order)) return order;
+  const { tx } = scope;
+  await tx.$executeRaw`savepoint confirm_paid`;
+  try {
+    return await confirmCore(scope, order, true);
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== 'shop.sold_out') throw error;
+    await tx.$executeRaw`rollback to savepoint confirm_paid`;
+    return order;
+  }
 }
 
 /** Paid just after the time was over: if every piece is still there, the order goes on. */
@@ -264,23 +328,7 @@ export async function endWaiting(
   provider: PaymentProvider | null,
   orderId: string,
 ): Promise<void> {
-  if (provider) {
-    const open = await run(({ tx }) =>
-      tx.payment.findMany({
-        where: {
-          orderId,
-          provider: provider.name,
-          status: 'started',
-          reference: { not: null },
-          order: { status: 'waiting' },
-        },
-        orderBy: { id: 'desc' },
-        take: 10,
-        select: { id: true },
-      }),
-    );
-    for (const { id } of open) if ((await checkPayment(run, provider, id)) === 'paid') return;
-  }
+  if (provider) await checkOrder(run, provider, orderId);
   await run(async (scope) => {
     await lockBusiness(scope);
     await expireOrder(scope, orderId);
@@ -309,7 +357,8 @@ export async function recordPayment(scope: TenantScope, raw: z.input<typeof reco
   if (order.version !== version) throw new AppError('crm.conflict');
   if (order.status === 'draft' || order.status === 'cancelled') throw new AppError('crm.conflict');
   price(amount, currencyOf(order.currency));
-  if (amount > order.total - order.paid) throw new AppError('shop.paid_too_much');
+  const back = await tx.orderReturn.aggregate({ where: { orderId: id }, _sum: { amount: true } });
+  if (amount > openOf(order, back._sum.amount ?? 0n)) throw new AppError('shop.paid_too_much');
   const row = await tx.payment.create({
     data: {
       businessId,
@@ -338,7 +387,10 @@ export async function recordPayment(scope: TenantScope, raw: z.input<typeof reco
     targetId: id,
     after: { number: order.number, paid: audited(changed.paid, order.currency), method },
   });
-  if (changed.status === 'waiting' && changed.paid >= changed.total)
-    await tellBuyer(scope, await confirmCore(scope, changed, true), 'paid');
+  if (isStuck(changed)) {
+    const done = await confirmPaid(scope, changed);
+    await tellPaid(scope, done);
+    if (isStuck(done)) await tellColleague(scope, done, 'order_problem');
+  }
   return row.id;
 }

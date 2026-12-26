@@ -285,3 +285,20 @@ it('makes labels with a code that a scanner reads', async () => {
     as(stranger, (s) => labels(s, [{ variantId: one.variantId, copies: 1 }])),
   ).rejects.toThrow('access.denied');
 });
+
+it('never makes up a code that the file gives to another row', async () => {
+  const shop = await newShop(db, owner);
+  const { after } = await bring(
+    shop,
+    [
+      'نام کالا,کد کالا,رنگ,قیمت (تومان),موجودی',
+      'شال نخی,M-1,قرمز,100000,1',
+      'شال نخی,,آبی,100000,2',
+      'شال نخی,M-2,سبز,100000,3',
+    ].join('\n'),
+  );
+  expect(after).toMatchObject({ status: 'done', added: 3, skipped: 0 });
+  const goods = await catalogue(shop);
+  expect(goods.find(({ sku }) => sku === 'M-2')).toMatchObject({ values: ['سبز'], onHand: 3 });
+  expect(goods.find(({ values }) => values[0] === 'آبی')).toMatchObject({ onHand: 2 });
+});

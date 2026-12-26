@@ -40,7 +40,7 @@ export function Totals({
   const money = (amount: bigint) => <MoneyText value={{ amount, currency }} t={t} />;
   const added = order.lines.reduce((sum, one) => (one.taxIncluded ? sum : sum + one.tax), 0n);
   const inside = order.taxTotal - added;
-  const open = order.total - order.paid;
+  const { open } = order;
   return (
     <dl className="grid gap-2">
       <Line label={t('shop.orders.subtotal')}>{money(order.subtotal)}</Line>

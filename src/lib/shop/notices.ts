@@ -6,7 +6,8 @@ import { currencyOf } from './common';
 import type { Row } from './orders';
 import { ORDER_KEY, say } from './say';
 
-export type Notice = 'paid' | 'confirmed' | 'sent' | 'cancelled' | 'expired' | 'returned' | 'late';
+export type Notice =
+  'paid' | 'checking' | 'confirmed' | 'sent' | 'cancelled' | 'expired' | 'returned' | 'late';
 
 /** The language of a shop towards its buyers. */
 export async function wordsFor({ tx, businessId }: TenantScope) {

@@ -30,12 +30,12 @@ export type Run = <T>(work: (scope: TenantScope) => Promise<T>) => Promise<T>;
 /**
  * The provider of this server, or null: then nobody can pay online, and the shop says that a
  * colleague will arrange it. The real ones come in stage 09; the test one moves no money and exists
- * only where the pages for developers do.
+ * only where the pages for developers do, and never on a server of the pilot: anybody could press "paid".
  */
 export const onlineProvider = (
   run: Run,
   env: Record<string, string | undefined> = process.env,
-): PaymentProvider | null => (isForDevelopers(env) ? testProvider(run) : null);
+): PaymentProvider | null => (canPayOnline(env) ? testProvider(run) : null);
 /** The same answer without a database, for choosing the words. */
 export const canPayOnline = (env: Record<string, string | undefined> = process.env): boolean =>
-  isForDevelopers(env);
+  isForDevelopers(env) && env.CRM_PILOT !== 'on';

@@ -169,8 +169,9 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
     humanOnly: thread.humanOnly,
     lastInbound: thread.lastInbound,
   };
-  const content = anyContent.parse(item.content);
-  const blocked = refusal(adapter.capabilities, policy, content.type, now);
+  const read = anyContent.safeParse(item.content);
+  // What nobody can read is never sent, and must not keep back everything after it.
+  const blocked = !read.success || refusal(adapter.capabilities, policy, read.data.type, now);
   const status = blocked ? 'cancelled' : 'sending';
   const row = await tx.inboxMessage.update({
     where: { id: item.id },
@@ -186,7 +187,7 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
   return blocked
     ? null
     : {
-        message: { id: item.id, recipient: thread.sender, content },
+        message: { id: item.id, recipient: thread.sender, content: read.data },
         policy,
         now,
         version: row.version,

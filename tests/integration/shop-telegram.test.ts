@@ -5,7 +5,7 @@ import { answerTest, testProvider } from '@/lib/payment/test-provider';
 import { changeThread } from '@/lib/channels/hours';
 import { editVariants, saveCategory, setOptions } from '@/lib/shop/catalog';
 import { addDiscount } from '@/lib/shop/discounts';
-import { cancelOrder, orderById, orders, sendOrder } from '@/lib/shop/orders';
+import { cancelOrder, createOrder, orderById, orders, sendOrder } from '@/lib/shop/orders';
 import { beginPayment, checkPayment, paymentByToken } from '@/lib/shop/payments';
 import { switchShop } from '@/lib/shop/setting';
 import { countStock } from '@/lib/shop/stock';
@@ -414,3 +414,78 @@ async function toCheck(buyer: Buyer) {
   await fill(buyer);
   await buyFrom(buyer);
 }
+
+describe('what a stranger writes', () => {
+  /** Buys one piece with this phone number and address. */
+  async function buy(one: ReturnType<Awaited<ReturnType<typeof newBot>>['buyer']>, id: string) {
+    await one.write('/start');
+    await one.send(`s:a:${id}`);
+    await one.press('سبد خرید');
+    await one.press('ثبت سفارش');
+    await one.write('ناشناس');
+    await one.write('09120000077');
+    await one.write('تهران، خیابان ناشناس، پلاک ۹۹');
+    await one.press('تأیید و ثبت');
+  }
+
+  it('never becomes the address of a customer, nor shows that customer to others', async () => {
+    const shop = await newShop(db, owner);
+    const { as, boss, member, branchId } = shop;
+    const { variantId } = await shop.goods(5);
+    const { id: contactId } = await shop.customer(boss, ['+989120000077']);
+    const bot = await newBot(db, shop);
+    await buy(bot.buyer(), variantId);
+    const [row] = await as(boss, (s) => orders(s));
+    // The owner of the shop may see the customer, and is warned.
+    expect(await as(boss, (s) => orderById(s, row!.id))).toMatchObject({
+      contact: { id: contactId },
+      isGuess: true,
+    });
+    const seller = await member({ role: 'seller', branches: [branchId] });
+    await shop.system(({ tx }) =>
+      tx.order.update({ where: { id: row!.id }, data: { ownerId: seller } }),
+    );
+    const seen = await as(seller, (s) => orderById(s, row!.id));
+    expect((await as(seller, (s) => orders(s)))[0]?.name).toBe('ناشناس');
+    expect(seen).toMatchObject({ contact: null, isGuess: true, name: 'ناشناس' });
+
+    const { id } = await as(boss, (s) =>
+      createOrder(s, { contactId, lines: [{ variantId, quantity: 1 }] }),
+    );
+    expect(await as(boss, (s) => orderById(s, id))).toMatchObject({
+      name: 'مشتری نمونه',
+      address: '',
+      isGuess: false,
+    });
+  });
+});
+
+it('a cart of twenty very long names still fits into one message, with its total', async () => {
+  const shop = await newShop(db, owner);
+  const bot = await newBot(db, shop);
+  const one = bot.buyer();
+  await one.write('/start');
+  for (let index = 0; index < 20; index++) {
+    const { variantId } = await shop.goods(1, { name: `${index} `.padEnd(200, 'ن') });
+    await one.send(`s:a:${variantId}`);
+  }
+  await one.press('سبد خرید');
+  expect(one.last().text.length).toBeLessThanOrEqual(4096);
+  expect(one.last().text).toContain('مبلغ نهایی: ۲۰٬۰۰۰٬۰۰۰ تومان');
+});
+
+it('tells a price that changed also when the buyer presses "add" once more', async () => {
+  const shop = await newShop(db, owner);
+  const { as, boss } = shop;
+  const { id, variantId } = await shop.goods(5);
+  const bot = await newBot(db, shop);
+  const one = bot.buyer();
+  await one.write('/start');
+  await one.send(`s:a:${variantId}`);
+  await as(boss, (s) =>
+    editVariants(s, { productId: id, changes: [{ variantId, price: 12_000_000n }] }),
+  );
+  await one.send(`s:a:${variantId}`);
+  await one.press('سبد خرید');
+  expect(one.last().text).toMatch(/۱٬۰۰۰٬۰۰۰ تومان[^]*۱٬۲۰۰٬۰۰۰ تومان/);
+});

@@ -230,3 +230,30 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-26 · The part that writes the copies counts as healthy only when the changes of the database really arrive. · A rehearsal showed it healthy while nothing arrived. · `isReceiving` in `src/copies/changes.ts`.
 - 2026-12-26 · Statements that change many rows get the ids page by page and never join two large tables of one business. · Right after an import the database believes the tables are nearly empty and then compared every row with every other one: 10,000 rows ran into the time limit in CI. · `undoImport`, `recovery.ts`; `outdateStatistics()` makes that state in a test.
 - 2026-12-26 · `age` is compiled in our own image. · The package of Alpine came with an older Go that has a known weakness. · `Dockerfile`; go back to the package when it is built with a repaired one.
+
+## Stage 08 products, orders and Telegram shop
+
+- 2026-12-26 · Everything of the shop belongs to the module `shop`. Every service asks for the right, the lock and the module. · Off means gone from menu, pages, bot and assistants, while the data stays. · `src/lib/shop/common.ts`.
+- 2026-12-26 · Locks are always taken in this order: business, order or cart, number of the order, discount, stock sorted by variant. · Two buyers can then wait for each other but never block each other. · Keep the order in every new service.
+- 2026-12-26 · The last piece is given by one conditional update of the shelf. The ledger of movements only grows, and shelf and ledger are compared in the tests. · Fifty buyers at once, one piece. · `src/lib/shop/stock.ts`.
+- 2026-12-26 · One pure calculation makes every total. Only one discount counts, the best for the buyer; a discount by hand replaces it. Amounts in rials are whole tomans. · Shops could not explain stacked discounts, and nobody pays half a toman. · `src/lib/shop/pricing.ts`.
+- 2026-12-26 · The amount of a discount and a tax rate are never changed, only ended and replaced. · Old orders must stay explainable.
+- 2026-12-26 · Stock leaves at the confirmation, not at the order. Before that a timed reservation holds it. · A cancelled or late order then gives back exactly once.
+- 2026-12-26 · Before a waiting order ends, the provider is asked once more. A payment that comes too late wakes the order up if the goods are still there; otherwise the shop owes the money and a colleague is told. · The buyer may have paid without coming back.
+- 2026-12-26 · What the browser of a buyer brings back from a bank is not believed; our server asks the provider. · `src/lib/shop/payments.ts`.
+- 2026-12-26 · The pay page has no sign-in. The secret in its address is stored only as a hash; the page is not indexed and sends no referrer. The address itself also stands in the message of the inbox. · A buyer has no account.
+- 2026-12-26 · The only payment provider is the test one. It exists where the pages for developers do; elsewhere, and always with `CRM_PILOT=on`, the pieces are held for a day and a colleague arranges the payment. · The real one belongs to stage 09.
+- 2026-12-26 · A phone number that a buyer types never opens the data of an existing customer in the chat. · Anybody can type any number.
+- 2026-12-26 · A buyer in Telegram has at most three unpaid orders, 20 lines and 99 pieces of a variant. · One person could otherwise reserve the whole shop.
+- 2026-12-26 · The assistants read the shop with tools and may write only a draft, after an approval. The total they give must equal the total of the shop. · No price may come from a model.
+- 2026-12-26 · Products are archived and variants switched off, never deleted. · Orders point to them.
+- 2026-12-26 · The import finds goods by code, then barcode, then name and options, and takes the stock of the file as the counted number. · The same file twice then changes nothing the second time.
+- 2026-12-26 · Labels are drawn as Code 128 or EAN-13 by our own code. · Two hundred lines instead of a package; scanned from a printed page with the recognition of macOS.
+- 2026-12-26 · Support reads the goods and orders of a business only during a visit that its owner permitted, and never payments, refunds or carts. · The same rule as for customers and deals.
+- 2026-12-26 · `/app/orders/try` plays a buyer without Telegram. Its chats have numbers above those of Telegram, so it can never speak for a real person. · Only where the pages for developers are.
+- 2026-12-26 · The bot does not confirm a pressed button to Telegram (`answerCallbackQuery`). · The phone then shows a small clock for some seconds; to be added when the real bot is connected.
+- 2026-12-26 · Money that has come in is always written down, also when the goods are missing or it came twice. The order then waits for a person, who is told, and the list "refund" shows what the shop owes. · Refusing the payment would lose the trace of real money. · `confirmPaid` in `src/lib/shop/payments.ts`.
+- 2026-12-26 · Somebody who counts the shelf may write fewer pieces than are promised to buyers. · The shelf is the truth; an order that cannot be served must be seen, not hidden.
+- 2026-12-26 · Only the newest link of an order can be paid, and only for the amount that is still open. Every begun payment is asked about before a new one starts and when the time of the order ends. · Nobody should pay twice.
+- 2026-12-26 · An order from a chat whose buyer only typed the number of a customer is marked, gives no address to later orders, and shows the customer's name only to those who may see that customer. · `isGuess` in `src/lib/shop/orders.ts`.
+- 2026-12-26 · Whoever may write orders may also change the cost of sending, without the limit for discounts. · Picking up in the shop is everyday work; the change is in the history. · The owner may want a limit.

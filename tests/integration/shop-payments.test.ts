@@ -4,14 +4,26 @@ import { lockBusiness } from '@/lib/business/lock';
 import { money } from '@/lib/money';
 import { onlineProvider, type PaymentProvider } from '@/lib/payment';
 import { answerTest, testProvider } from '@/lib/payment/test-provider';
-import { insertOrder, lockOrder, orderById, orders, placeCore } from '@/lib/shop/orders';
+import {
+  cancelOrder,
+  confirmOrder,
+  insertOrder,
+  lockOrder,
+  orderById,
+  orders,
+  placeCore,
+  sweepExpired,
+} from '@/lib/shop/orders';
 import {
   beginPayment,
   checkPayment,
   endWaiting,
   openPayment,
   paymentByToken,
+  recordPayment,
 } from '@/lib/shop/payments';
+import { recordRefund } from '@/lib/shop/returns';
+import { countStock } from '@/lib/shop/stock';
 import { quote } from '@/lib/shop/quote';
 import { connect, testDatabase } from '../support/database';
 import { inBusiness } from '../support/members';
@@ -172,6 +184,116 @@ describe('a payment online', () => {
     expect((await read(id)).status).toBe('confirmed');
   });
 
+  it('stays written down when somebody has counted the promised piece away', async () => {
+    const all = await waiting(1);
+    const { run, bank, as, boss, order, open, read, outOfTime, shelf, variantId, alerts } = all;
+    const count = (seen: number, stock: number) =>
+      as(boss, (s) =>
+        countStock(s, { nonce: crypto.randomUUID(), items: [{ variantId, seen, stock }] }),
+      );
+    const { id } = await order();
+    const { id: paymentId, token } = await open(id);
+    await beginPayment(run, bank, token, page);
+    await count(1, 0);
+    await answerTest(run, paymentId, 'paid');
+    expect(await checkPayment(run, bank, paymentId)).toBe('paid');
+    expect(await read(id)).toMatchObject({ status: 'waiting', paid: 10_000_000n, open: 0n });
+    expect(await alerts()).toEqual(['order_problem']);
+    // The order does not end as if nobody had paid.
+    await outOfTime(id);
+    await endWaiting(run, bank, id);
+    await run((s) => sweepExpired(s, [variantId]));
+    const { status, version } = await read(id);
+    expect(status).toBe('waiting');
+    // The piece is found, and a person confirms.
+    await count(0, 1);
+    await as(boss, (s) => confirmOrder(s, { id, version }));
+    expect((await read(id)).status).toBe('confirmed');
+    expect(await shelf(variantId)).toEqual(holding(0));
+  });
+
+  it('works only with the newest link, and only for what is still open', async () => {
+    const { run, bank, as, boss, order, open, read } = await waiting(1);
+    const { id } = await order();
+    const [first, second] = [await open(id), await open(id)];
+    await expect(beginPayment(run, bank, first.token, page)).rejects.toThrow('shop.payment_over');
+    const { version } = await read(id);
+    const part = { nonce: crypto.randomUUID(), amount: 4_000_000n, method: 'cash' as const };
+    await as(boss, (s) => recordPayment(s, { id, version, ...part }));
+    await expect(beginPayment(run, bank, second.token, page)).rejects.toThrow('shop.payment_over');
+    const third = await open(id);
+    expect((await run((s) => paymentByToken(s, third.token))).amount).toBe(6_000_000n);
+    await beginPayment(run, bank, third.token, page);
+  });
+
+  it('finds the money of an older link before the buyer pays again', async () => {
+    const { run, bank, order, open, read } = await waiting(1);
+    const { id } = await order();
+    const first = await open(id);
+    await beginPayment(run, bank, first.token, page);
+    await answerTest(run, first.id, 'paid');
+    const second = await open(id);
+    await expect(beginPayment(run, bank, second.token, page)).rejects.toThrow('shop.payment_over');
+    expect(await read(id)).toMatchObject({ status: 'confirmed', paid: 10_000_000n, owed: 0n });
+  });
+
+  it('that comes twice is shown as owed, also when the buyer never comes back', async () => {
+    const { run, bank, as, boss, order, open, read, alerts, outOfTime } = await waiting(1);
+    const { id } = await order();
+    const first = await open(id);
+    await beginPayment(run, bank, first.token, page);
+    const second = await open(id);
+    await beginPayment(run, bank, second.token, page);
+    for (const one of [first, second]) await answerTest(run, one.id, 'paid');
+    await outOfTime(id);
+    await endWaiting(run, bank, id);
+    expect(await read(id)).toMatchObject({
+      status: 'confirmed',
+      paid: 20_000_000n,
+      owed: 10_000_000n,
+    });
+    expect(await alerts()).toEqual(['order_paid', 'order_problem']);
+    const owing = () => as(boss, (s) => orders(s, { status: 'refund' }));
+    expect(await owing()).toMatchObject([{ id, owed: 10_000_000n }]);
+    const { version } = await read(id);
+    const back = { nonce: crypto.randomUUID(), method: 'card' as const, note: 'دو بار پرداخت شد' };
+    await as(boss, (s) => recordRefund(s, { id, version, amount: 10_000_000n, ...back }));
+    expect(await owing()).toEqual([]);
+  });
+
+  it('that was given back does not count as paid', async () => {
+    const { as, boss, order, read } = await waiting(1);
+    const { id } = await order();
+    const half = async () =>
+      as(boss, async (s) => {
+        const { version } = await lockOrder(s, id);
+        const nonce = crypto.randomUUID();
+        await recordPayment(s, { id, version, nonce, amount: 5_000_000n, method: 'cash' });
+      });
+    await half();
+    const { version } = await read(id);
+    const back = { nonce: crypto.randomUUID(), method: 'cash' as const, note: 'اشتباه' };
+    await as(boss, (s) => recordRefund(s, { id, version, amount: 5_000_000n, ...back }));
+    await half();
+    expect(await read(id)).toMatchObject({ status: 'waiting', open: 5_000_000n });
+    await half();
+    expect(await read(id)).toMatchObject({ status: 'confirmed', open: 0n, owed: 0n });
+  });
+
+  it('does not bring back an order that a person has cancelled after the confirmation', async () => {
+    const { run, bank, as, boss, order, open, read, shelf, variantId } = await waiting(1);
+    const { id } = await order();
+    const { id: paymentId, token } = await open(id);
+    await beginPayment(run, bank, token, page);
+    await as(boss, async (s) => confirmOrder(s, { id, version: (await lockOrder(s, id)).version }));
+    const { version } = await read(id);
+    await as(boss, (s) => cancelOrder(s, { id, version, reason: 'expired' }));
+    await answerTest(run, paymentId, 'paid');
+    expect(await checkPayment(run, bank, paymentId)).toBe('late');
+    expect(await read(id)).toMatchObject({ status: 'cancelled', owed: 10_000_000n });
+    expect(await shelf(variantId)).toEqual(holding(1));
+  });
+
   it('shows a link only to whoever has it, and without the buyer', async () => {
     const { run, order, open, businessId } = await waiting(1);
     const other = await waiting(1);
@@ -197,6 +319,10 @@ describe('a payment online', () => {
     const run = () => Promise.reject(new Error('not used'));
     expect(onlineProvider(run, { NODE_ENV: 'production' })).toBeNull();
     expect(onlineProvider(run, { NODE_ENV: 'production', CRM_PILOT: 'on' })).toBeNull();
+    // A server of the pilot never has the test bank, also when somebody opens the showcase there.
+    expect(
+      onlineProvider(run, { NODE_ENV: 'production', CRM_PILOT: 'on', CRM_SHOWCASE: 'on' }),
+    ).toBeNull();
     expect(onlineProvider(run, { NODE_ENV: 'development' })?.name).toBe('test');
   });
 });

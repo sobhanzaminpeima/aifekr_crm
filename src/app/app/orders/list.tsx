@@ -44,8 +44,8 @@ export function OrderList({
         {
           key: 'step',
           header: t('shop.orders.step'),
-          cell: ({ status, paid, refunded }) =>
-            status === 'cancelled' && paid > refunded ? (
+          cell: ({ status, owed }) =>
+            owed > 0n ? (
               <Badge tone="danger">{t('shop.orders.status.refund')}</Badge>
             ) : (
               <OrderStep status={status} t={t} />

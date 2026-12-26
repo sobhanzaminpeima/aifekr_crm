@@ -353,7 +353,8 @@ export default async function Inbox({
                   {typeof m.content === 'object' &&
                     m.content &&
                     !Array.isArray(m.content) &&
-                    m.content.type !== 'text' && (
+                    m.content.type !== 'text' &&
+                    m.content.type !== 'buttons' && (
                       <span className="block">
                         {m.content.type === 'voice'
                           ? t('crm.chatVoice')

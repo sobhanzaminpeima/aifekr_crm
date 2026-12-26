@@ -371,6 +371,8 @@ export const shop = {
     overWhy: 'This order is cancelled. Reason: {reason}',
     expired: 'the time to pay was over',
     holdUntil: 'The goods are reserved until {time}.',
+    guess:
+      'This customer was only found by the number that the buyer typed into the chat. Check it before you send anything.',
     oweBack: '{amount} must go back to the customer.',
     placed: 'The order is placed.',
     changedPrice:

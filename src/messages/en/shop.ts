@@ -118,6 +118,8 @@ export const shopBot = {
   buyerCancelled: 'Cancelled by the buyer',
   notice: {
     paid: 'We have received the payment of order {number}. Thank you. We are preparing it.',
+    checking:
+      'The payment of order {number} has arrived. We check the stock before we prepare it, and will tell you.',
     confirmed: 'Order {number} is confirmed and we are preparing it.',
     sent: 'Order {number} is on its way.',
     shipment: 'Shipment code: {code}',
