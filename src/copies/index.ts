@@ -5,8 +5,8 @@ import { z } from 'zod';
 import type { MasterKeyEnv } from '@/lib/env/master-keys';
 import { createLogger } from '@/lib/log';
 import { baseBefore, basesIn, dropOldBases, isBaseNeeded, makeBase } from './base';
-import { createChanges, lastTick, timelineOf } from './changes';
-import { drill } from './drill';
+import { createChanges } from './changes';
+import { drill, isDrillDue, LAST_DRILL } from './drill';
 import { copyFiles, dropOldFiles, fileListsIn, openFile, openFileList } from './files';
 import { around, NAME, timeOf } from './keep';
 import { layOut, type Target } from './restore';
@@ -171,16 +171,6 @@ async function run(copies: Copies, room: string, signal: AbortSignal) {
   ]);
 }
 
-const lastDrill = z.object({ at: z.iso.datetime(), ok: z.boolean() });
-const LAST_DRILL = 'drills/latest.json';
-/** A note that is missing or damaged must not stop the tests: then it is time for one. */
-async function readLastDrill(vault: Copies['vault']) {
-  try {
-    return lastDrill.parse(JSON.parse(Buffer.from(await vault.read(LAST_DRILL)).toString()));
-  } catch {
-    return null;
-  }
-}
 async function testRestore(copies: Copies, keys: MasterKeyEnv, room: string): Promise<boolean> {
   const outcome = await drill(copies, keys, room);
   await report(copies, 'drill', outcome);
@@ -198,14 +188,8 @@ async function weekly(copies: Copies, keys: MasterKeyEnv, room: string, signal: 
   await vault.list(LAST_DRILL);
   await isReady();
   await every(10 * MINUTE, signal, log, async () => {
-    const last = await readLastDrill(vault);
-    if (last) {
-      if (Date.now() - Date.parse(last.at) < (last.ok ? 7 : 1) * DAY) return;
-    } else {
-      // On a new server there is nothing to test yet.
-      const tick = await lastTick(vault);
-      if (!tick || !(await baseBefore(vault, new Date(tick.at), timelineOf(tick)))) return;
-    }
+    const server = (await vault.details(SERVER)).find(({ key }) => key === SERVER);
+    if (!(await isDrillDue(vault, server?.at))) return;
     await testRestore(copies, keys, room);
   });
 }

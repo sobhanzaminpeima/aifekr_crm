@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough, Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { differenceOf } from '@/copies/drill';
+import { differenceOf, isDrillDue, LAST_DRILL } from '@/copies/drill';
 import { baseBefore } from '@/copies/base';
 import { copyFiles } from '@/copies/files';
 import { around, DAILY, MONTHLY, nameOf, sortOut, timeOf } from '@/copies/keep';
@@ -86,6 +86,50 @@ describe('which copy leads to a moment', () => {
   it('is never one from a life of the server that was given up', async () => {
     expect(await at('2026-12-26T03:00:00Z', '00000003')).toBeNull();
     expect(await at('2026-12-26T05:00:00Z', '00000003')).toBe('20261226T040000Z');
+  });
+});
+
+describe('the weekly test', () => {
+  const now = new Date('2026-12-26T12:00:00Z');
+  const before = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
+  type Has = { last?: { at: Date; ok: boolean }; tick?: string; base?: string };
+  const vaultWith = ({ last, tick, base }: Has) => {
+    const held = new Map<string, unknown>();
+    if (last) held.set(LAST_DRILL, { at: last.at.toISOString(), ok: last.ok });
+    const segment = '000000020000000000000005';
+    if (tick) held.set('ticks/latest.json', { xid: '7', at: tick, segment, totals: {} });
+    const parts = [{ bytes: 1, sha256: 'a'.repeat(64) }];
+    if (base) {
+      const finishedAt = timeOf(base).toISOString();
+      const manifest = { name: base, timeline: '00000002', bytes: 1, finishedAt, parts };
+      held.set(`base/${base}/manifest.json`, manifest);
+    }
+    return {
+      list: async (start: string) => [...held.keys()].filter((key) => key.startsWith(start)),
+      read: async (key: string) => {
+        if (!held.has(key)) throw new Error('NoSuchKey');
+        return Buffer.from(JSON.stringify(held.get(key)));
+      },
+    } as unknown as Store;
+  };
+  const whole = { base: '20261226T100000Z', tick: '2026-12-26T11:00:00Z' };
+
+  it('comes every week, and after a failure the next day', async () => {
+    const due = (hours: number, ok: boolean) =>
+      isDrillDue(vaultWith({ ...whole, last: { at: before(hours), ok } }), before(2000), now);
+    expect(await due(6 * 24, true)).toBe(false);
+    expect(await due(8 * 24, true)).toBe(true);
+    expect(await due(20, false)).toBe(false);
+    expect(await due(25, false)).toBe(true);
+    expect(await isDrillDue(vaultWith(whole), before(2000), now)).toBe(true);
+  });
+  it('waits for the first copy of a new server, but not for ever', async () => {
+    // The mark is older than the copy, so nothing leads to it.
+    const early = { base: '20261226T113000Z', tick: '2026-12-26T11:00:00Z' };
+    for (const has of [{}, early, { ...early, last: { at: before(200), ok: true } }]) {
+      expect(await isDrillDue(vaultWith(has), before(0.5), now)).toBe(false);
+      expect(await isDrillDue(vaultWith(has), before(1.5), now)).toBe(true);
+    }
   });
 });
 

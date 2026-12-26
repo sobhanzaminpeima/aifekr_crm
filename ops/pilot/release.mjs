@@ -150,11 +150,15 @@ async function restore(until) {
   await step('held back', async () => {
     const guard = readFileSync(join(import.meta.dirname, 'after-restore.sql'), 'utf8');
     const events = docker([...compose, ...psql, 'aifekr_crm'], { input: guard });
-    say(`held back: ${events.replaceAll('\n', ', ') || 'no events'}`);
+    say(`held back what was waiting, events now: ${events.replaceAll('\n', ', ') || 'none'}`);
   });
   // Static after the restore: a person compares it with the moment that was wanted.
   const last = `select coalesce(to_char(pg_last_xact_replay_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'), 'not known')`;
-  say(`the database is there, its last change is from ${ask('postgres', last)}`);
+  const change = ask('postgres', last);
+  const isOneCopy = change === 'not known' && until;
+  say(
+    `the database is there, ${isOneCopy ? `as in ${until}` : `its last change is from ${change}`}`,
+  );
   await step('files', async () => {
     docker([...compose, 'up', '-d', '--wait', ...base]);
     docker([

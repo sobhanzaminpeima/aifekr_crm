@@ -10,6 +10,7 @@ import { createKeyedHash } from '@/lib/crypto/keyed-hash';
 import { holderOf } from '@/lib/crypto/secrets';
 import { openDatabase } from '@/lib/db';
 import { masterKeysOf, type MasterKeyEnv } from '@/lib/env/master-keys';
+import type { Store } from '@/lib/files/storage';
 import type { SmsMessage } from '@/lib/sms';
 import { baseBefore } from './base';
 import { lastTick, timelineOf, type Tick } from './changes';
@@ -162,4 +163,29 @@ export async function drill(copies: Copies, keys: MasterKeyEnv, room: string): P
     await server?.stop();
     await rm(folder, { recursive: true, force: true });
   }
+}
+
+const lastDrill = z.object({ at: z.iso.datetime(), ok: z.boolean() });
+export const LAST_DRILL = 'drills/latest.json';
+/** A note that is missing or damaged must not stop the tests: then it is time for one. */
+async function readLastDrill(vault: Store) {
+  try {
+    return lastDrill.parse(JSON.parse(Buffer.from(await vault.read(LAST_DRILL)).toString()));
+  } catch {
+    return null;
+  }
+}
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+/**
+ * Every week, and after a failure again the next day. The first minutes of a server, also of one that
+ * has just taken over, have no whole copy with a mark behind it. That is no failure. Later it is one.
+ */
+export async function isDrillDue(vault: Store, serverSince?: Date, now = new Date()) {
+  const last = await readLastDrill(vault);
+  if (last && now.getTime() - Date.parse(last.at) < (last.ok ? 7 : 1) * DAY) return false;
+  const tick = await lastTick(vault);
+  if (tick && (await baseBefore(vault, new Date(tick.at), timelineOf(tick)))) return true;
+  return serverSince !== undefined && now.getTime() - serverSince.getTime() > HOUR;
 }
