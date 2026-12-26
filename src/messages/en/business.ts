@@ -103,6 +103,8 @@ export const business = {
     text: 'A part that is off leaves the menu, and nobody can work with it. Its data stays and comes back when you switch it on.',
     core: 'The main parts, such as customers and tasks, are always on.',
     laterTitle: 'Later parts',
+    notBuilt:
+      'These parts are not ready yet. Each one that is on comes to the menu when it is ready.',
     othersTitle: 'In other plans',
     notInPlan: 'These parts are not in your plan.',
     inPlans: 'It is in these plans: {plans}.',
