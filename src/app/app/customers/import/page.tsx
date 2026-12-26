@@ -10,7 +10,7 @@ import { messagesOf } from '@/messages';
 import { formatNumber } from '@/lib/text/digits';
 import { dayIn, formatDay, formatTime } from '@/lib/time';
 import { imported } from '@/lib/crm/prepare-import';
-import { recentImports } from '@/lib/crm/import-service';
+import { importStopped, recentImports } from '@/lib/crm/import-service';
 import { savedMappingSchema } from '@/lib/import';
 import { zoneFor } from '../../deals/work';
 import { look } from '../../settings/work';
@@ -51,6 +51,10 @@ export default async function Imports({
           where: { importId: selected.id, state: 'invalid' },
         })
       : 0;
+    const lines = selected
+      ? await scope.tx.contactImportRow.count({ where: { importId: selected.id } })
+      : 0;
+    const stopped = selected?.status === 'queued' && (await importStopped(scope, selected.id));
     const excluded = selected
       ? z.object({ excludedRows: z.int().nonnegative() }).safeParse(selected.mapping).data
           ?.excludedRows
@@ -65,7 +69,9 @@ export default async function Imports({
       branches,
       business: scope.businessId,
       zone: await zoneFor(scope),
-      undo: allows(access, 'customer.delete'),
+      stopped,
+      gone: lines === 0,
+      undo: allows(access, 'customer.delete') && lines > 0,
       download: allows(access, 'data.export'),
     };
   });
@@ -110,6 +116,12 @@ export default async function Imports({
             {t('agents.invalidRows')} · {number(found.invalid)} / {t('agents.unprocessed')} ·{' '}
             {number(selected.total - found.invalid - selected.skipped - selected.added)}
           </p>
+          {found.stopped && (
+            <p role="alert" className="text-danger">
+              {t('crm.importStopped')}
+            </p>
+          )}
+          {found.gone && <p>{t('crm.importGone')}</p>}
           <p>{t('agents.cleaning')}</p>
           <h3>{t('crm.reviewRows')}</h3>
           <ol className="divide-y divide-border">

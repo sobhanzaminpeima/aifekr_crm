@@ -164,8 +164,7 @@ export const liveStaffSessions = (tx: Tx, staffId?: string) =>
 
 /**
  * The sessions of /admin. They have a table, a cookie and a connection of their own, so a token of /app
- * finds nothing here, and one of /admin nothing there. The token does not change during the short life
- * of a session.
+ * finds nothing here, and one of /admin nothing there. The token changes only after a new proof.
  */
 export function createStaffSessions(platform: Pick<Platform, 'withPlatform'>) {
   type Found = StaffSession & { status: string; live: boolean; quiet: boolean };
@@ -206,6 +205,21 @@ export function createStaffSessions(platform: Pick<Platform, 'withPlatform'>) {
     );
   }
 
-  return { open, signOut };
+  /** After a new proof: a new token, and the older one is worth nothing from now on. */
+  async function renew(token: string | undefined): Promise<string | null> {
+    const staff = await open(token);
+    if (!staff) return null;
+    const next = newToken();
+    const actor: Actor = { type: 'support', id: staff.staffId };
+    return platform.withPlatform(actor, async ({ tx }) => {
+      const { count } = await tx.platformSession.updateMany({
+        where: { id: staff.sessionId, tokenHash: hashToken(token!), endedAt: null },
+        data: { tokenHash: hashToken(next) },
+      });
+      return count === 1 ? next : null;
+    });
+  }
+
+  return { open, signOut, renew };
 }
 export type StaffSessions = ReturnType<typeof createStaffSessions>;

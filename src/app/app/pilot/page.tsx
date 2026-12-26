@@ -8,14 +8,15 @@ import { TextArea } from '@/components/ui/text-field';
 import { formatNumber } from '@/lib/text/digits';
 import { look } from '../settings/work';
 import { Blocked } from '../settings/blocked';
-import { saveFeedback } from './actions';
-import { Backup } from './backup';
+import { ActButton } from '@/app/app/account/parts/act-button';
+import { WEEKLY_SWITCH } from '@/lib/pilot/journeys';
+import { saveFeedback, switchWeekly } from './actions';
 export default async function Pilot() {
   if (!isForPilot()) notFound();
   const t = await getT();
-  const { found, why } = await look(async (s, m) => ({
+  const { found, why } = await look(async (s) => ({
     id: s.businessId,
-    proof: m.person.provedNow,
+    isWeekly: !(await s.tx.agentPolicy.findFirst({ where: { name: WEEKLY_SWITCH } }))?.stopped,
     week: await week(s),
     note: await s.tx.agentPolicy.findFirst({
       where: { name: 'pilot.feedback' },
@@ -26,6 +27,7 @@ export default async function Pilot() {
   const { result, activated } = found.week;
   const keys = [
     'answered',
+    'unanswered',
     'seconds',
     'approved',
     'resolutions',
@@ -37,6 +39,7 @@ export default async function Pilot() {
     <div className="grid max-w-xl min-w-0 gap-5 wrap-anywhere">
       <h1 className="text-xl">{t('agents.pilot')}</h1>
       <p>{t(activated ? 'agents.first' : 'agents.welcome')}</p>
+      <TextLink href="/help">{t('pilot.help')}</TextLink>
       <TextLink href="/app/agents?tab=setup">{t('agents.setup')}</TextLink>
       {(
         [
@@ -66,35 +69,23 @@ export default async function Pilot() {
         <dl>
           {keys.map((k) => (
             <div className="flex justify-between gap-3 border-b border-border py-2" key={k}>
-              <dt>{t(`agents.${k}`)}</dt>
+              <dt>{t(k === 'unanswered' ? 'pilot.unanswered' : `agents.${k}`)}</dt>
               <dd>{result[k] === null ? '—' : formatNumber(result[k], t.locale)}</dd>
             </div>
           ))}
         </dl>
+        <p className="pt-3 text-sm text-secondary">{t('pilot.automation')}</p>
+        <div className="grid gap-2 py-3">
+          <p>{t(found.isWeekly ? 'pilot.weeklyOn' : 'pilot.weeklyOff')}</p>
+          <ActButton
+            variant="secondary"
+            action={switchWeekly.bind(null, found.id, !found.isWeekly)}
+            label={t(found.isWeekly ? 'pilot.turnOff' : 'pilot.turnOn')}
+          />
+        </div>
         <TextLink href="/app/agents?tab=lead">{t('agents.daily')}</TextLink>
       </section>
-      <section className="grid gap-3">
-        <h2>{t('agents.backup')}</h2>
-        <p>{t('agents.backupHint')}</p>
-        {found.proof ? (
-          <Backup
-            id={found.id}
-            labels={{
-              createBackup: t('agents.createBackup'),
-              inspectBackup: t('agents.inspectBackup'),
-              downloadBackup: t('agents.downloadBackup'),
-              toRestore: t('agents.toRestore'),
-              skipped: t('agents.skipped'),
-              unchanged: t('agents.unchanged'),
-              restoreNow: t('agents.restoreNow'),
-              restored: t('agents.restored'),
-              fail: t('agents.fail'),
-            }}
-          />
-        ) : (
-          <TextLink href="/app/account/prove?next=/app/pilot">{t('agents.proveNow')}</TextLink>
-        )}
-      </section>
+      <TextLink href="/app/pilot/data">{t('pilot.dataLink')}</TextLink>
       <Form action={saveFeedback.bind(null, found.id)}>
         <TextArea
           name="body"
@@ -107,12 +98,8 @@ export default async function Pilot() {
         <SubmitButton>{t('ui.save')}</SubmitButton>
       </Form>
       <TextLink href="/status">{t('agents.statusPage')}</TextLink>
-      {(['privacy', 'terms'] as const).map((k) => (
-        <details key={k}>
-          <summary className="min-h-control cursor-pointer">{t(`agents.${k}`)}</summary>
-          <p>{t(`agents.${k}Body`)}</p>
-        </details>
-      ))}
+      <TextLink href="/privacy">{t('agents.privacy')}</TextLink>
+      <TextLink href="/terms">{t('agents.terms')}</TextLink>
     </div>
   );
 }

@@ -188,6 +188,10 @@ export const crm = {
   queued: 'Queued',
   done: 'Imported',
   undone: 'Undone',
+  importStopped:
+    'The work on this file has stopped. The customers added so far are kept. Support has been told; please do not import the file again.',
+  importGone:
+    'The lines of this file were removed 30 days after the import, so it can no longer be undone.',
   totalRows: 'Total rows',
   addedRows: 'Added customers',
   skippedRows: 'Skipped duplicates',

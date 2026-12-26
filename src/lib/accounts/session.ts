@@ -276,15 +276,21 @@ export function createSessions(db: Pick<Database, 'withAccounts' | 'withTenant'>
     });
   }
 
-  /** A successor for this token when it is time, otherwise null. At most one in a minute. */
-  async function rotate(token: string | undefined): Promise<string | null> {
+  /**
+   * A successor for this token when it is time, otherwise null. At most one in a minute. `now`:
+   * without waiting for the hour, after somebody has shown again who it is.
+   */
+  async function rotate(
+    token: string | undefined,
+    { now = false }: { now?: boolean } = {},
+  ): Promise<string | null> {
     if (!isToken(token)) return null;
     return db.withAccounts(async ({ tx }) => {
       const [session] = await tx.$queryRaw<{ id: string }[]>`
         update "Session" s set "rotatedAt" = clock_timestamp()
         from "SessionToken" t
         where t."tokenHash" = ${hashToken(token)} and t."sessionId" = s."id"
-          and t."replacedAt" is null and t."createdAt" < ${ago(ROTATE_SECONDS)}
+          and t."replacedAt" is null and t."createdAt" < ${ago(now ? 0 : ROTATE_SECONDS)}
           and s."rotatedAt" < ${ago(GRACE_SECONDS)} and ${IS_LIVE}
         returning s."id"::text`;
       if (!session) return null;

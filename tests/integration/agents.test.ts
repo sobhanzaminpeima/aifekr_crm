@@ -282,6 +282,42 @@ it('binds each Telegram link and decision to one business, bot, owner and privat
   expect(await click('22', denied.accept)).toBe(false);
 });
 
+it('a button that is refused does not hold back the customers behind it', async () => {
+  const { run, input, businessId, branchId } = await fixture();
+  const { id, secret } = await run((s) =>
+    connectChannel(s, { medium: 'telegram', branchId, label: 'bot', token: newToken() }),
+  );
+  const system = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'system', id } }, fn);
+  const from = (who: number) => ({ is_bot: false, id: who, first_name: 'person' });
+  const chat = (who: number) => ({ type: 'private', id: who });
+  let next = 1;
+  const arrive = async (update: object) => {
+    const raw = Buffer.from(JSON.stringify({ update_id: next++, ...update }));
+    const receipt = await system((s) => receive(s, id, { secret, raw, origin: null }, 'telegram'));
+    return system((s) => processReceipt(s, id, receipt!));
+  };
+  const write = (who: number, text: string) =>
+    arrive({ message: { message_id: next, text, from: from(who), chat: chat(who) } });
+
+  await write(22, '/start ' + (await run((s) => startLink(s, id))));
+  const row = await run((s) => propose(s, input));
+  const pair = await run((s) => buttons(s, row.id));
+  await run((s) =>
+    setPolicy(s, { name: 'all', stopped: true, level: 'suggest', monthlyCap: 1000 }),
+  );
+  const press = { from: from(22), message: { chat: chat(22) }, data: pair.accept };
+  expect(await arrive({ callback_query: { id: 'press', ...press } })).toBeTruthy();
+  // Nothing of the refused work stays, not even the approval.
+  expect(await run((s) => s.tx.task.count())).toBe(0);
+  const after = await run((s) => s.tx.agentRequest.findUniqueOrThrow({ where: { id: row.id } }));
+  expect(after.state).toBe('pending');
+
+  expect(await write(40, 'is my order ready')).toBeTruthy();
+  expect(await system((s) => s.tx.channelReceipt.count({ where: { processedAt: null } }))).toBe(0);
+  expect(await system((s) => s.tx.inboxMessage.count())).toBe(1);
+});
+
 import { install, setupView, templates, clearSample } from '@/lib/team/setup';
 import { INDUSTRIES } from '@/lib/business/industries';
 it('installs all seventeen industry snapshots once and keeps edits separate from the example', async () => {

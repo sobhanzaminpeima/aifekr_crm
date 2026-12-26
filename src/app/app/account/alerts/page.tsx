@@ -18,6 +18,13 @@ const LINKS = {
   second_factor_failed: ['/app/account/password', 'security.password.title'],
   recovery_failed: ['/app/account/codes', 'security.codes.title'],
   proof_failed: ['/app/account/sessions', 'security.news.devices'],
+  export_requested: ['/app/pilot/data', 'pilot.title'],
+  export_ready: ['/app/pilot/data', 'pilot.title'],
+  erasure_requested: ['/app/pilot/data', 'pilot.title'],
+  erasure_approved: ['/app/pilot/data', 'pilot.title'],
+  welcome: ['/help', 'pilot.help'],
+  weekly: ['/app/pilot', 'agents.pilot'],
+  weekly_weak: ['/app/pilot', 'agents.pilot'],
   passkey_suspicious: ['/app/account/passkeys', 'security.passkeys.title'],
 } as const;
 const linkOf = (kind: string) =>

@@ -1,9 +1,4 @@
 export const agents = {
-  rehearsal: 'Test database restore drill',
-  unverified: 'Restore unverified.',
-  disk: 'At least ten percent free disk space',
-  testOnly: 'This check covers synthetic data only. Check live backups separately.',
-
   pilot: 'Start guide and weekly report',
   welcome:
     'Review your industry and create a pipeline. Connect a test channel and answer the first message in the inbox.',
@@ -15,13 +10,12 @@ export const agents = {
     'Check the source and proposed change in approvals. Edit before approving. Undo unmodified tasks in decision history.',
   weekly: 'Last seven days',
   answered: 'Conversations answered',
-  seconds: 'Mean seconds to reply from last inbound message',
+  seconds: 'Mean seconds to an answer, from the first message without one',
   resolutions: 'Resolved issues with net positive credits',
   channels: 'Currently active channels',
   corrections: 'Corrections filed',
   deals: 'New deals',
   weak: 'No replies or new deals recorded. Check unanswered messages.',
-  backup: 'Encrypted customer snapshot',
   backupHint:
     'Valid for seven days in this business. Only unchanged archived customers can be restored. Maximum upload is 512 KiB.',
   createBackup: 'Create snapshot',
@@ -36,11 +30,7 @@ export const agents = {
   feedback: 'Pilot feedback',
   localNote: 'Private owner note. Replaces your previous note and stays in this business.',
   privacy: 'Draft privacy notice for legal review',
-  privacyBody:
-    'Use invented data only. Account information, messages and activity are stored for operation and review. Storage location, retention, erasure and a contact point require confirmation before live use.',
   terms: 'Draft terms for legal review',
-  termsBody:
-    'This build is for evaluation. Review suggestions and staff permissions before acting. Service commitments and responsibilities remain open.',
   statusPage: 'Service status',
   up: 'Core services are responding.',
   down: 'One or more services are unavailable.',

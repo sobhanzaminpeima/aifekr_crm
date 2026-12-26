@@ -67,6 +67,11 @@ export default async function AccountPage() {
           <SubmitButton variant="secondary">{t('ui.save')}</SubmitButton>
         </div>
       </ToastForm>
+      {all.passkeys === 0 && !all.authenticator && (
+        <p className="rounded-md bg-warning-soft p-4 text-sm text-warning">
+          {t('security.account.smsNote')}
+        </p>
+      )}
       <ul className="divide-y divide-border border-y border-border">
         {rows.map(([href, title, state]) => (
           <li key={href}>

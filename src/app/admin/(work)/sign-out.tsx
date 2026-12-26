@@ -3,6 +3,7 @@
 import { LogOut } from 'lucide-react';
 import { unstable_rethrow } from 'next/navigation';
 import { useTransition } from 'react';
+import { dropAllDrafts } from '@/components/ui/draft';
 import { IconButton } from '@/components/ui/icon-button';
 import { useToast } from '@/components/ui/toast';
 import { useT } from '@/lib/i18n/client';
@@ -14,6 +15,7 @@ export function SignOutOfAdmin({ label }: { label: string }) {
   const [busy, start] = useTransition();
   const leave = () =>
     start(async () => {
+      dropAllDrafts();
       try {
         await signOutOfAdmin();
       } catch (error) {

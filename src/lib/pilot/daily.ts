@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { databaseNow, type Database } from '@/lib/db';
+import { dropImportLines } from '@/lib/crm/import-service';
 import type { Transactions } from '@/lib/files/customer';
 import type { Store } from '@/lib/files/storage';
 import { enqueue } from '@/lib/outbox';
@@ -50,6 +51,7 @@ export async function planDaily(
 /** Everything of one business and one day. It can run again: each part knows what is done. */
 export async function runDaily(run: Transactions, store: Store, signal: AbortSignal) {
   await run(journeys);
+  await run(dropImportLines);
   await dailyCopy(run, store, signal);
   await dropExpired(run, store);
 }

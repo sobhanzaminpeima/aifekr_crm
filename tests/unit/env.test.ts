@@ -13,8 +13,8 @@ const KEY = randomBytes(32).toString('base64');
 const OLD_KEY = randomBytes(32).toString('base64');
 const valid = {
   CRM_APP_URL: 'https://crm.example.com',
-  CRM_DATABASE_URL: `postgresql://crm:${SECRET}@db.example.com:5432/crm`,
-  CRM_REDIS_URL: `redis://:${SECRET}@redis.example.com:6379`,
+  CRM_DATABASE_URL: `postgresql://crm:${SECRET}@db.example.com:5432/crm?sslmode=verify-full`,
+  CRM_REDIS_URL: `rediss://:${SECRET}@redis.example.com:6379`,
   CRM_S3_ENDPOINT: 'https://files.example.com',
   CRM_S3_REGION: 'us-east-1',
   CRM_S3_ACCESS_KEY: 'crm-files',
@@ -58,7 +58,7 @@ describe('.env.example', () => {
 
 describe('parseEnv', () => {
   it('opens /admin only with its own database role and a list of addresses', () => {
-    const url = `postgresql://crm_platform:${SECRET}@db.example.com:5432/crm`;
+    const url = `postgresql://crm_platform:${SECRET}@db.example.com:5432/crm?sslmode=verify-full`;
     const on = {
       ...valid,
       CRM_ADMIN: 'on',
@@ -74,6 +74,24 @@ describe('parseEnv', () => {
       expect(errorOf({ ...on, CRM_ADMIN_ADDRESSES: list })).toContain('CRM_ADMIN_ADDRESSES');
     }
     expect(errorOf({ ...on, CRM_ADMIN: 'yes' })).toContain('CRM_ADMIN must be on or empty');
+  });
+
+  it('sends nothing in the clear to another computer', () => {
+    const open = {
+      CRM_DATABASE_URL: `postgresql://crm:${SECRET}@10.0.0.7:5432/crm?sslmode=require`,
+      CRM_REDIS_URL: `redis://:${SECRET}@redis.example.com:6379`,
+      CRM_S3_ENDPOINT: 'http://files.example.com',
+    };
+    for (const [name, value] of Object.entries(open)) {
+      expect(errorOf({ ...valid, [name]: value })).toContain('is on another computer');
+    }
+    // Neighbours in the private network of the containers have names without a dot.
+    const near = {
+      CRM_DATABASE_URL: `postgresql://crm:${SECRET}@postgres:5432/crm`,
+      CRM_REDIS_URL: `redis://:${SECRET}@redis:6379`,
+      CRM_S3_ENDPOINT: 'http://storage:7070',
+    };
+    expect(() => parseEnv({ ...valid, ...near })).not.toThrow();
   });
 
   it('returns the checked values and ignores other variables', () => {
@@ -155,7 +173,7 @@ describe('guard against AIFekr settings', () => {
   it('accepts our own names', () => {
     const ours = {
       ...valid,
-      CRM_DATABASE_URL: `postgresql://aifekr_crm:${SECRET}@crm.aifekr.com/aifekr_crm`,
+      CRM_DATABASE_URL: `postgresql://aifekr_crm:${SECRET}@crm.aifekr.com/aifekr_crm?sslmode=verify-full`,
       CRM_S3_ACCESS_KEY: 'aifekr-crm-files',
     };
     expect(parseEnv(ours)).toEqual(ours);

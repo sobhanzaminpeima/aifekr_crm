@@ -462,6 +462,7 @@ it('crm_platform reaches only its tables and account information, never what a b
     'PlatformSession.lastSeenAt UPDATE',
     'PlatformSession.provedAt UPDATE',
     'PlatformSession.provedWith UPDATE',
+    'PlatformSession.tokenHash UPDATE', // a new token after a new proof
     'PlatformSetting INSERT',
     'PlatformSetting SELECT',
     'PlatformSetting.updatedAt UPDATE',

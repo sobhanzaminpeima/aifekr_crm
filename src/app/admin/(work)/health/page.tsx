@@ -1,4 +1,3 @@
-import { systemStatus } from '@/lib/pilot/status';
 import { read } from '@/app/admin/run';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
@@ -6,20 +5,26 @@ import { Section } from '@/components/ui/card';
 import { Table } from '@/components/ui/table';
 import { Ltr, NumberText } from '@/components/ui/values';
 import { getT } from '@/lib/i18n/server';
+import { mayPlatform } from '@/lib/platform/actions';
+import { readIncidents } from '@/lib/platform/operations/events';
 import { readHealth } from '@/lib/platform/product/health';
 import { requirePlatform } from '@/lib/platform/server';
 import type { QueueCounts } from '@/worker/heartbeat';
-import { Facts, PageHead, When } from '../businesses/parts/shared';
+import { Facts, PageHead, ProvedDialog, When } from '../businesses/parts/shared';
+import { retryEvents } from './actions';
+import { Incidents } from './incidents';
 
 const SERVICES = ['database', 'redis', 'storage'] as const;
 
 /** Whether everything runs, in words and numbers. Reasons and addresses are only in the log. */
 export default async function HealthPage() {
   const staff = await requirePlatform('health.view');
-  const { found } = await read(staff, readHealth);
+  const { found } = await read(staff, async (scope) => ({
+    ...(await readHealth(scope)),
+    incidents: await readIncidents(scope),
+  }));
   if (!found) return null;
   const t = await getT();
-  const { latest, disk } = await systemStatus();
   const { services, worker, waitingEvents, deadEvents, version } = found;
   const works = (isWell: boolean) => (
     <Badge tone={isWell ? 'success' : 'danger'}>
@@ -37,15 +42,7 @@ export default async function HealthPage() {
           </ButtonLink>
         }
       />
-      <Section title={t('agents.rehearsal')} text={t('agents.testOnly')}>
-        <p>
-          {latest?.verified ? works(true) : t('agents.unverified')}{' '}
-          {latest && <When at={latest.checked} t={t} />}
-        </p>
-        <p>
-          {t('agents.disk')} · {disk === null ? t('platformBusiness.unknown') : works(disk)}
-        </p>
-      </Section>
+      <Incidents found={found.incidents} t={t} />
       <Section title={t('platformBusiness.health.services')}>
         <Facts
           rows={[
@@ -86,6 +83,20 @@ export default async function HealthPage() {
             ? t('platformBusiness.unknown')
             : t('platformBusiness.health.dead', { count: deadEvents })}
         </p>
+        {Boolean(deadEvents) && mayPlatform(staff.role, 'jobs.retry') && (
+          <div>
+            <ProvedDialog
+              staff={staff}
+              here="/admin/health"
+              label={t('platformOperations.incidents.retry')}
+              title={t('platformOperations.incidents.retryTitle')}
+              text={t('platformOperations.incidents.retryText')}
+              submit={t('platformOperations.incidents.retry')}
+              done={t('platformOperations.incidents.retried')}
+              action={retryEvents}
+            />
+          </div>
+        )}
       </Section>
       <Section title={t('platformBusiness.health.jobs')}>
         {worker?.queues ? (

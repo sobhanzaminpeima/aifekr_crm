@@ -2,9 +2,10 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { expect, test, type Page } from '@playwright/test';
 import type { Client } from 'pg';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
-import { connect, urls } from '../support/database';
+import { connect, newBusinesses, urls } from '../support/database';
+import { newMember } from '../support/members';
 import { emptyPlatform, newStaff } from '../support/platform';
-import { expectAccessible, expectNoSideScroll, PHONE } from './support';
+import { choose, expectAccessible, expectNoSideScroll, PHONE } from './support';
 
 // A server of its own on the test database, because our people are made and removed here.
 const PORT = 3136;
@@ -101,6 +102,9 @@ test('every page of customers, product and platform is there and good on a phone
     'announcements/new',
     'settings',
     'health',
+    'copies',
+    'retention',
+    'erasures',
     'mass',
     'mass/new',
   ]) {
@@ -181,4 +185,68 @@ test('a mass action shows the number first and begins only with it', async ({ pa
   await good(page);
   const { rows } = await owner.query('select count(*)::int as n from "MassAction"');
   expect(rows[0].n).toBe(0);
+});
+
+test('operations: a backup, an incident, a business in danger and a wish to delete it', async ({
+  page,
+  context,
+}) => {
+  const [business] = (await newBusinesses(owner, 1)) as [string];
+  const boss = await newMember(owner, business, { role: 'owner' });
+  await owner.query('truncate "OperationIncident", "OperationError"');
+  await owner.query(`
+    insert into "OperationReport" ("kind", "ok", "scope", "reason", "data") values
+      ('backup', true, 'test', null, '{"bytes": 5242880, "seconds": 12}'),
+      ('drill', false, 'live', 'checksum', '{}')`);
+  await owner.query(
+    `insert into "OperationIncident" ("key", "data") values ('drill_failed', '{}')`,
+  );
+  await owner.query('begin');
+  await owner.query(`select set_config('app.tenant_id', $1, true)`, [business]);
+  await owner.query(
+    `insert into "BusinessSignal" ("businessId", "kind", "day", "data") values ($1, 'health', now(), $2)`,
+    [
+      business,
+      {
+        colour: 'red',
+        reasons: ['nobody_active'],
+        activeDays: 0,
+        answered: 0,
+        waiting: 7,
+        approvals: 0,
+      },
+    ],
+  );
+  await owner.query('alter table "ErasureRequest" disable trigger user');
+  await owner.query(
+    `insert into "ErasureRequest" ("businessId", "requestedBy", "readyAt")
+     values ($1, $2, now() + interval '30 days')`,
+    [business, boss],
+  );
+  await owner.query('alter table "ErasureRequest" enable trigger user');
+  await owner.query('commit');
+
+  const look = async (path: string, text: string) => {
+    for (const theme of ['light', 'dark'])
+      for (const width of [360, 1440]) {
+        await choose(context, APP, { theme });
+        await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+        await page.goto(`/admin/${path}`);
+        await expect(page.getByText(text).first()).toBeVisible();
+        await good(page);
+        await page.screenshot({
+          path: `test-results/look/admin-${path}-${width}-${theme}.png`,
+          fullPage: true,
+        });
+      }
+  };
+  await look('health', 'آزمون بازیابی شکست خورد. نسخه را سالم فرض نکنید');
+  await look('copies', 'فقط آزمون ساختگی');
+  await look('retention', 'یک هفته کسی وارد نشده');
+  await look('erasures', 'منتظر بررسی');
+
+  // Only one person of the platform is here, so nobody else could agree.
+  await button(page, 'پذیرفتن درخواست حذف').first().click();
+  await inDialog(page).getByRole('button', { name: 'پذیرفتن درخواست حذف' }).click();
+  await expect(page.getByText('پذیرفته شده').first()).toBeVisible();
 });

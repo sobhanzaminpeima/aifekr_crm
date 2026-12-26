@@ -29,13 +29,16 @@ export const browserOf = async (): Promise<Browser> => ({
   address: await addressOf(),
 });
 
+export const keepAdminToken = async (token: string) =>
+  void (await cookies()).set(adminCookie(token, ADMIN_SESSION_SECONDS));
+
 /** After a complete sign-in. */
 export async function keepSession(
   { token, device }: { token: string; device: string },
   spent?: StepCookie,
 ): Promise<void> {
   const jar = await cookies();
-  jar.set(adminCookie(token, ADMIN_SESSION_SECONDS));
+  await keepAdminToken(token);
   jar.set(
     hostCookie('admin-device', device, { maxAgeSeconds: DEVICE_SECONDS, sameSite: 'strict' }),
   );

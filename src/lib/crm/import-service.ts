@@ -87,6 +87,32 @@ export async function recentImports(scope: TenantScope) {
   return scope.tx.contactImport.findMany({ where: { actorId }, orderBy: { id: 'desc' }, take: 20 });
 }
 
+/** So long can an import be taken back. Then its lines, with the private data in them, are removed. */
+export const IMPORT_DAYS = 30;
+
+/** Has the background work given up? Then a person of the platform must look at it. */
+export async function importStopped({ tx }: TenantScope, id: string): Promise<boolean> {
+  return (
+    (await tx.outboxEvent.count({
+      where: { topic: IMPORT_TOPIC, idempotencyKey: id, status: 'dead' },
+    })) > 0
+  );
+}
+
+/** For the daily work. An import that still waits for its turn keeps its lines. */
+export async function dropImportLines({ tx }: TenantScope): Promise<number> {
+  const now = await databaseNow(tx);
+  const { count } = await tx.contactImportRow.deleteMany({
+    where: {
+      batch: {
+        status: { not: 'queued' },
+        updatedAt: { lt: new Date(now.getTime() - IMPORT_DAYS * 24 * 60 * 60 * 1000) },
+      },
+    },
+  });
+  return count;
+}
+
 export async function requestImport(
   scope: TenantScope,
   id: string,

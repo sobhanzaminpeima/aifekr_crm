@@ -12,7 +12,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { TenantScope } from '@/lib/db';
 import { connect, newBusinesses, testDatabase } from '../support/database';
-import { newBranch, newMember } from '../support/members';
+import { inBusiness, newBranch, newMember } from '../support/members';
 
 const db = testDatabase(4);
 let owner: Client;
@@ -266,4 +266,82 @@ it('accepts only authenticated private Telegram updates for their own connection
   ).toBe(true);
   expect(calls).toEqual([{ method: 'sendMessage', data: { chat_id: '19', text: 'response' } }]);
   expect((await as(boss, (s) => readThread(s, thread!))).messages.at(-1)?.status).toBe('sent');
+});
+
+import { IGNORED } from '@/lib/channels/receipts';
+import { transferInbox } from '@/lib/channels/transfer';
+
+const update = (update_id: number, message: object) =>
+  Buffer.from(
+    JSON.stringify({
+      update_id,
+      message: {
+        message_id: update_id,
+        chat: { type: 'private', id: 19 },
+        from: { is_bot: false, id: 19, first_name: 'visitor' },
+        ...message,
+      },
+    }),
+  );
+async function bot() {
+  const place = await shop();
+  const { id, secret } = await place.as(place.boss, (s) =>
+    connectChannel(s, {
+      medium: 'telegram',
+      branchId: place.branchId,
+      label: 'bot',
+      token: newToken(),
+    }),
+  );
+  const run = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId: place.businessId, actor: { type: 'system', id } }, fn);
+  const take = (raw: Buffer) =>
+    run((s) => receive(s, id, { secret, raw, origin: null }, 'telegram'));
+  return { ...place, id, run, take };
+}
+
+it('takes a kind of message that nobody can read as done, so that it is not repeated for ever', async () => {
+  const { take, run } = await bot();
+  expect(await take(update(1, { sticker: { file_id: 'x' } }))).toBe(IGNORED);
+  expect(await run((s) => s.tx.channelReceipt.count())).toBe(0);
+});
+
+it('takes nothing for a suspended business, and goes on when it is open again', async () => {
+  const { take, run, businessId, id } = await bot();
+  const waiting = await take(update(1, { text: 'before' }));
+  const set = (status: string) =>
+    inBusiness(owner, businessId, () =>
+      owner.query('update "Business" set "status" = $2::"BusinessStatus" where "id" = $1', [
+        businessId,
+        status,
+      ]),
+    );
+  await set('suspended');
+  expect(await take(update(2, { text: 'during' }))).toBeNull();
+  await set('active');
+  expect(await take(update(3, { text: 'after' }))).toBeTruthy();
+  expect(await run((s) => processReceipt(s, id, waiting!))).toBeTruthy();
+});
+
+it('gives conversations and channels to a receiver who may see them, and to nobody else', async () => {
+  const { as, boss, take, run, id, businessId, branchId } = await bot();
+  const receipt = await take(update(1, { text: 'hello' }));
+  const thread = (await run((s) => processReceipt(s, id, receipt!)))!;
+  const elsewhere = await newBranch(owner, businessId);
+  const helper = await newMember(owner, businessId, { role: 'support', branches: [branchId] });
+  const stranger = await newMember(owner, businessId, {
+    role: 'support',
+    branches: [elsewhere],
+  });
+  for (const kind of ['conversations', 'channels'] as const) {
+    const move = transferInbox(kind);
+    expect(await as(boss, (s) => move.count(s, boss))).toBe(1);
+    await expect(as(boss, (s) => move.give(s, boss, stranger))).rejects.toThrow(
+      'staff.wrong_receiver',
+    );
+    expect(await as(boss, (s) => move.give(s, boss, helper))).toBe(1);
+    expect(await as(boss, (s) => move.count(s, boss))).toBe(0);
+  }
+  const row = await run((s) => s.tx.conversation.findFirstOrThrow({ where: { id: thread } }));
+  expect(row.ownerId).toBe(helper);
 });

@@ -93,8 +93,9 @@ describe('runOnce', () => {
 });
 
 describe('outbox', () => {
-  // Other tests leave only finished events, so every claim here sees only these.
   beforeAll(async () => {
+    // What other files left waiting is theirs. It must not count here, in whatever order they run.
+    while ((await db.claimOutboxEvents(100, 60 * 60)).length > 0);
     [a, b] = (await newBusinesses(owner, 2)) as [string, string];
   });
 

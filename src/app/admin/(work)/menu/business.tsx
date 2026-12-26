@@ -1,7 +1,10 @@
 import {
   Activity,
   Building2,
+  DatabaseBackup,
+  Eraser,
   Flag,
+  HeartPulse,
   Layers,
   ListChecks,
   Megaphone,
@@ -67,5 +70,26 @@ export const BUSINESS_MENU: readonly AdminEntry[] = [
     icon: <Activity aria-hidden />,
     group: 'platform',
     action: 'health.view',
+  },
+  {
+    href: '/admin/copies',
+    label: (t) => t('platformOperations.copies.title'),
+    icon: <DatabaseBackup aria-hidden />,
+    group: 'platform',
+    action: 'backup.view',
+  },
+  {
+    href: '/admin/retention',
+    label: (t) => t('platformOperations.retention.title'),
+    icon: <HeartPulse aria-hidden />,
+    group: 'customers',
+    action: 'retention.view',
+  },
+  {
+    href: '/admin/erasures',
+    label: (t) => t('platformOperations.erasures.title'),
+    icon: <Eraser aria-hidden />,
+    group: 'customers',
+    action: 'erasure.view',
   },
 ];

@@ -22,6 +22,7 @@ const LINKS = {
   staff_added: ['/admin/staff', 'platformPeople.staff.title', 'staff.view'],
   staff_changed: ['/admin/staff', 'platformPeople.staff.title', 'staff.view'],
   approval_waiting: ['/admin/approvals', 'platformPeople.approvals.title', 'approval.view'],
+  incident: ['/admin/health', 'platformBusiness.health.title', 'health.view'],
   approval_decided: ['/admin/approvals', 'platformPeople.approvals.title', 'approval.view'],
 } as const;
 const linkOf = (kind: string) =>

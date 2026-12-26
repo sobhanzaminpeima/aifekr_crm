@@ -1,6 +1,6 @@
 'use client';
 import { useState, useTransition } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClass } from '@/components/ui/button';
 import { recovery } from './actions';
 type Labels = Record<
   | 'createBackup'
@@ -11,7 +11,9 @@ type Labels = Record<
   | 'unchanged'
   | 'restoreNow'
   | 'restored'
-  | 'fail',
+  | 'fail'
+  | 'tooLarge'
+  | 'limit',
   string
 >;
 export function Backup({ id, labels: t }: { id: string; labels: Labels }) {
@@ -30,38 +32,46 @@ export function Backup({ id, labels: t }: { id: string; labels: Labels }) {
   }
   return (
     <div className="grid gap-3">
-      <Button type="button" disabled={pending} onClick={() => act({ mode: 'create' })}>
-        {t.createBackup}
-      </Button>
-      <label>
-        {t.inspectBackup}
-        <input
-          className="block max-w-full min-h-control"
-          type="file"
-          disabled={pending}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            set(undefined);
-            select('');
-            if (!file) return;
-            if (file.size > 524288) {
-              set(null);
-              return;
-            }
-            start(async () => {
-              try {
-                const box = await file.text();
-                select(box);
-                set(await recovery(id, { mode: 'inspect', box }));
-              } catch {
-                set(null);
+      <div className="flex flex-wrap gap-3">
+        <Button type="button" disabled={pending} onClick={() => act({ mode: 'create' })}>
+          {t.createBackup}
+        </Button>
+        <label
+          className={buttonClass(
+            'secondary',
+            'relative has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent',
+          )}
+        >
+          {t.inspectBackup}
+          <input
+            className="sr-only"
+            type="file"
+            disabled={pending}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              set(undefined);
+              select('');
+              if (!file) return;
+              if (file.size > 524288) {
+                set({ mode: 'problem', code: 'too_large' });
+                return;
               }
-            });
-          }}
-        />
-      </label>
+              start(async () => {
+                try {
+                  const box = await file.text();
+                  select(box);
+                  set(await recovery(id, { mode: 'inspect', box }));
+                } catch {
+                  set(null);
+                }
+              });
+            }}
+          />
+        </label>
+      </div>
       <div role="status">
         {result === null && t.fail}
+        {result?.mode === 'problem' && (result.code === 'limit' ? t.limit : t.tooLarge)}
         {result?.mode === 'plan' && (
           <>
             <p>
@@ -79,7 +89,7 @@ export function Backup({ id, labels: t }: { id: string; labels: Labels }) {
             )}
           </>
         )}
-        {result && result.mode !== 'plan' && (
+        {result && 'box' in result && result.box && (
           <>
             {result.mode === 'restored' && <p>{t.restored}</p>}
             <Button
@@ -87,7 +97,7 @@ export function Backup({ id, labels: t }: { id: string; labels: Labels }) {
               onClick={() => {
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(
-                  new Blob([result.box], { type: 'application/octet-stream' }),
+                  new Blob([result.box ?? ''], { type: 'application/octet-stream' }),
                 );
                 link.download = 'customers.crm';
                 link.click();

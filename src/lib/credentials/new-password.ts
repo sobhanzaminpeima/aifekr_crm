@@ -1,5 +1,6 @@
+import { isOnlyOwnWords } from './common-passwords';
 import { checkLeaked, type LeakedRanges } from './leaked';
-import { hashPassword, lengthProblem, type LengthProblem } from './password';
+import { hashPassword, lengthProblem, normalizePassword, type LengthProblem } from './password';
 
 export type NewPassword =
   | { kind: 'ready'; stored: string; leakCheck: 'full' | 'partial' }
@@ -14,6 +15,8 @@ export async function newPassword(
 ): Promise<NewPassword> {
   const problem = lengthProblem(typed);
   if (problem) return problem;
+  // Easy to guess for somebody who knows where the password belongs.
+  if (isOnlyOwnWords(normalizePassword(typed))) return { kind: 'leaked' };
   const leak = await checkLeaked(typed, ranges);
   if (leak.kind === 'leaked') return leak;
   const result = await hashPassword(typed);

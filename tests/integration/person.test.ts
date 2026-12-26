@@ -118,6 +118,31 @@ describe('proving again who it is', () => {
     expect(rows).toEqual([{ after: { provedWith: 'password' } }]);
   });
 
+  it('gives a new token at once, and the older one ends a minute after the new one is used', async () => {
+    const { token } = await signIn();
+    const { sessionId } = (await sessions.open(token))!;
+    const back = (seconds: number) =>
+      owner.query(
+        `update "Session" set "rotatedAt" = "rotatedAt" - make_interval(secs => $2::int)
+         where "id" = $1`,
+        [sessionId, seconds],
+      );
+    await back(120);
+    expect(await sessions.rotate(token)).toBeNull(); // the hour is not over
+    const next = (await sessions.rotate(token, { now: true }))!;
+    expect(next).not.toBe(token);
+    expect(await sessions.rotate(token, { now: true })).toBeNull(); // one in a minute
+    expect((await sessions.open(next))!.sessionId).toBe(sessionId);
+    await owner.query(
+      `update "SessionToken" set "replacedAt" = "replacedAt" - interval '2 minutes'
+       where "sessionId" = $1 and "replacedAt" is not null`,
+      [sessionId],
+    );
+    expect(await sessions.open(token)).toBeNull();
+    // Nobody can know who has the copy, so the session ends for both.
+    expect(await sessions.open(next)).toBeNull();
+  });
+
   it('counts only for this session and this person, and not after its end', async () => {
     const [one, two] = [await signIn(), await signIn()];
     const [x, y] = [(await sessions.open(one.token))!, (await sessions.open(two.token))!];

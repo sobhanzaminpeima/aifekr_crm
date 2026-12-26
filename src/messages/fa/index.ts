@@ -2,6 +2,9 @@ export { agents } from './agents';
 import { ui } from './ui';
 
 export { crm } from './crm';
+export { help } from './help';
+export { pilot } from './pilot';
+export { platformOperations } from './platform-operations';
 export { business } from './business';
 export { platform } from './platform';
 export { platformBusiness } from './platform-business';

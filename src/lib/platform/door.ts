@@ -24,11 +24,14 @@ export function isAdminPath(path: string): boolean {
 export const PAGES: readonly string[] = [
   '',
   'app',
+  'help',
   'invite',
   'preview',
+  'privacy',
   'showcase',
   'signin',
   'status',
+  'terms',
 ];
 /** The address that stands for all unknown ones. */
 export const NOWHERE = '/there-is-no-such-page';

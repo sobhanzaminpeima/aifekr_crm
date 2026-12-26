@@ -16,7 +16,8 @@ import {
 import type { AskedPasskey } from '@/app/signin/passkey/use-passkey';
 import { accounts } from '@/lib/accounts';
 import { withNext } from '@/lib/accounts/redirect';
-import { requireSignedIn } from '@/lib/accounts/server';
+import { requireSignedIn, sessionToken } from '@/lib/accounts/server';
+import { SESSION_SECONDS } from '@/lib/accounts/session';
 import { hostCookie, noCookie } from '@/lib/http/cookies';
 import { readForm } from '@/lib/http/read-form';
 import { getT } from '@/lib/i18n/server';
@@ -43,10 +44,19 @@ async function textOf(result: Exclude<ProveResult, { kind: 'proved' }>): Promise
   }
 }
 
+/** With a new token: one that was copied before the proof does not get what the proof opens. */
+async function finish(next: string): Promise<never> {
+  const token = await accounts().rotate(await sessionToken(), { now: true });
+  if (token) {
+    (await cookies()).set(hostCookie('session', token, { maxAgeSeconds: SESSION_SECONDS }));
+  }
+  redirect(afterProof(next));
+}
+
 export async function proveWithCode(next: string, data: FormData): Promise<FormResult> {
   const person = await requireSignedIn();
   const result = await security().prove.withCode(person, readForm(codeForm, data).code);
-  if (result.kind === 'proved') redirect(afterProof(next));
+  if (result.kind === 'proved') return finish(next);
   return { errors: { code: await textOf(result) } };
 }
 
@@ -54,7 +64,7 @@ export async function proveWithPassword(next: string, data: FormData): Promise<F
   const person = await requireSignedIn();
   const { password } = readForm(passwordForm, data);
   const result = await security().prove.withPassword(person, password);
-  if (result.kind === 'proved') redirect(afterProof(next));
+  if (result.kind === 'proved') return finish(next);
   return { errors: { password: await textOf(result) } };
 }
 
@@ -68,7 +78,7 @@ export async function askProofPasskey(): Promise<AskedPasskey> {
 export async function proveWithPasskey(next: string, answer: unknown): Promise<string | void> {
   const person = await requireSignedIn();
   const result = await security().prove.withPasskey(person, await cookieOf('passkey'), answer);
-  if (result.kind === 'proved') redirect(afterProof(next));
+  if (result.kind === 'proved') return finish(next);
   return textOf(result);
 }
 
@@ -105,5 +115,5 @@ export async function enterProofCode(next: string, data: FormData): Promise<Code
   });
   if (result.kind !== 'proved') return codeProblem(result);
   (await cookies()).set(noCookie('prove'));
-  redirect(afterProof(next));
+  return finish(next);
 }

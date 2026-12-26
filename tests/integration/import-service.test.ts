@@ -14,11 +14,13 @@ import {
   requestImport,
   importPage,
   undoImport,
+  importStopped,
+  dropImportLines,
   IMPORT_TOPIC,
 } from '@/lib/crm/import-service';
 import { EVENTS } from '@/worker/events';
 import { connect, newBusinesses, testDatabase } from '../support/database';
-import { newBranch, newMember } from '../support/members';
+import { inBusiness, newBranch, newMember } from '../support/members';
 const db = testDatabase(3);
 let owner: Client;
 beforeAll(async () => {
@@ -84,6 +86,60 @@ it('previews and applies a 10,000-row import, skips duplicates, retries and rest
   await run();
   expect(await own((s) => s.tx.contact.count({ where: { deletedAt: null } }))).toBe(1);
 }, 90000);
+it('keeps the columns without a field as one note, and an undo still takes everything back', async () => {
+  const { own, branchId, inTenant } = await setup();
+  const preview = await csv(
+    'نام کامل,ایمیل,شرکت,شهر,یادداشت\nمریم,maryam@example.org,نمونه,شیراز,صبح زنگ بزنید',
+  );
+  const { id } = await own((s) => savePreview(s, branchId, 'keep', preview));
+  await own((s) => requestImport(s, id, 1, true));
+  await inTenant((s) => importPage(s, id));
+  const notes = await own((s) =>
+    s.tx.contactActivity.findMany({ where: { action: 'note' }, orderBy: { id: 'asc' } }),
+  );
+  expect(notes.map((n) => n.note)).toEqual(['صبح زنگ بزنید', 'City: شیراز\nCompany: نمونه']);
+  const done = await own((s) => importById(s, id));
+  await own((s) => undoImport(s, id, done.version, true));
+  expect(await own((s) => contacts(s))).toEqual([]);
+});
+it('says when the work has stopped, and removes the lines 30 days after the end', async () => {
+  const { own, branchId, inTenant, businessId } = await setup();
+  const ids: string[] = [];
+  for (const name of ['یک', 'دو']) {
+    const { id } = await own(async (s) =>
+      savePreview(s, branchId, 'keep', await csv(`نام کامل\n${name}`)),
+    );
+    await own((s) => requestImport(s, id, 1, true));
+    ids.push(id);
+  }
+  const [ended, stuck] = ids as [string, string];
+  await inTenant((s) => importPage(s, ended));
+  await inBusiness(owner, businessId, () =>
+    owner.query(`update "OutboxEvent" set "status" = 'dead' where "idempotencyKey" = $1`, [stuck]),
+  );
+  expect(await own((s) => importStopped(s, stuck))).toBe(true);
+  expect(await own((s) => importStopped(s, ended))).toBe(false);
+
+  const age = (days: number) =>
+    inBusiness(owner, businessId, () =>
+      owner.query(
+        `update "ContactImport" set "updatedAt" = now() - make_interval(days => $1::int)`,
+        [days],
+      ),
+    );
+  const lines = (id: string) =>
+    own((s) => s.tx.contactImportRow.count({ where: { importId: id } }));
+  await age(29);
+  expect(await inTenant(dropImportLines)).toBe(0);
+  await age(31);
+  expect(await inTenant(dropImportLines)).toBe(1);
+  expect([await lines(ended), await lines(stuck)]).toEqual([0, 1]); // the stuck one can go on
+  const done = await own((s) => importById(s, ended));
+  await expect(own((s) => undoImport(s, ended, done.version, true))).rejects.toThrow(
+    'crm.conflict',
+  );
+  expect(await own((s) => contacts(s))).toHaveLength(1);
+});
 it('protects previews, verifies access again on delivery, and preserves edited records on undo', async () => {
   const { own, as, branchId, manager, seller, inTenant } = await setup();
   const preview = await csv('نام کامل,ایمیل\nمریم,sara@example.org\nنسیم,sara@example.org');

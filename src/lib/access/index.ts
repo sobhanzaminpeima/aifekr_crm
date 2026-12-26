@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { MemberRole, TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { logRefusal } from '@/lib/log/refused';
 import { infoOf, isAction, type Action } from './actions';
 import { canBeInCustomRole, ROLE_ACTIONS } from './roles';
 
@@ -105,6 +106,9 @@ export const allows = (access: Access | null, action: Action): boolean =>
  */
 export async function authorize(scope: TenantScope, action: Action): Promise<Grant> {
   const grant = grantOf(await accessOf(scope), action);
-  if (!grant) throw new AppError('access.denied');
+  if (!grant) {
+    logRefusal({ action, actor: scope.actor, businessId: scope.businessId });
+    throw new AppError('access.denied');
+  }
   return grant;
 }

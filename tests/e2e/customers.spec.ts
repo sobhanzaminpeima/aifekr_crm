@@ -2,7 +2,11 @@ import { createServer } from 'node:http';
 import { expect, test, type Page, type BrowserContext } from '@playwright/test';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
-import { connect, newBusinesses, urls } from '../support/database';
+import { readFileSync } from 'node:fs';
+import { unzipSync } from 'fflate';
+import { privateStore } from '../../src/lib/files/storage';
+import { makeExport } from '../../src/lib/pilot/archive';
+import { connect, newBusinesses, testDatabase, urls } from '../support/database';
 import { newBranch, newMember } from '../support/members';
 import { choose, expectNoSideScroll, expectAccessible } from './support';
 
@@ -35,6 +39,30 @@ test.afterAll(() => {
     spawnSync('taskkill', ['/PID', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
   else server.kill();
 });
+
+/** Makes every export that was asked for, as the worker does. */
+async function workOnExports() {
+  const owner = await connect('owner');
+  const db = testDatabase(2);
+  const store = privateStore();
+  try {
+    const { rows } = await owner.query(
+      `select s."currentBusinessId"::text as business, s."userId"::text as person
+       from "Session" s where s."currentBusinessId" is not null
+       order by s."createdAt" desc limit 1`,
+    );
+    const { business, person } = rows[0];
+    await makeExport(
+      (fn) => db.withTenant({ businessId: business, actor: { type: 'system', id: 'worker' } }, fn),
+      store,
+      person,
+    );
+  } finally {
+    store.close();
+    await db.close();
+    await owner.end();
+  }
+}
 
 async function prepare(page: Page, context: BrowserContext, width: number, theme: string) {
   const owner = await connect('owner');
@@ -294,6 +322,33 @@ for (const theme of ['light', 'dark'])
     });
   }
 
+/** Many visitors with ever new names and addresses. True when the channel says stop. */
+async function flood(origin: string, body: string): Promise<boolean> {
+  const { send, ...rest } = JSON.parse(body) as { send: object; token: string };
+  let stopped = false;
+  for (let round = 0; round < 40 && !stopped; round++) {
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, (_, i) =>
+        fetch(`${address}/api/widget/chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain',
+            Origin: origin,
+            'X-Forwarded-For': `198.51.${round}.${i + 1}`,
+          },
+          body: JSON.stringify({
+            ...rest,
+            token: newToken(),
+            send: { ...send, nonce: crypto.randomUUID() },
+          }),
+        }),
+      ),
+    );
+    stopped = answers.some(({ status }) => status === 429);
+  }
+  return stopped;
+}
+
 for (const theme of ['light', 'dark'])
   for (const width of [360, 1440]) {
     test(`web widget and inbox at ${width} in ${theme}`, async ({ page, context, browser }) => {
@@ -384,6 +439,9 @@ for (const theme of ['light', 'dark'])
         await expect(page.getByText(/ربات نمونه/)).toBeVisible();
         expect((await page.content()).includes(testToken)).toBe(false);
         await check('channels');
+        if (width === 360 && theme === 'light') {
+          expect(await flood(site, (await posted).request().postData()!)).toBe(true);
+        }
       } finally {
         await guest.close();
         await other.close();
@@ -485,16 +543,91 @@ for (const theme of ['light', 'dark'])
       await page.goto('/app/pilot');
       await expect(page.getByText(/پاسخ یا فرصت تازه/)).toBeVisible();
       await check('pilot');
+      await page.getByRole('button', { name: 'خاموش کردن گزارش هفتگی' }).click();
+      await expect(page.getByText('گزارش هفتگی خاموش است.')).toBeVisible();
+      await page.getByRole('button', { name: 'روشن کردن گزارش هفتگی' }).click();
+      await expect(page.getByText(/گزارش هفتگی روشن است/)).toBeVisible();
+      await page.getByLabel(/بازخورد آزمایشی/).fill('بررسی گزارش');
+      await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
+      await page.getByRole('link', { name: 'نسخه‌ها، خروجی کامل و حذف کسب‌وکار' }).click();
+      await expect(page.getByRole('heading', { name: 'داده‌های کسب‌وکار' })).toBeVisible();
+      await check('data');
       await page.getByRole('button', { name: 'تهیه نسخه', exact: true }).click();
       const file = page.waitForEvent('download');
       await page.getByRole('button', { name: 'ذخیرهٔ فایل نسخه' }).click();
       const data = await file;
       await page.locator('input[type=file]').setInputFiles((await data.path())!);
       await expect(page.getByText(/قابل بازگردانی/)).toBeVisible();
-      await page.getByLabel(/بازخورد آزمایشی/).fill('بررسی گزارش');
-      await page.getByRole('button', { name: 'ذخیره', exact: true }).click();
       await page.goto('/status');
       await expect(page.getByRole('heading', { name: 'وضعیت سرویس' })).toBeVisible();
       await check('status');
     });
   }
+
+for (const [width, theme] of [
+  [360, 'light'],
+  [1440, 'dark'],
+] as const) {
+  test(`a lost customer comes back, everything is exported, and a deletion is stopped at ${width}`, async ({
+    page,
+    context,
+  }) => {
+    const check = await prepare(page, context, width, theme);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const yes = (name: string) =>
+      page.getByRole('alertdialog').getByRole('button', { name, exact: true }).click();
+    await page.goto('/app/customers/new');
+    await page.getByLabel('نام مشتری یا شرکت').fill('نرگس احمدی');
+    await button('ذخیره').click();
+    await expect(page.getByRole('heading', { name: 'نرگس احمدی' })).toBeVisible();
+    const customer = page.url();
+    await page.goto('/app/pilot/data');
+    await button('ساختن نسخه همین حالا').click();
+    await expect(page.getByText('۱ مشتری', { exact: false }).first()).toBeVisible();
+
+    await page.goto(customer);
+    await page.locator('summary').filter({ hasText: 'بایگانی مشتری' }).click();
+    await page.getByRole('checkbox', { name: 'این مشتری به بایگانی منتقل شود؟' }).check();
+    await button('بایگانی مشتری').click();
+    await expect(page.getByText('مشتری بایگانی شد.')).toBeVisible();
+
+    await page.goto('/app/pilot/data');
+    await page.getByRole('link', { name: 'بررسی این نسخه' }).first().click();
+    await expect(page.getByText('۱ مشتری بایگانی‌شده برمی‌گردد.')).toBeVisible();
+    await check('copy-plan');
+    await button('برگرداندن این مشتری‌ها').click();
+    await yes('برگرداندن این مشتری‌ها');
+    await expect(page.getByText('مشتری‌ها برگشتند.')).toBeVisible();
+    await page.goto(customer);
+    await expect(page.getByRole('heading', { name: 'نرگس احمدی' })).toBeVisible();
+
+    // The worker makes the file. No worker runs beside this test, so the test does its part.
+    await page.goto('/app/pilot/data');
+    await button('درخواست خروجی کامل').click();
+    await yes('درخواست خروجی کامل');
+    await expect(page.getByText(/وقتی آماده شد/)).toBeVisible();
+    await workOnExports();
+    await page.reload();
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'گرفتن فایل' }).click();
+    const saved = await download;
+    expect(saved.suggestedFilename()).toBe('crm-export.zip');
+    const files = unzipSync(readFileSync((await saved.path())!));
+    expect(new TextDecoder().decode(files['data.json'])).toContain('نرگس احمدی');
+
+    await page.goto('/app/pilot/data');
+    await page.locator('summary').filter({ hasText: 'درخواست حذف کسب‌وکار' }).click();
+    const typed = page.getByRole('textbox', { name: /برای تایید بنویسید/ });
+    const name = (await page.getByText(/^همهٔ اطلاعات «/).innerText()).match(/«(.+)»/)![1]!;
+    await typed.fill('نام دیگر');
+    await button('درخواست حذف کسب‌وکار').click();
+    await expect(page.getByText('نام را درست مثل نام کسب‌وکار بنویسید.')).toBeVisible();
+    await typed.fill(name);
+    await button('درخواست حذف کسب‌وکار').click();
+    await expect(page.getByText(/زودترین زمان حذف/)).toBeVisible();
+    await check('erasure');
+    await button('پس گرفتن درخواست حذف').click();
+    await yes('پس گرفتن درخواست حذف');
+    await expect(page.getByText(/زودترین زمان حذف/)).toHaveCount(0);
+  });
+}

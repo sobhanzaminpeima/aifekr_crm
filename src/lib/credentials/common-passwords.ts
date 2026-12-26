@@ -1,3 +1,13 @@
+/** Names of this product and words that people here put around a number. In small letters. */
+const OWN_WORDS =
+  /aifekr|aifikr|fekr|crm|admin|password|business|foroosh|moshtari|karbar|modir|رمز|فکر|مشتری|فروش|کاربر|مدیر/g;
+
+/** True when nothing is left of a password but our own words, digits and signs. */
+export function isOnlyOwnWords(password: string): boolean {
+  const letters = password.toLowerCase().replace(/[^\p{L}]/gu, '');
+  return letters !== '' && letters.replace(OWN_WORDS, '') === '';
+}
+
 /**
  * Used when the service for leaked passwords cannot be reached. Only those with 12 characters or
  * more, because shorter ones are refused anyway. Each one was in the Pwned Passwords service at

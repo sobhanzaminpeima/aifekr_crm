@@ -1,7 +1,7 @@
 'use client';
 
 import { unstable_rethrow } from 'next/navigation';
-import { Button } from '@/components/ui/button';
+import { Button, type ButtonVariant } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { FormResult } from '@/components/ui/form';
 import { useToast } from '@/components/ui/toast';
@@ -14,11 +14,13 @@ type AskFirstProps = {
   title: string;
   text: string;
   done: string;
+  variant?: ButtonVariant;
   action: () => Promise<FormResult>;
 };
 
 /** A button that asks before it changes something that is hard to undo. */
-export function AskFirst({ label, fullLabel, title, text, done, action }: AskFirstProps) {
+export function AskFirst(props: AskFirstProps) {
+  const { label, fullLabel, title, text, done, variant = 'quiet', action } = props;
   const t = useT();
   const toast = useToast();
   async function confirm() {
@@ -34,7 +36,7 @@ export function AskFirst({ label, fullLabel, title, text, done, action }: AskFir
   return (
     <ConfirmDialog
       trigger={
-        <Button variant="quiet" aria-label={fullLabel}>
+        <Button variant={variant} aria-label={fullLabel}>
           {label}
         </Button>
       }

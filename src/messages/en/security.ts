@@ -39,14 +39,15 @@ export const security = {
     backup_created: 'An encrypted customer backup was created.',
     export_requested:
       'An owner asked for a full export of the business. If it was not you or your partner, sign out unknown devices now.',
-    export_ready: 'The full export is ready and stays for 24 hours on the page of the pilot.',
+    export_ready:
+      'The full export is ready and stays for 24 hours on the page about the data of the business.',
     erasure_requested:
       'An owner asked to delete all data of the business. Nothing is deleted for 30 days, and every owner can take it back.',
     erasure_cancelled: 'The request to delete the business was taken back. Nothing was deleted.',
     erasure_approved:
       'The request to delete “{business}” was checked and approved. Until the end of the waiting time you can still take it back.',
     welcome:
-      'Welcome. Next step: connect the chat of your website and answer the first message. Help is in the menu.',
+      'Welcome. Next step: connect the chat of your website and answer the first message. The step-by-step help is right below.',
     first_result: 'Your first answer or approval is recorded. Go on in the inbox.',
     weekly:
       'Last week you answered {answered} conversations, added {deals} deals and approved {approved} proposals. Conversations without an answer: {unanswered}.',
@@ -159,6 +160,8 @@ export const security = {
     none: 'None',
     count: { one: '{count}', other: '{count}' },
     unread: { one: '{count} new', other: '{count} new' },
+    smsNote:
+      'You sign in with a code by SMS or a password only. SMS is weaker than the other ways, because somebody can take over a SIM card. Add a passkey or an authenticator app, above all when you own the business.',
     proveFirst: 'To see and change this part, first show that it is you.',
     prove: 'Show that it is you',
     firstFactor: 'When the second step is turned on, all other devices are signed out.',
@@ -174,7 +177,8 @@ export const security = {
     different: 'These two are not the same.',
     tooShort: 'This password is short. Write at least {min} characters.',
     tooLong: 'This password is long. Write {max} characters at most.',
-    leaked: 'This password is in a list of leaked passwords. Please choose another one.',
+    leaked:
+      'This password is easy to guess or was leaked on the internet. Please choose another one.',
     others: 'A new password signs out all other devices.',
     saved: 'The new password is saved, and the other devices are signed out.',
     remove: 'Remove the password',

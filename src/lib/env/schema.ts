@@ -12,10 +12,24 @@ const url = (protocols: string[]) =>
 
 const isLocal = (host = '') => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
 
-export const postgresUrl = url(['postgresql:', 'postgres:']).refine(
-  (value) => (URL.parse(value)?.pathname.length ?? 0) > 1,
-  { error: 'must contain the database name' },
-);
+/**
+ * A name without a dot, or one that ends in .internal, is a neighbour in the private network of the
+ * containers. Everything else is another computer, and the way to it must be encrypted.
+ */
+const isNear = (host = '') => isLocal(host) || !host.includes('.') || host.endsWith('.internal');
+const secured = (is: (url: URL) => boolean) => (value: string) => {
+  const parsed = URL.parse(value);
+  return !parsed || isNear(parsed.hostname) || is(parsed);
+};
+
+export const postgresUrl = url(['postgresql:', 'postgres:'])
+  .refine((value) => (URL.parse(value)?.pathname.length ?? 0) > 1, {
+    error: 'must contain the database name',
+  })
+  .refine(
+    secured(({ searchParams }) => searchParams.get('sslmode') === 'verify-full'),
+    { error: 'must end with ?sslmode=verify-full, because the database is on another computer' },
+  );
 
 /** Every variable is explained in .env.example. A test keeps the two lists equal. */
 export const envSchema = z
@@ -30,8 +44,14 @@ export const envSchema = z
       }),
 
     CRM_DATABASE_URL: postgresUrl,
-    CRM_REDIS_URL: url(['redis:', 'rediss:']),
-    CRM_S3_ENDPOINT: url(['http:', 'https:']),
+    CRM_REDIS_URL: url(['redis:', 'rediss:']).refine(
+      secured(({ protocol }) => protocol === 'rediss:'),
+      { error: 'must start with rediss://, because Redis is on another computer' },
+    ),
+    CRM_S3_ENDPOINT: url(['http:', 'https:']).refine(
+      secured(({ protocol }) => protocol === 'https:'),
+      { error: 'must start with https://, because the storage is on another computer' },
+    ),
     CRM_S3_REGION: required,
     CRM_S3_ACCESS_KEY: required,
     CRM_S3_SECRET_KEY: required.min(8, { error: 'must have at least 8 characters' }),
