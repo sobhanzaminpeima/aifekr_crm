@@ -2,13 +2,13 @@
 
 For another Claude on another computer. `docs/STATE.json` and `docs/private/` are not on GitHub, so this file says what is needed to go on. The conductor updates it before every push. If it disagrees with the Git history, the history is right.
 
-## Now (25 December 2026)
-- Command in force: go on by yourself **until the end of stage 07**, then stop (owner).
-- Stages 00 and 01 passed. The owner approved the look. Full 01b gate passed on macOS at 09bd908 (1,078 unit, 516 integration, 104 production and 257 preview browser tests).
-- Stage 02 full gate passed on macOS at 4b2dfe7. See docs/plans/02-evidence.md. 1,078 unit, 517 integration, 104 production Chromium and 257 preview checks passed. The idle session regression and the exact role inventory are included. An independent checker has not reviewed these changes.
-- Stage 03 passed on macOS at b2edceb. See docs/plans/03-evidence.md. Run npm ci and db:migrate for local development. Use fresh local databases for the full gate.
-- Restore STATE.json and private notes from the local backup. Stages through 06 passed. Stage 07 is next.
-- Support remains restricted. Private downloads stay locked without a clean scan.
+## Now (26 December 2026)
+- The owner's command was: go on by yourself **until the end of stage 07**, then stop. Stage 07 is done as far as it can be without the owner. **Do not start stage 08 and release nothing** without a new written command.
+- What was built, measured and not tried: `docs/plans/07-evidence.md`, with the go or no-go list. The verdict is no-go: a sender of SMS, a server, a second storage, the lawyer's text and the owner's yes are missing.
+- How to run the platform: `docs/RUNBOOK.md`. Limits, keys, data and logs: `docs/SECURITY-FACTS.md`. Decisions: `docs/DECISIONS.md`, last section.
+- For local development after a pull: `npm ci`, `npm run db:setup` (there is a new role `crm_backup`), `npm run db:migrate`. For the full gate use fresh databases.
+- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 06 passed.
+- Everything that acts by itself stays locked, attachments stay locked without a scanner, and no real channel, model or payment is connected.
 
 ## Open points
 - The browser test "answers a touch in time" (`tests/e2e-preview/speed.spec.ts`, limit 200 ms) fails at times on the first computer, on changing pages. Cause not proven. Compare with GitHub Actions. Never raise the limit.
@@ -16,7 +16,7 @@ For another Claude on another computer. `docs/STATE.json` and `docs/private/` ar
 - `/admin` answers 404 until `CRM_ADMIN`, `CRM_ADMIN_DATABASE_URL` and `CRM_ADMIN_ADDRESSES` are in `.env`; then `npm run first-owner`.
 - `../aifekr-source` (read-only) is needed from stage 03 on, where `docs/GAP.md` says to port.
 
-## Current slice
-Owner guide, weekly metrics, encrypted archive recovery and service status passed 15 integration checks, four pilot browser tests and production trace isolation.
-
-Next work is isolated PostgreSQL drill, image rehearsal and load measurements. Stage 07 is still running.
+## Next, only after the owner's yes
+1. Connect the sender of SMS that the owner chose (`docs/plans/07-evidence.md`, go or no-go list).
+2. Install on the real server with `docs/RUNBOOK.md`, repeat the load test, one release, one rollback and one restore there.
+3. The points in the private notes, first those of the security checklist that were not met.
