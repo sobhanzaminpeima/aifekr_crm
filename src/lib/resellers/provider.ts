@@ -123,6 +123,10 @@ export async function watchProvider(s: TenantScope): Promise<void> {
   const { name } = await placeOfBusiness(s);
   const [{ since }] = await s.tx.$queryRaw<[{ since: Date }]>`
     select date_trunc('month', now() at time zone 'UTC')::date as since`;
+  // Who heard lately that the plan was not renewed knows it already.
+  const lately = new Date(since.getTime() - 31 * 86_400_000);
+  const heard = { kind: 'provider_unpaid', day: { gte: lately } };
+  if ((await s.tx.businessSignal.count({ where: heard })) > 0) return;
   await tellOnce(s, 'provider_released', since, async () => {
     for (const owner of await ownersOf(s))
       await raiseAlert(s, owner, 'provider_released', { business: name, provider: provider.name });

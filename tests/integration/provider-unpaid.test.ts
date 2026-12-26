@@ -111,6 +111,8 @@ describe('a customer whose reseller did not renew', () => {
     if (sql) await setHouse(house, sql);
     await program(one, passTime);
     await program(one, passTime);
+    await program(one, watchProvider);
+    expect(await alerts(one, 'provider_released')).toBe(0);
     expect((await state(one)).status).toBe('past_due');
     expect(await alerts(one, 'provider_unpaid')).toBe(1);
     await change(

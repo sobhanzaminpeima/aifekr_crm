@@ -39,7 +39,7 @@ export const provider: Shape<typeof fa> = {
   },
   leave: {
     title: 'You can go on with us directly',
-    text: 'Our work with your provider has stopped. Your work is not interrupted. If you like, you become our customer directly, without asking anybody, with all data and the time you have paid for.',
+    text: 'Your provider did not renew the plan, or its work with us has stopped. Your work is not interrupted. If you like, you become our customer directly, without asking anybody, with all data and the time you have paid for.',
     do: 'Go on directly',
     ask: 'Go on with us directly from now on?',
     done: 'You are our customer now',
