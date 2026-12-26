@@ -1064,6 +1064,27 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 $$;
 
 -- For /admin: what the assistants of each business cost us, and how many units it was charged. No content.
+-- A person of the platform also tells the owners what came of their money and their objections.
+CREATE OR REPLACE FUNCTION alert_owners(p_business uuid, p_kind text, p_data jsonb) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  told integer;
+BEGIN
+  IF public.acting_staff() IS NULL
+    OR p_kind NOT IN ('support_requested', 'support_ended', 'business_suspended', 'business_closed', 'business_opened',
+      'plan_changed', 'erasure_approved', 'plan_paid', 'plan_paid_twice', 'plan_transfer_refused', 'plan_refunded',
+      'credit_dispute_decided')
+  THEN
+    RAISE EXCEPTION 'The platform cannot send this alert' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public."Alert" ("userId", "kind", "data")
+    SELECT m."userId", p_kind, p_data || jsonb_build_object('business', b."name")
+    FROM public."Membership" m JOIN public."Business" b ON b."id" = m."businessId"
+    WHERE m."businessId" = p_business AND m."role" = 'owner' AND m."status" = 'active';
+  GET DIAGNOSTICS told = ROW_COUNT;
+  RETURN told;
+END $$;
+
 CREATE FUNCTION platform_costs(p_from timestamptz, p_until timestamptz)
 RETURNS TABLE ("businessId" uuid, runs integer, cost bigint, units integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

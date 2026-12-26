@@ -19,6 +19,7 @@ const TABLES = [
   'businessNote',
   'businessCopy',
   'businessSignal',
+  'creditDispute',
   'erasureRequest',
   'operationError',
   'operationIncident',
@@ -32,6 +33,8 @@ const TABLES = [
   'planLimit',
   'planModule',
   'planPrice',
+  'platformInvoice',
+  'platformPayment',
   'platformAlert',
   'platformApproval',
   'platformAuditLog',
@@ -46,10 +49,13 @@ const TABLES = [
   'platformStaff',
   'platformStep',
   'publicHoliday',
+  'saleItem',
   'subscription',
+  'subscriptionEvent',
   'subscriptionLimit',
   'supportAccess',
   'supportLog',
+  'walletEntry',
 ] as const;
 export type PlatformClient = Pick<
   Prisma.TransactionClient,
@@ -60,11 +66,16 @@ export type BusinessClient = Pick<
   Prisma.TransactionClient,
   | 'business'
   | 'businessNote'
+  | 'creditDispute'
   | 'erasureRequest'
   | 'featureFlagChoice'
   | 'moduleSwitch'
+  | 'platformInvoice'
+  | 'platformPayment'
   | 'subscription'
+  | 'subscriptionEvent'
   | 'subscriptionLimit'
+  | 'walletEntry'
 > & { auditLog: Pick<Prisma.TransactionClient['auditLog'], 'createMany'> };
 
 export type BusinessRow = {
@@ -109,6 +120,7 @@ export type OperationCounts = {
   agentRuns: number;
   agentFailed: number;
 };
+export type CostRow = { businessId: string; runs: number; cost: bigint; units: number };
 export type OwnerAlert =
   | 'support_requested'
   | 'support_ended'
@@ -116,7 +128,12 @@ export type OwnerAlert =
   | 'business_closed'
   | 'business_opened'
   | 'erasure_approved'
-  | 'plan_changed';
+  | 'plan_changed'
+  | 'plan_paid'
+  | 'plan_paid_twice'
+  | 'plan_transfer_refused'
+  | 'plan_refunded'
+  | 'credit_dispute_decided';
 
 export type PlatformScope = Readonly<{
   actor: Actor;
@@ -134,6 +151,12 @@ export type PlatformScope = Readonly<{
   waitingEvents: () => Promise<{ total: number; oldest: Date | null }>;
   /** Messages that were not sent, receipts that wait too long, and runs of agents of one day. */
   operationCounts: () => Promise<OperationCounts>;
+  /** What the assistants cost each business in this time, and the units that it was charged. */
+  costs: (from: Date, until: Date) => Promise<CostRow[]>;
+  /** After forBusiness(): this money is there. The database alone makes a bill paid. */
+  settle: (paymentId: string, receipt: string) => Promise<'paid' | 'excess' | 'already'>;
+  /** After forBusiness() and a change of plan: what is above its limits can only be read. */
+  fitPlan: () => Promise<void>;
   /** A person by the exact number in E.164. */
   account: (phone: string) => Promise<AccountRow | null>;
   /**
@@ -238,6 +261,7 @@ export function createPlatform(prisma: PrismaClient) {
         await setBusiness(tx, known);
         const { business, businessNote, featureFlagChoice, moduleSwitch } = tx;
         const { subscription, subscriptionLimit, auditLog, erasureRequest } = tx;
+        const { creditDispute, platformInvoice, platformPayment, subscriptionEvent } = tx;
         return {
           business,
           erasureRequest,
@@ -246,6 +270,11 @@ export function createPlatform(prisma: PrismaClient) {
           moduleSwitch,
           subscription,
           subscriptionLimit,
+          subscriptionEvent,
+          creditDispute,
+          platformInvoice,
+          platformPayment,
+          walletEntry: tx.walletEntry,
           auditLog,
         };
       },
@@ -282,6 +311,17 @@ export function createPlatform(prisma: PrismaClient) {
         const [row] = await tx.$queryRaw<OperationCounts[]>`
           select "channelFailed", "receiptsLate", "agentRuns", "agentFailed" from operation_counts()`;
         return row!;
+      },
+      costs: (from, until) =>
+        tx.$queryRaw<CostRow[]>`
+          select "businessId"::text, "runs", "cost", "units" from platform_costs(${from}, ${until})`,
+      settle: async (paymentId, receipt) => {
+        const [row] = await tx.$queryRaw<{ what: 'paid' | 'excess' | 'already' }[]>`
+          select billing_settle(${paymentId}::uuid, ${receipt}) as what`;
+        return row!.what;
+      },
+      fitPlan: async () => {
+        await tx.$queryRaw`select fit_plan()::text as done`;
       },
       account: async (phone: string) => {
         const [row] = await tx.$queryRaw<AccountRow[]>`

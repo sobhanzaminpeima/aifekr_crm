@@ -1,5 +1,6 @@
 import {
   Activity,
+  Banknote,
   Building2,
   DatabaseBackup,
   Eraser,
@@ -8,6 +9,7 @@ import {
   Layers,
   ListChecks,
   Megaphone,
+  Scale,
   Settings,
   UserRound,
 } from 'lucide-react';
@@ -35,6 +37,20 @@ export const BUSINESS_MENU: readonly AdminEntry[] = [
     icon: <ListChecks aria-hidden />,
     group: 'customers',
     action: 'mass.stop',
+  },
+  {
+    href: '/admin/money',
+    label: (t) => t('platformMoney.title'),
+    icon: <Banknote aria-hidden />,
+    group: 'customers',
+    action: 'money.view',
+  },
+  {
+    href: '/admin/disputes',
+    label: (t) => t('platformMoney.disputes.title'),
+    icon: <Scale aria-hidden />,
+    group: 'customers',
+    action: 'dispute.view',
   },
   {
     href: '/admin/plans',

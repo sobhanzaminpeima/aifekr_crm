@@ -11,6 +11,30 @@ DROP FUNCTION check_platform_invoice(), check_platform_payment(), check_wallet()
   billing_note(text, bigint, text), monthly_worth(uuid), billing_tenant(), billing_unused(),
   billing_rule(text, integer), plan_limit(text), current_plan_id();
 
+-- The alerts that the platform can send, as before.
+GRANT CREATE ON SCHEMA public TO crm_definer;
+SET ROLE crm_definer;
+CREATE OR REPLACE FUNCTION alert_owners(p_business uuid, p_kind text, p_data jsonb) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  told integer;
+BEGIN
+  IF public.acting_staff() IS NULL
+    OR p_kind NOT IN ('support_requested', 'support_ended', 'business_suspended', 'business_closed', 'business_opened',
+      'plan_changed', 'erasure_approved')
+  THEN
+    RAISE EXCEPTION 'The platform cannot send this alert' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  INSERT INTO public."Alert" ("userId", "kind", "data")
+    SELECT m."userId", p_kind, p_data || jsonb_build_object('business', b."name")
+    FROM public."Membership" m JOIN public."Business" b ON b."id" = m."businessId"
+    WHERE m."businessId" = p_business AND m."role" = 'owner' AND m."status" = 'active';
+  GET DIAGNOSTICS told = ROW_COUNT;
+  RETURN told;
+END $$;
+RESET ROLE;
+REVOKE CREATE ON SCHEMA public FROM crm_definer;
+
 ALTER TABLE "Subscription" DROP CONSTRAINT subscription_pause, DROP COLUMN "cancelledAt",
   DROP COLUMN "graceUntil", DROP COLUMN "lastCustomerId", DROP COLUMN "nextPriceId", DROP COLUMN "pauseMonths",
   DROP COLUMN "pausedUntil", DROP COLUMN "periodStart", DROP COLUMN "trialUsedAt";

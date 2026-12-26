@@ -95,6 +95,10 @@ export type Alerts = {
   business_opened: { business: string };
   erasure_approved: { business: string };
   plan_changed: { business: string; plan: string };
+  /** We did not find the transfer that an owner told us of. */
+  plan_transfer_refused: { business: string; reason: string };
+  plan_refunded: { business: string };
+  credit_dispute_decided: { business: string };
 };
 
 /**

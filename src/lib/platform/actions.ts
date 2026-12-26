@@ -40,6 +40,17 @@ export const PLATFORM_ACTIONS = {
   /** Stopping must be easy. */
   'mass.stop': { roles: ALL },
 
+  // Money
+  'money.view': { roles: ['owner', 'finance'] },
+  /** Says that a transfer has arrived, or that it has not. */
+  'money.confirm': { roles: ['owner', 'finance'], proof: true },
+  'money.refund': { roles: ['owner', 'finance'], proof: true },
+  'money.refund_large': { roles: ['owner', 'finance'], proof: true, second: true },
+  'dispute.view': { roles: ['owner', 'support', 'finance'] },
+  'dispute.decide': { roles: ['owner', 'support', 'finance'], proof: true },
+  /** Things for sale and the promises about grace, trial and refund. */
+  'money.rules': { roles: ['owner'], proof: true },
+
   // Product
   'plan.view': { roles: ALL },
   'plan.edit': { roles: ['owner', 'finance'], proof: true },

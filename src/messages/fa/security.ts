@@ -92,6 +92,11 @@ export const security = {
     business_closed:
       '«{business}» بسته شد و دیگر کسی به آن دسترسی ندارد. اطلاعات آن پاک نشده است. اگر سوالی دارید با پشتیبانی تماس بگیرید.',
     business_opened: '«{business}» دوباره فعال شد.',
+    plan_transfer_refused:
+      'حواله‌ی اشتراک «{business}» را پیدا نکردیم: {reason}. صورت‌حساب هنوز باز است.',
+    plan_refunded: 'پول اشتراک «{business}» برگشت داده شد. شماره‌ی پیگیری در صورت‌حساب است.',
+    credit_dispute_decided:
+      'به اعتراض «{business}» درباره‌ی یک واحد اعتبار پاسخ دادیم. آن را در صفحه‌ی اعتبار ببینید.',
     plan_changed: 'اشتراک «{business}» به «{plan}» عوض شد.',
   },
   /** The menu of the person. */

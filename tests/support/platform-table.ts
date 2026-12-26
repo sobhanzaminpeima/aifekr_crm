@@ -31,6 +31,13 @@ account.view             x  x  -  -
 account.close            x  x  -  -  proof
 mass.run                 x  -  -  -  proof
 mass.stop                x  x  x  x
+money.view               x  -  x  -
+money.confirm            x  -  x  -  proof
+money.refund             x  -  x  -  proof
+money.refund_large       x  -  x  -  proof second
+dispute.view             x  x  x  -
+dispute.decide           x  x  x  -  proof
+money.rules              x  -  -  -  proof
 plan.view                x  x  x  x
 plan.edit                x  -  x  -  proof
 flag.view                x  x  -  x

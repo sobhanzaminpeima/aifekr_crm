@@ -238,6 +238,12 @@ export const support = {
       delete: 'A webhook was deleted',
       resend: 'An event was sent again',
     },
+    money: {
+      confirm: 'Money for a subscription was confirmed',
+      refuse: 'A transfer for a subscription was not found',
+      refund: 'Money of a subscription was sent back',
+    },
+    dispute: { decide: 'The dispute of a charged credit was answered' },
     billing: {
       order: 'A purchase from AI Fekr was ordered',
       paid: 'A payment to AI Fekr was made',

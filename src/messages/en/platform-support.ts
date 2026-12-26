@@ -147,6 +147,15 @@ export const platformSupport = {
     noneText: 'Change or remove the filters.',
   },
   actions: {
+    money: {
+      confirm: 'Money for a subscription was confirmed',
+      refuse: 'A transfer for a subscription was not found',
+      refund: 'Money of a subscription was sent back',
+      rules: 'The promises about money were changed',
+      item: 'A thing for sale was added',
+      item_retire: 'A thing for sale was taken away',
+    },
+    dispute: { decide: 'The dispute of a charged credit was answered' },
     sign_in: {
       success: 'A user signed in',
       first_proof: 'The first step of a sign-in was right',

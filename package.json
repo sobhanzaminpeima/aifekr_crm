@@ -32,7 +32,8 @@
     "db:new": "node tools/db-new.mjs",
     "db:seed": "tsx tools/db-seed.ts",
     "db:seed:shop": "tsx tools/db-seed-shop.ts",
-    "db:seed:money": "tsx tools/db-seed-money.ts"
+    "db:seed:money": "tsx tools/db-seed-money.ts",
+    "db:seed:growth": "tsx tools/db-seed-growth.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1197.0",

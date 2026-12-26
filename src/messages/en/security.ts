@@ -95,6 +95,12 @@ export const security = {
     business_closed:
       '“{business}” was closed, and nobody has access to it any more. Its data was not deleted. Please contact support if you have a question.',
     business_opened: '“{business}” is active again.',
+    plan_transfer_refused:
+      'We did not find the transfer for “{business}”: {reason}. The bill is still open.',
+    plan_refunded:
+      'The money of the plan of “{business}” was sent back. The bill has the reference.',
+    credit_dispute_decided:
+      'We have answered the dispute of “{business}” about a credit. See the page of the credits.',
     plan_changed: 'The subscription of “{business}” was changed to “{plan}”.',
   },
   menu: {

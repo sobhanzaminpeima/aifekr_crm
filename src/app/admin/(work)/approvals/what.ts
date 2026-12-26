@@ -15,6 +15,7 @@ export function whatHappens(t: Translate, { action, target: name, targetId, deta
   }
   if (action === 'business.close') return t('platformPeople.approvals.what.close', { target });
   if (action === 'business.erase') return t('platformPeople.approvals.what.erase');
+  if (action === 'money.refund_large') return t('platformPeople.approvals.what.refund');
   return t('platformPeople.approvals.what.unknown', { action: isolateLtr(action), target });
 }
 

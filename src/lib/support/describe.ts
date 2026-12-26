@@ -15,9 +15,9 @@ export const AREAS = {
   customers: ['contact', 'inbox'],
   sales: ['deal', 'task', 'target', 'report'],
   shop: ['shop', 'product', 'stock', 'discount', 'order'],
-  money: ['invoice', 'quote', 'cheque', 'contract', 'template', 'payment', 'deposit'],
+  money: ['invoice', 'quote', 'cheque', 'contract', 'template', 'payment', 'deposit', 'money'],
   staff: ['member', 'invitation', 'role', 'ownership'],
-  business: ['business', 'branch', 'module', 'flag', 'closed_day', 'billing'],
+  business: ['business', 'branch', 'module', 'flag', 'closed_day', 'billing', 'dispute'],
   support: ['support_access'],
   system: ['agent', 'automation', 'api_key', 'webhook', 'data_key', 'outbox_event'],
 } as const satisfies Record<string, readonly string[]>;

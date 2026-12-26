@@ -203,6 +203,7 @@ export const platformPeople = {
       close: 'The business “{target}” is closed.',
       erase:
         'The request to delete a whole business is accepted. It is deleted after the 30 days, with a separate tool.',
+      refund: 'A large sum goes back to a business. The details are in “Platform money”.',
       unknown: 'The work {action} is done on “{target}”.',
     },
     unknown: 'unknown',

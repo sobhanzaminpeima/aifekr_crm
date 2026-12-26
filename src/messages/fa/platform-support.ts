@@ -143,6 +143,15 @@ export const platformSupport = {
   },
   /** One for each action in the log of the platform. A test finds the codes in the source. */
   actions: {
+    money: {
+      confirm: 'رسیدن پول اشتراک تأیید شد',
+      refuse: 'حواله‌ی اشتراک پیدا نشد',
+      refund: 'پول اشتراک برگشت داده شد',
+      rules: 'مهلت‌های پول تغییر کرد',
+      item: 'فروشی تازه اضافه شد',
+      item_retire: 'یک فروشی برداشته شد',
+    },
+    dispute: { decide: 'به اعتراض به یک واحد اعتبار پاسخ داده شد' },
     sign_in: {
       success: 'یک کاربر وارد شد',
       first_proof: 'مرحله‌ی اول ورود یک کاربر درست بود',

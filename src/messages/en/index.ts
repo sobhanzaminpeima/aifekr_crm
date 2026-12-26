@@ -15,6 +15,7 @@ export { platformOperations } from './platform-operations';
 export { business } from './business';
 export { platform } from './platform';
 export { platformBusiness } from './platform-business';
+export { platformMoney } from './platform-money';
 export { platformPeople } from './platform-people';
 export { platformSupport } from './platform-support';
 export { security } from './security';
