@@ -3,13 +3,13 @@
 For another Claude on another computer. `docs/STATE.json` and `docs/private/` are not on GitHub, so this file says what is needed to go on. The conductor updates it before every push. If it disagrees with the Git history, the history is right.
 
 ## Now (26 December 2026)
-- On 26 December 2026 the owner ordered in writing: **start stage 08** (products, orders, Telegram shop). Build it to the end, report, then stop. **Do not start stage 09 and release nothing** without a new written command.
+- On 26 December 2026 the owner ordered in writing: **start stage 08** (products, orders, Telegram shop). **Do not start stage 09 and release nothing** without a new written command.
 - Stage 07 passed its full gate at `17a0d15`, on this computer and in GitHub Actions; its release and restore were practised on this computer only.
-- Stage 08 is built: products, stock, orders, discounts, a test payment, the shop inside a Telegram chat (played by tests and by `/app/orders/try`, nothing leaves the computer), import, labels, report and all pages. Code: `src/lib/shop`, `src/app/app/{products,orders}`, `src/app/pay`. Tests: `tests/integration/shop-*.test.ts`, `tests/e2e/shop.spec.ts`. One independent check was made and its findings are repaired. After a pull: `npm run db:migrate`, then `npm run db:seed:shop` for goods to try. Next: the full gate and `docs/plans/08-evidence.md`.
+- Stage 08 is built: products, stock, orders, discounts, a test payment, the shop inside a Telegram chat (played by tests and by `/app/orders/try`, nothing leaves the computer), import, labels, report and all pages. Code: `src/lib/shop`, `src/app/app/{products,orders}`, `src/app/pay`. Tests: `tests/integration/shop-*.test.ts`, `tests/e2e/shop.spec.ts`. One independent check was made and its findings are repaired. After a pull: `npm run db:migrate`, then `npm run db:seed:shop` for goods to try. It passed its full gate at `d976f3d`; what was not tried stands in `docs/plans/08-evidence.md`. The work stops here until the owner orders stage 09.
 - What was built, measured and not tried: `docs/plans/07-evidence.md`, with the go or no-go list. The verdict is no-go: a sender of SMS, a server, a second storage, the lawyer's text and the owner's yes are missing.
 - How to run the platform: `docs/RUNBOOK.md`. Limits, keys, data and logs: `docs/SECURITY-FACTS.md`. Decisions: `docs/DECISIONS.md`, last section.
 - For local development after a pull: `npm ci`, `npm run db:setup` `npm run db:migrate`. For the full gate use fresh databases.
-- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 07 passed; 08 is being built.
+- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 08 passed.
 - Everything that acts by itself stays locked, attachments stay locked without a scanner, and no real channel, model or payment is connected.
 
 ## Open points

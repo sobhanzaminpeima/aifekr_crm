@@ -12,6 +12,7 @@ Update at the end of each stage.
 | 05 | gate passed | 2026-12-25 | Stage 05 passed on macOS at 376e807 with 1094 unit, 553 integration, 137 production and 257 preview checks. Live models and Telegram remain disconnected. | See docs/plans/05-evidence.md for gaps. |
 | 06 | gate passed | 2026-12-25 | Stage 06 passed on macOS at 84e3420 with 1096 unit, 555 integration, 141 production and 257 preview checks. Automatic execution remains locked. | See docs/plans/06-evidence.md for gaps. |
 | 07 | gate passed, **no-go for release** | 2026-12-26 | On the production images: 150 browser tests, installation, release, rollback, restore, damaged copy and load target (500 sign-ins a minute, 1,000 active people, 95 % under 0.5 s). See docs/plans/07-evidence.md. | Needs the owner: SMS sender, server, second storage, lawyer's text, outside penetration test, written approval. |
+| 08 | gate passed | 2026-12-26 | Mac gate d976f3d, 1173 unit, 650 integration, 155 production and 257 preview browser tests. Test bank and simulated Telegram only. Apply the shop and shop_pay_token migrations. See docs/plans/08-evidence.md. | Needs the owner: Telegram bot, payment contract, file scanner, tax rate. |
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.
