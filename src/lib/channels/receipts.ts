@@ -2,6 +2,7 @@ import { accessOf } from '@/lib/access';
 import { botCommand } from '@/lib/agents/bot';
 import { telegramInbound } from './telegram';
 import { notifyAndRespond } from './hours';
+import { isShopOpen, shopTurn, type Incoming } from '@/lib/shop/bot';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { databaseNow, type TenantScope } from '@/lib/db';
@@ -153,6 +154,61 @@ async function personOnDuty(s: TenantScope, channel: { ownerId: string }) {
   });
   return boss?.userId ?? channel.ownerId;
 }
+/** The words that every button of the shop begins with. */
+const SHOP_BUTTON = 's:';
+/** Something that may be refused. What a refusal had begun is taken back, and the rest goes on. */
+async function orTakeBack({ tx }: TenantScope, work: () => Promise<boolean>): Promise<boolean> {
+  await tx.$executeRaw`savepoint bot_command`;
+  try {
+    return await work();
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    await tx.$executeRaw`rollback to savepoint bot_command`;
+    return false;
+  }
+}
+type Connection = { id: string; medium: string; branchId: string; ownerId: string };
+async function newThread(
+  s: TenantScope,
+  connection: Connection,
+  sender: string,
+  name: string | undefined,
+) {
+  const { tx, businessId } = s;
+  // Only a verified provider sender can supply an identity. A web visitor's label is never proof.
+  const medium = connection.medium;
+  const identity =
+    medium === 'telegram'
+      ? { channel: 'telegram', value: sender }
+      : medium === 'sms' && /^\+[1-9]\d{7,14}$/.test(sender)
+        ? { channel: 'phone', value: sender }
+        : null;
+  const matches = identity
+    ? await tx.contact.findMany({
+        where: {
+          deletedAt: null,
+          identities: { some: { ...identity, deletedAt: null } },
+        },
+        take: 20,
+        select: { id: true, branchId: true, mergedIntoId: true },
+      })
+    : [];
+  // A merged file stands for the one it went into.
+  const people = new Map(matches.map((m) => [m.mergedIntoId ?? m.id, m.branchId]));
+  const [person] = [...people];
+  const contactId = people.size === 1 && person?.[1] === connection.branchId ? person[0] : null;
+  return tx.conversation.create({
+    data: {
+      businessId,
+      connectionId: connection.id,
+      sender,
+      contactId,
+      branchId: connection.branchId,
+      ownerId: await personOnDuty(s, connection),
+      name: name || sender,
+    },
+  });
+}
 export async function processReceipt(s: TenantScope, connectionId: string, expected?: string) {
   system(s, connectionId);
   await lockBusiness(s);
@@ -177,27 +233,50 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
   if (!event || event.eventId !== row.eventId) throw new AppError('not_found');
   const { sender, content, messageId } = event;
   const now = await databaseNow(tx);
+  const isButton = messageId.startsWith('button:');
+  const hasShop = await isShopOpen(s, connection);
+  const isOfShop =
+    hasShop && content.type === 'text' && isButton && content.body.startsWith(SHOP_BUTTON);
   if (
     connection.medium === 'telegram' &&
     content.type === 'text' &&
-    (content.body.startsWith('/start ') || messageId.startsWith('button:'))
+    (content.body.startsWith('/start ') || isButton) &&
+    !isOfShop
   ) {
     // A refused button, for example during an emergency stop, must not hold back the messages of the
     // customers behind it. What it had begun is taken back; the receipt is done.
-    await tx.$executeRaw`savepoint bot_command`;
-    let accepted = false;
-    try {
-      accepted = await botCommand(
-        s,
-        connectionId,
-        sender,
-        content.body,
-        messageId.startsWith('button:'),
-      );
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      await tx.$executeRaw`rollback to savepoint bot_command`;
+    const accepted = await orTakeBack(s, () =>
+      botCommand(s, connectionId, sender, content.body, isButton),
+    );
+    // A link to the bot can carry a word of its own. For a buyer it opens the shop.
+    if (accepted || isButton || !hasShop) {
+      await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
+      await writeAudit(s, {
+        action: 'inbox.process',
+        targetType: 'ChannelReceipt',
+        targetId: id,
+        after: { accepted },
+      });
+      return id;
     }
+  }
+  const thread =
+    (await tx.conversation.findFirst({ where: { connectionId, sender } })) ??
+    (await newThread(s, connection, sender, event.name));
+  const conversationId = thread.id,
+    dedupe = 'in:' + messageId;
+  // The receipt knows a repeated event, so a button needs no message of its own in the inbox.
+  if (isOfShop) {
+    const accepted =
+      !thread.deletedAt &&
+      !thread.optedOut &&
+      !thread.humanOnly &&
+      (await orTakeBack(s, () =>
+        shopTurn(s, thread, { kind: 'button', body: content.body }, messageId),
+      ));
+    if (!accepted && thread.humanOnly && !thread.optedOut)
+      await notifyAndRespond(s, { ...thread, awaySent: true }, connection.medium, now, false);
+    await tx.conversation.update({ where: { id: conversationId }, data: { lastInbound: now } });
     await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
     await writeAudit(s, {
       action: 'inbox.process',
@@ -205,49 +284,14 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
       targetId: id,
       after: { accepted },
     });
-    return id;
+    return conversationId;
   }
-  let thread = await tx.conversation.findFirst({ where: { connectionId, sender } });
-  if (!thread) {
-    // Only a verified provider sender can supply an identity. A web visitor's label is never proof.
-    const medium = connection.medium;
-    const identity =
-      medium === 'telegram'
-        ? { channel: 'telegram', value: sender }
-        : medium === 'sms' && /^\+[1-9]\d{7,14}$/.test(sender)
-          ? { channel: 'phone', value: sender }
-          : null;
-    const matches = identity
-      ? await tx.contact.findMany({
-          where: {
-            deletedAt: null,
-            identities: { some: { ...identity, deletedAt: null } },
-          },
-          take: 20,
-          select: { id: true, branchId: true, mergedIntoId: true },
-        })
-      : [];
-    // A merged file stands for the one it went into.
-    const people = new Map(matches.map((m) => [m.mergedIntoId ?? m.id, m.branchId]));
-    const [person] = [...people];
-    const contactId = people.size === 1 && person?.[1] === connection.branchId ? person[0] : null;
-    thread = await tx.conversation.create({
-      data: {
-        businessId,
-        connectionId,
-        sender,
-        contactId,
-        branchId: connection.branchId,
-        ownerId: await personOnDuty(s, connection),
-        name: event.name || sender,
-      },
-    });
-  }
-  const conversationId = thread.id,
-    dedupe = 'in:' + messageId;
   const exists = await tx.inboxMessage.count({ where: { conversationId, dedupe } });
   if (!exists && !thread.deletedAt) {
     const stop = content.type === 'text' && optedOutBy(content.body);
+    // Whoever has left the shop and presses "start" again wants its answers again. Advertising stays off.
+    const isBack =
+      hasShop && thread.optedOut && content.type === 'text' && /^\/start\b/.test(content.body);
     await tx.inboxMessage.create({
       data: {
         businessId,
@@ -260,28 +304,40 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
         providerId: messageId,
       },
     });
-    if (stop)
+    if (stop || isBack)
       await tx.channelConsent.createMany({
-        data: ['inquiry', 'marketing'].map((purpose) => ({
+        data: (stop ? ['inquiry', 'marketing'] : ['inquiry']).map((purpose) => ({
           businessId,
           conversationId,
           purpose,
-          status: 'withdrawn',
-          source: 'stop_keyword',
+          status: stop ? 'withdrawn' : 'granted',
+          source: stop ? 'stop_keyword' : 'start_command',
         })),
       });
-    const away = await notifyAndRespond(s, thread, connection.medium, now, stop);
+    const optedOut = stop || (thread.optedOut && !isBack);
     await tx.conversation.update({
       where: { id: conversationId },
       data: {
         version: { increment: 1 },
-        nextPosition: { increment: away ? 2 : 1 },
-        ...(away ? { awaySent: true } : {}),
+        nextPosition: { increment: 1 },
         lastInbound: now,
         state: 'open',
-        ...(stop ? { optedOut: true } : {}),
+        optedOut,
       },
     });
+    const incoming: Incoming =
+      content.type === 'text' ? { kind: 'text', body: content.body } : { kind: 'other' };
+    const isForShop =
+      hasShop &&
+      !optedOut &&
+      !thread.humanOnly &&
+      (await orTakeBack(s, () => shopTurn(s, thread, incoming, messageId)));
+    // What the shop has answered needs no person, and nobody is called for it.
+    if (!isForShop && (await notifyAndRespond(s, thread, connection.medium, now, stop)))
+      await tx.conversation.update({
+        where: { id: conversationId },
+        data: { awaySent: true, nextPosition: { increment: 1 } },
+      });
   }
   await tx.channelReceipt.update({ where: { id }, data: { processedAt: now } });
   await writeAudit(s, {

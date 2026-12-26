@@ -56,6 +56,18 @@ export function telegramInbound(raw: unknown) {
   return { ...base, messageId: String(msg.message_id), content };
 }
 
+/** Buttons beside each other. A long text gets a row of its own, because a phone would cut it. */
+function rows<B extends { text: string }>(buttons: readonly B[], columns: number): B[][] {
+  const all: B[][] = [];
+  const isLong = ({ text }: B) => text.length > 36 / columns;
+  for (const one of buttons) {
+    const last = all.at(-1);
+    if (last && last.length < columns && !isLong(one) && !isLong(last[0]!)) last.push(one);
+    else all.push([one]);
+  }
+  return all;
+}
+
 export function telegramRequest({ recipient, content }: Outgoing) {
   const common = { chat_id: recipient };
   if (content.type === 'text')
@@ -67,7 +79,9 @@ export function telegramRequest({ recipient, content }: Outgoing) {
         ...common,
         text: content.body,
         reply_markup: {
-          inline_keyboard: content.buttons.map((b) => [{ text: b.text, callback_data: b.value }]),
+          inline_keyboard: rows(content.buttons, content.columns ?? 1).map((row) =>
+            row.map((b) => ({ text: b.text, callback_data: b.value })),
+          ),
         },
       },
     };

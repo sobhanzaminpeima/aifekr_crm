@@ -10,7 +10,8 @@ import { startReading, startWork } from '@/lib/staff/work';
 import { onlyAllowed } from '@/lib/access/records';
 import { AppError } from '@/lib/errors';
 import { cleanText } from '@/lib/text/normalize';
-import { refusal, type Adapter, type Delivery, type Policy } from '.';
+import { SHOP_KEY } from '@/lib/shop/say';
+import { content as anyContent, refusal, type Adapter, type Delivery, type Policy } from '.';
 
 const text = z.string().max(4096).transform(cleanText).pipe(z.string().min(1));
 const input = z.strictObject({
@@ -161,14 +162,14 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
   }
   if (!item || item.status !== 'queued' || item.nextAttemptAt > now) return null;
   const policy: Policy = {
-    actor: item.dedupe === 'away' ? 'automation' : 'staff',
+    actor: item.dedupe === 'away' || item.dedupe.startsWith(SHOP_KEY) ? 'automation' : 'staff',
     purpose: 'inquiry',
     consent: 'unknown',
     optedOut: thread.optedOut,
     humanOnly: thread.humanOnly,
     lastInbound: thread.lastInbound,
   };
-  const content = z.strictObject({ type: z.literal('text'), body: text }).parse(item.content);
+  const content = anyContent.parse(item.content);
   const blocked = refusal(adapter.capabilities, policy, content.type, now);
   const status = blocked ? 'cancelled' : 'sending';
   const row = await tx.inboxMessage.update({

@@ -133,7 +133,7 @@ export const support = {
   },
   /** One for each action in the log of a business. A test finds the codes in the source. */
   actions: {
-    shop: { setting: 'تنظیمات فروشگاه عوض شد' },
+    shop: { setting: 'تنظیمات فروشگاه عوض شد', channel: 'فروشگاه تلگرام باز یا بسته شد' },
     product: {
       create: 'کالا ثبت شد',
       update: 'مشخصات کالا عوض شد',

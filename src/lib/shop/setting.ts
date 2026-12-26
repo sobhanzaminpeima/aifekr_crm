@@ -85,3 +85,21 @@ export const shippingFor = (
   goods: bigint,
   { shippingFee, freeShippingFrom }: { shippingFee: bigint; freeShippingFrom: bigint | null },
 ): bigint => (freeShippingFrom !== null && goods >= freeShippingFrom ? 0n : shippingFee);
+
+const channel = z.strictObject({ id: z.uuid(), isOn: z.boolean() });
+/** Opens or closes the shop in one bot. The bot itself stays connected, for its messages. */
+export async function switchShop(scope: TenantScope, raw: z.input<typeof channel>) {
+  await begin(scope, 'channel.connect');
+  const { id, isOn } = channel.parse(raw);
+  const { count } = await scope.tx.channelConnection.updateMany({
+    where: { id, medium: 'telegram', deletedAt: null, shopOn: !isOn },
+    data: { shopOn: isOn },
+  });
+  if (!count) return;
+  await writeAudit(scope, {
+    action: 'shop.channel',
+    targetType: 'ChannelConnection',
+    targetId: id,
+    after: { isOn },
+  });
+}

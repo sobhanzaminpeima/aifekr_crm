@@ -134,7 +134,10 @@ export const support = {
     unnamed: 'without a name',
   },
   actions: {
-    shop: { setting: 'The settings of the shop were changed' },
+    shop: {
+      setting: 'The settings of the shop were changed',
+      channel: 'The shop in Telegram was opened or closed',
+    },
     product: {
       create: 'A product was added',
       update: 'The details of a product were changed',

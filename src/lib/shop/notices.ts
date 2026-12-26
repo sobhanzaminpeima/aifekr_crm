@@ -4,7 +4,7 @@ import { formatMoney } from '@/lib/money';
 import { localDigits } from '@/lib/text/digits';
 import { currencyOf } from './common';
 import type { Row } from './orders';
-import { say } from './say';
+import { ORDER_KEY, say } from './say';
 
 export type Notice = 'paid' | 'confirmed' | 'sent' | 'cancelled' | 'expired' | 'returned' | 'late';
 
@@ -52,6 +52,6 @@ export async function tellBuyer(scope: TenantScope, order: Row, notice: Notice):
         ],
       },
     ],
-    `${order.id}:${notice}:${order.version}`,
+    `${ORDER_KEY}${order.id}:${notice}:${order.version}`,
   );
 }

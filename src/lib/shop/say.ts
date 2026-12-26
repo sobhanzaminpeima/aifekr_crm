@@ -2,18 +2,23 @@ import { databaseNow, type TenantScope } from '@/lib/db';
 import type { Outgoing } from '@/lib/channels';
 
 export type Say = Outgoing['content'];
-/** How the messages of the shop are known in the inbox: written by the program, not by a colleague. */
+/**
+ * How an answer of the shop is known in the inbox: written by the program, so it is not sent when a
+ * person has taken over the conversation. News of an order is not an answer, and always arrives.
+ */
 export const SHOP_KEY = 'shop:';
+export const ORDER_KEY = 'order:';
 
 /**
  * Puts messages of the shop into a conversation, to be sent in this order. The caller holds the lock
- * of the business, as everybody who writes into a conversation does. The same key is said once.
+ * of the business, as everybody who writes into a conversation does. The same key is said once; it
+ * begins with one of the two words above.
  */
 export async function say(
   { tx, businessId }: TenantScope,
   conversationId: string,
   contents: readonly Say[],
-  key: string,
+  key: `${typeof SHOP_KEY | typeof ORDER_KEY}${string}`,
 ): Promise<boolean> {
   const thread = await tx.conversation.findFirst({
     where: { id: conversationId, deletedAt: null, connection: { enabled: true, deletedAt: null } },
@@ -27,7 +32,7 @@ export async function say(
       conversationId,
       position: thread.nextPosition + index,
       direction: 'out',
-      dedupe: `${SHOP_KEY}${key}:${index}`,
+      dedupe: `${key}:${index}`,
       content,
       status: 'queued',
       nextAttemptAt: now,

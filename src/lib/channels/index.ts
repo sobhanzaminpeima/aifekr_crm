@@ -51,7 +51,7 @@ export function permitsOrigin(origin: string | null, allowed: readonly string[])
 }
 const key = z.string().regex(/^[a-zA-Z0-9_.:@+-]{1,180}$/);
 const body = z.string().max(4096).transform(cleanText).pipe(z.string().min(1));
-const content = z.discriminatedUnion('type', [
+export const content = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('text'), body }),
   z.strictObject({ type: z.enum(['voice', 'photo', 'file']), file: key, body: body.optional() }),
   z.strictObject({
@@ -61,6 +61,8 @@ const content = z.discriminatedUnion('type', [
       .array(z.strictObject({ text: z.string().trim().min(1).max(64), value: key.max(64) }))
       .min(1)
       .max(8),
+    /** So many beside each other, where the texts are short. One without it. */
+    columns: z.int().min(1).max(3).optional(),
   }),
 ]);
 export const inbound = z.strictObject({
