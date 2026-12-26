@@ -29,6 +29,14 @@ export default async function Cancel() {
   if (!billing.isRunning || sub?.cancelledAt) redirect(PLAN);
   const t = await getT();
   const isOver = !sub?.endsAt || sub.endsAt <= billing.now;
+  const paying = billing.invoices.some(
+    (one) =>
+      one.kind === 'plan' &&
+      one.status === 'open' &&
+      one.payments.some(
+        ({ status, askedAt }) => status === 'reported' || (status === 'started' && askedAt),
+      ),
+  );
   const canPause = sub?.status === 'active' && !!sub.price && sub.price.amount > 0n;
   return (
     <div className="grid max-w-prose min-w-0 gap-8">
@@ -50,6 +58,7 @@ export default async function Cancel() {
               })}
         </p>
         <p>{t('billing.leave.keeps')}</p>
+        {paying && <p>{t('billing.leave.paying')}</p>}
         <p>
           {t('billing.leave.exports')}{' '}
           <TextLink href="/app/pilot/data">{t('billing.leave.export')}</TextLink>

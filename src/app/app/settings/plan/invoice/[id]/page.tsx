@@ -15,7 +15,7 @@ import { orNothing } from '../../../../invoices/parts';
 import { Head } from '../../../../products/parts';
 import { Blocked } from '../../../blocked';
 import { look } from '../../../work';
-import { askBank, payOnline, transfer } from '../../actions';
+import { askBank, payOnline, takeBack, transfer } from '../../actions';
 import { currencyOf, nameOf, StateBadge, Sum, titleOf } from '../../parts';
 import { PLAN } from '../../work';
 
@@ -34,7 +34,7 @@ export default async function PlatformInvoicePage({ params }: { params: Promise<
   const day = (at: Date) => formatDay(dayIn(at, place.zone), t.locale, undefined, place.calendar);
   const sum = (amount: bigint) => <Sum amount={amount} currency={invoice.currency} t={t} />;
   const row = 'flex flex-wrap justify-between gap-3 py-2';
-  const reported = invoice.payments.some(({ status }) => status === 'reported');
+  const reported = invoice.payments.find(({ status }) => status === 'reported');
   const asked = invoice.payments.find(({ status, askedAt }) => status === 'started' && askedAt);
   const isOpen = invoice.status === 'open' && invoice.dueAt > now;
   const canPay = mayPay && isOpen && !reported && !asked;
@@ -110,7 +110,16 @@ export default async function PlatformInvoicePage({ params }: { params: Promise<
         </div>
       )}
       {invoice.kind === 'refund' && <p>{t('billing.invoice.refundText')}</p>}
-      {reported && <p role="status">{t('billing.pay.reported')}</p>}
+      {reported && (
+        <div className="grid justify-items-start gap-3" role="status">
+          <p>{t('billing.pay.reported')}</p>
+          {mayPay && (
+            <Form action={takeBack.bind(null, business, reported.id)}>
+              <SubmitButton variant="secondary">{t('billing.pay.takeBack')}</SubmitButton>
+            </Form>
+          )}
+        </div>
+      )}
       {asked && (
         <div className="grid justify-items-start gap-3" role="status">
           <p>{t('billing.pay.waits')}</p>

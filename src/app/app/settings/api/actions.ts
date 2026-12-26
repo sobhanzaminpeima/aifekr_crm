@@ -5,7 +5,7 @@ import { requireProof } from '@/lib/accounts/proof';
 import { requireMember } from '@/lib/accounts/server';
 import { createKey, revokeKey } from '@/lib/api/keys';
 import type { Scope } from '@/lib/api/scopes';
-import { addEndpoint, changeEndpoint, resendDelivery } from '@/lib/api/webhooks';
+import { addEndpoint, changeEndpoint, resendAll, resendDelivery } from '@/lib/api/webhooks';
 import type { TenantScope } from '@/lib/db';
 import type { EventType } from '@/lib/events';
 import { notFound } from 'next/navigation';
@@ -67,6 +67,9 @@ export async function changeHook(
   change: { id: string; version: number; to: 'on' | 'off' | 'delete' },
 ) {
   return shopWork(business, (s) => changeEndpoint(s, change));
+}
+export async function sendAllAgain(business: string, id: string) {
+  return shopWork(business, async (s) => void (await resendAll(s, id)));
 }
 export async function sendAgain(business: string, id: string) {
   return shopWork(business, async (s) => void (await resendDelivery(s, id)));

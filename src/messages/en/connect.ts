@@ -86,6 +86,8 @@ export const connect: Shape<typeof fa> = {
     },
     next: 'Next',
     resend: 'Send again',
+    missed: 'Not arrived: {count}',
+    resendAll: 'Send all again',
     resendOf: 'Send again: {event}',
   },
   help: {
@@ -109,7 +111,7 @@ export const connect: Shape<typeof fa> = {
       'A list has at most 100 rows, the oldest first. If next is not empty, put it into after for the next page. With an id at the end of the address you get one row.',
     write: 'Adding',
     writeText:
-      'Every addition needs an Idempotency-Key of 8 to 100 Latin characters. If no answer came, send the same request with the same key again: it is saved once. The same key with other content gets a 409.',
+      'Every addition needs an Idempotency-Key of 8 to 100 Latin characters. If no answer came, send the same request with the same key again within 24 hours: it is saved once. The same key with other content gets a 409.',
     writeOrder: 'An order is saved as a draft, and a person places it in the program.',
     test: 'Test mode',
     testText:
@@ -137,7 +139,7 @@ export const connect: Shape<typeof fa> = {
     twice:
       'An event may arrive twice. Keep x-crm-delivery and drop what you have seen. The order is not promised.',
     retry:
-      'Without a good answer we try again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours, 24 hours and 24 hours. Then the address is switched off and you are told. What did not arrive stays on the page and can be sent again by hand.',
+      'Without a good answer we try again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours, 24 hours and 24 hours. Then the address is switched off and you are told. For 30 more days we write down what it misses. After you have switched it on again, one button on the page sends everything that did not arrive, up to 500 at a time.',
     verify: 'Checking the signature',
     verifyText:
       'x-crm-signature has a time and a signature: HMAC-SHA256 of the time, a dot and the raw body, with the secret of the address. Check the raw text before reading the JSON, and refuse what is older than 5 minutes.',

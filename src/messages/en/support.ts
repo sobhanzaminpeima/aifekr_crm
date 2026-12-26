@@ -255,6 +255,7 @@ export const support = {
       trial: 'A trial began',
       seat: 'The member with full access was changed',
       transfer: 'A bank transfer was reported',
+      transfer_back: 'The report of a bank transfer was taken back',
       state: 'The state of the subscription changed',
       dispute: 'A charged credit was disputed',
     },

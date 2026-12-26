@@ -2,7 +2,7 @@ import type { Client } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { decide, execute, setPolicy } from '@/lib/agents/actions';
 import { charge, refund } from '@/lib/agents/charge';
-import { claim, settle } from '@/lib/channels/delivery';
+import { claim, reply, settle } from '@/lib/channels/delivery';
 import { FOLLOW_KEY } from '@/lib/channels/follow';
 import { connectChannel } from '@/lib/channels/receipts';
 import type { Adapter } from '@/lib/channels';
@@ -190,6 +190,90 @@ it('it keeps to the cap, the consent, the night and a new message of the custome
   );
   const [, open] = await slips();
   await expect(run((s) => execute(s, open!.id, open!.digest))).rejects.toThrow('outreach.consent');
+});
+
+/** Another chat of the same customer, where we were the last to write. */
+async function secondChat(office: Awaited<ReturnType<typeof fixture>>, contactId: string) {
+  const { system, businessId, thread } = office;
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000);
+  return system(async ({ tx }) => {
+    const { id } = await tx.conversation.create({
+      data: {
+        businessId,
+        connectionId: thread.connectionId,
+        sender: '1002',
+        name: 'مشتری نمونه',
+        contactId,
+        branchId: thread.branchId,
+        ownerId: thread.ownerId,
+        lastInbound: ago(12),
+        nextPosition: 2,
+      },
+    });
+    await tx.inboxMessage.create({
+      data: {
+        businessId,
+        conversationId: id,
+        direction: 'out',
+        position: 1,
+        createdAt: ago(10),
+        dedupe: 'b',
+        content: { type: 'text', body: 'x' },
+        status: 'sent',
+      },
+    });
+    return id;
+  });
+}
+
+it('a customer with two chats is one customer: one line a week, and one "stop" for all', async () => {
+  const office = await fixture();
+  const { run, system, slips, accept, out, thread: chat, businessId } = office;
+  const other = await secondChat(office, chat.contactId!);
+  await start(office, 'followup');
+  await system(followupDay);
+  const [first, ...rest] = await slips();
+  expect(rest).toHaveLength(0);
+  await accept(first!);
+  expect(await out()).toHaveLength(1);
+  const { propose } = await import('@/lib/agents/actions');
+  const ask = (conversationId: string) =>
+    run((s) =>
+      propose(s, {
+        agent: 'followup',
+        eventKey: crypto.randomUUID(),
+        reason: 'x',
+        source: 'x',
+        payload: { tool: 'message', conversationId, body: 'x' },
+      }),
+    );
+  await expect(accept(await ask(other))).rejects.toThrow('outreach.often');
+
+  // "Stop" in the other chat, while the line still waits here.
+  await inBusiness(owner, businessId, () =>
+    owner.query(`update "Conversation" set "optedOut" = true where id = $1`, [other]),
+  );
+  expect(await system((s) => claim(s, chat.id, telegram), chat.id)).toBeNull();
+  expect((await out())[0]!.status).toBe('cancelled');
+  await expect(accept(await ask(chat.id))).rejects.toThrow('outreach.consent');
+  const { openChat } = await import('@/lib/automation/run');
+  expect(await run((s) => openChat(s, chat.contactId!))).toBeNull();
+});
+
+it('a line that waits for the morning keeps no answer back', async () => {
+  const office = await fixture();
+  const { run, system, slips, accept, thread: chat } = office;
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', timeZone: 'Asia/Tehran' }).format(),
+  );
+  await start(office, 'followup', { quietFrom: (hour + 23) % 24, quietUntil: (hour + 3) % 24 });
+  await system(followupDay);
+  await accept((await slips())[0]!);
+  const answer = await run((s) =>
+    reply(s, { conversationId: chat.id, body: 'سلام', nonce: crypto.randomUUID() }),
+  );
+  const job = await system((s) => claim(s, chat.id, telegram), chat.id);
+  expect(job!.message.id).toBe(answer);
 });
 
 it('without a credit, or when it is stopped, nothing is suggested or sent', async () => {

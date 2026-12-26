@@ -11,6 +11,8 @@ export const security = {
       'The plan of “{business}” is over and not paid. Everything works until the grace period ends.',
     plan_ended: 'The plan of “{business}” has ended and the free plan began. No data was deleted.',
     plan_trial_over: 'The trial of “{business}” is over. Your data is still there.',
+    plan_wish_gone:
+      'The plan “{plan}” that you chose for later is not sold any more. “{business}” keeps its present plan. You can choose another one.',
     plan_paused: 'The plan of “{business}” is paused.',
     plan_pause_over: 'The pause of “{business}” is over.',
     automation_stopped:

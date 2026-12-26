@@ -11,7 +11,7 @@ import { onlyAllowed } from '@/lib/access/records';
 import { AppError } from '@/lib/errors';
 import { cleanText } from '@/lib/text/normalize';
 import { refund } from '@/lib/agents/charge';
-import { FOLLOW_KEY, slipOf } from './follow';
+import { FOLLOW_KEY, refusesUnasked, slipOf } from './follow';
 import { SHOP_KEY } from '@/lib/shop/say';
 import { content as anyContent, refusal, type Adapter, type Delivery, type Policy } from '.';
 
@@ -144,16 +144,22 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
     where: { id: conversationId, deletedAt: null, connection: { enabled: true, deletedAt: null } },
   });
   if (!thread) return null;
+  const now = await databaseNow(tx);
   const item = await tx.inboxMessage.findFirst({
     where: {
       conversationId,
       direction: 'out',
       deletedAt: null,
       status: { notIn: ['sent', 'cancelled'] },
+      // One that waits for the morning keeps no answer back.
+      NOT: {
+        status: 'queued',
+        dedupe: { startsWith: FOLLOW_KEY },
+        nextAttemptAt: { gt: now },
+      },
     },
     orderBy: { position: 'asc' },
   });
-  const now = await databaseNow(tx);
   // Its worker died. Nobody knows whether the message arrived, so a person decides: resend().
   if (item?.status === 'sending' && item.updatedAt.getTime() < now.getTime() - LEASE_MS) {
     await tx.inboxMessage.update({
@@ -179,7 +185,8 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
       item.dedupe === 'away' || item.dedupe.startsWith(SHOP_KEY) || slip ? 'automation' : 'staff',
     purpose: 'inquiry',
     consent: 'unknown',
-    optedOut: thread.optedOut,
+    // Whoever said no in another chat said it for this one too.
+    optedOut: thread.optedOut || (slip !== null && (await refusesUnasked(s, conversationId))),
     humanOnly: thread.humanOnly,
     lastInbound: thread.lastInbound,
   };

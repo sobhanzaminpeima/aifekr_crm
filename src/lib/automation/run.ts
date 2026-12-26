@@ -18,6 +18,7 @@ import {
 } from '@/lib/events';
 import { enqueue } from '@/lib/outbox';
 import { ownersOf } from '@/lib/pilot/owners';
+import { refusesUnasked } from '@/lib/channels/follow';
 import { requireOpenCustomer } from '@/lib/plans/limits';
 import { startReading } from '@/lib/staff/work';
 import { factsOf, fill, holds, type Facts } from './facts';
@@ -307,7 +308,8 @@ export async function openChat(
     orderBy: { lastInbound: 'desc' },
     select: { id: true },
   });
-  return row?.id ?? null;
+  // Whoever said "stop" in one chat is not written to in another.
+  return row && !(await refusesUnasked(s, row.id)) ? row.id : null;
 }
 
 const MOST_TAGS = 20;

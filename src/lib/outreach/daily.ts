@@ -2,6 +2,7 @@ import { accessOf, allows } from '@/lib/access';
 import { limitTo } from '@/lib/access/records';
 import { propose } from '@/lib/agents/actions';
 import { hasCredit, balanceOf, openMonth } from '@/lib/billing/wallet';
+import { chatsOfCustomer, refusesUnasked } from '@/lib/channels/follow';
 import { modulesOn } from '@/lib/business/modules';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
@@ -215,7 +216,7 @@ export async function silent(s: TenantScope, days: number) {
     const age = daysSince(now, last?.createdAt ?? null) ?? 0;
     // The word is with them. When it is with us, an answer is due and not a reminder.
     return last?.direction === 'out' && age >= days && row.contact
-      ? [{ id: row.id, customer: row.contact.name, lastId: last.id, days: age }]
+      ? [{ id: row.id, customer: row.contact.name, lastId: last.id, at: last.createdAt, days: age }]
       : [];
   });
 }
@@ -227,11 +228,16 @@ export async function followupDay(s: TenantScope): Promise<number> {
   const { scope, settings } = found;
   const { t, shop } = await wordsFor(s);
   let made = 0;
+  const asked = new Set<string>();
   for (const one of await silent(scope, settings.silentDays)) {
     if (made >= MOST) break;
     const eventKey = `silent:${one.lastId}`;
     if (await s.tx.agentRequest.count({ where: { eventKey } })) continue;
-    if (await chatOpens(s, one.id)) continue;
+    // One customer, one line: in the chat where they wrote last, and none when they have written since.
+    const chats = await chatsOfCustomer(s, one.id);
+    if (chats.some(({ id, lastInbound }) => asked.has(id) || (lastInbound && lastInbound > one.at)))
+      continue;
+    if ((await refusesUnasked(s, one.id)) || (await chatOpens(s, one.id))) continue;
     const text =
       settings.text || t('outreach.text', { customer: '{customer}', business: '{business}' });
     const isDone = await tried(() =>
@@ -253,7 +259,9 @@ export async function followupDay(s: TenantScope): Promise<number> {
         LIFE,
       ),
     );
-    if (isDone) made += 1;
+    if (!isDone) continue;
+    made += 1;
+    asked.add(one.id);
   }
   return made;
 }

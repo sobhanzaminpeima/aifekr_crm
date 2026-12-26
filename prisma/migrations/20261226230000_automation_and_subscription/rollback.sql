@@ -8,7 +8,7 @@ DROP TABLE "WebhookDelivery", "WebhookEndpoint", "ApiUse", "ApiKey", "Advice", "
 DROP FUNCTION check_platform_invoice(), check_platform_payment(), check_wallet(), platform_costs(timestamptz, timestamptz),
   api_key_of(text), wallet_month(text), billing_refund(uuid), billing_day(), end_plan(text), start_trial(uuid),
   take_number(), billing_settle(uuid, text), use_plan_invoice(uuid), swap_seat(uuid, uuid), fit_plan(),
-  billing_note(text, bigint, text), monthly_worth(uuid), billing_tenant(), billing_unused(),
+  billing_note(text, bigint, text), monthly_worth(uuid), billing_tenant(), billing_unused(timestamptz), payment_waits(uuid),
   billing_rule(text, integer), plan_limit(text), current_plan_id();
 
 -- The alerts that the platform can send, as before.

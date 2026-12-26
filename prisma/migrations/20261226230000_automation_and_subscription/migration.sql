@@ -671,15 +671,21 @@ CREATE FUNCTION billing_rule(p_name text, p_default integer) RETURNS integer LAN
 SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT (value->>p_name)::integer FROM "PlatformSetting" WHERE name = 'billing.rules'), p_default)
 $$;
--- What the paid and not yet used time is worth, at the start of this transaction.
-CREATE FUNCTION billing_unused() RETURNS bigint LANGUAGE sql STABLE
+-- What the paid and not yet used time is worth, at the start of this transaction or at another moment.
+CREATE FUNCTION billing_unused(p_at timestamptz DEFAULT now()) RETURNS bigint LANGUAGE sql STABLE
 SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(sum(floor(i.subtotal::numeric
-      * extract(epoch FROM i."periodEnd" - greatest(i."periodStart", now()))
+      * extract(epoch FROM i."periodEnd" - greatest(i."periodStart", p_at))
       / extract(epoch FROM i."periodEnd" - i."periodStart"))), 0)::bigint
   FROM "PlatformInvoice" i
   WHERE i."businessId" = nullif(current_setting('app.tenant_id', true), '')::uuid
-    AND i.kind = 'plan' AND i.status = 'paid' AND i."endedAt" IS NULL AND i."periodEnd" > now()
+    AND i.kind = 'plan' AND i.status = 'paid' AND i."endedAt" IS NULL AND i."periodEnd" > p_at
+$$;
+-- The bank or a person of ours is looking for this money. Such an invoice stays payable.
+CREATE FUNCTION payment_waits(p_invoice uuid) RETURNS boolean LANGUAGE sql STABLE
+SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT EXISTS (SELECT FROM "PlatformPayment" WHERE "invoiceId" = p_invoice
+    AND (status = 'reported' OR (status = 'started' AND "askedAt" IS NOT NULL)))
 $$;
 
 -- ---------------------------------------------------------------- what the application may write
@@ -892,6 +898,11 @@ BEGIN
   SELECT * INTO STRICT i FROM public."PlatformInvoice" WHERE id = p."invoiceId" AND "businessId" = tenant FOR UPDATE;
   UPDATE public."PlatformPayment" SET status = 'verified', "verifiedAt" = clock_timestamp(), receipt = p_receipt,
     version = version + 1, "updatedAt" = now() WHERE id = p.id;
+  -- What the credit stood for was given back or used in another way meanwhile: this money is not enough.
+  IF i.status = 'open' AND i.credit > 0 AND i.credit > public.billing_unused(i."periodStart") THEN
+    UPDATE public."PlatformInvoice" SET status = 'void', version = version + 1, "updatedAt" = now() WHERE id = i.id;
+    i.status := 'void';
+  END IF;
   IF i.status <> 'open' THEN
     INSERT INTO public."PlatformInvoice" ("businessId", kind, status, key, title, buyer, subtotal, total, currency, "dueAt", "sourceId")
       VALUES (tenant, 'refund', 'due', 'back:' || p.id, i.title, i.buyer, p.amount, p.amount, p.currency, now(), i.id);
@@ -963,7 +974,7 @@ BEGIN
     "planPriceId" = CASE WHEN p_why = 'pause' THEN s."planPriceId" END
   WHERE "businessId" = tenant;
   UPDATE public."PlatformInvoice" SET status = 'void', version = version + 1, "updatedAt" = now()
-    WHERE "businessId" = tenant AND kind = 'plan' AND status = 'open';
+    WHERE "businessId" = tenant AND kind = 'plan' AND status = 'open' AND NOT public.payment_waits(id);
   PERFORM public.billing_note(p_why, worth, NULL);
   PERFORM public.fit_plan();
 END $$;
@@ -1004,19 +1015,29 @@ BEGIN
   RETURN NULL;
 END $$;
 
--- The money of a plan goes back within the days that the platform promises, once a year.
+-- The money of a plan goes back within the days that the platform promises, once a year: what was paid
+-- for it, what an earlier plan had left and was counted, and what is paid for the time after it.
 CREATE FUNCTION billing_refund(p_invoice uuid) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $$
-DECLARE tenant uuid := public.billing_tenant(); i public."PlatformInvoice"%ROWTYPE; made uuid;
+DECLARE tenant uuid := public.billing_tenant(); i public."PlatformInvoice"%ROWTYPE; made uuid; back bigint;
 BEGIN
   SELECT * INTO i FROM public."PlatformInvoice" WHERE id = p_invoice AND "businessId" = tenant AND kind = 'plan'
     AND status = 'paid' AND "endedAt" IS NULL AND "periodEnd" > now()
     AND "paidAt" > now() - make_interval(days => public.billing_rule('refundDays', 7)) FOR UPDATE;
   IF NOT FOUND OR EXISTS (SELECT FROM public."PlatformInvoice" WHERE "businessId" = tenant AND key LIKE 'refund:%'
-      AND "createdAt" > now() - interval '365 days') THEN RETURN NULL; END IF;
-  UPDATE public."PlatformInvoice" SET "endedAt" = now(), version = version + 1, "updatedAt" = now() WHERE id = i.id;
+      AND "createdAt" > now() - interval '365 days')
+    OR EXISTS (SELECT FROM public."PlatformInvoice" x WHERE x."businessId" = tenant AND x.kind = 'plan'
+      AND x.status = 'open' AND public.payment_waits(x.id)) THEN RETURN NULL; END IF;
+  -- An open order may count on this money.
+  UPDATE public."PlatformInvoice" SET status = 'void', version = version + 1, "updatedAt" = now()
+    WHERE "businessId" = tenant AND kind = 'plan' AND status = 'open';
+  WITH gone AS (
+    UPDATE public."PlatformInvoice" SET "endedAt" = now(), version = version + 1, "updatedAt" = now()
+    WHERE "businessId" = tenant AND kind = 'plan' AND status = 'paid' AND "endedAt" IS NULL
+      AND "periodStart" >= i."periodStart" RETURNING subtotal
+  ) SELECT sum(subtotal) INTO back FROM gone;
   INSERT INTO public."PlatformInvoice" ("businessId", kind, status, key, title, buyer, subtotal, total, currency, "dueAt", "sourceId")
-    VALUES (tenant, 'refund', 'due', 'refund:' || i.id, i.title, i.buyer, i.total, i.total, i.currency, now(), i.id)
+    VALUES (tenant, 'refund', 'due', 'refund:' || i.id, i.title, i.buyer, back, back, i.currency, now(), i.id)
     RETURNING id INTO made;
   IF i."periodStart" <= now() THEN PERFORM public.end_plan('refund'); END IF;
   RETURN made;
@@ -1030,6 +1051,7 @@ DECLARE
   most integer := public.plan_limit('credits');
   given bigint;
   rest bigint;
+  turns integer;
 BEGIN
   IF p_month !~ '^\d{4}-\d{2}$' OR EXISTS (SELECT FROM public."WalletEntry" WHERE "businessId" = tenant AND kind = 'included'
       AND split_part(key, ':', 2) > p_month)
@@ -1037,16 +1059,19 @@ BEGIN
       AND kind = 'included' AND "createdAt" > now() - interval '25 days' AND split_part(key, ':', 2) <> p_month) > 1
   THEN RAISE EXCEPTION 'not a new month' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT sum(units) INTO given FROM public."WalletEntry" WHERE "businessId" = tenant AND kind = 'included'
-    AND split_part(key, ':', 2) = p_month AND key NOT LIKE '%:even';
-  IF given IS NULL THEN
+    AND split_part(key, ':', 2) = p_month AND key NOT LIKE '%:even%';
+  SELECT count(*) INTO turns FROM public."WalletEntry" WHERE "businessId" = tenant
+    AND (key LIKE 'included:' || p_month || ':even%' OR key LIKE 'expired:' || p_month || '%');
+  -- Once a month, and once more when a plan without a limit gets one in the middle of the month.
+  IF given IS NULL AND (most IS NOT NULL OR turns = 0) THEN
     SELECT coalesce(sum(units), 0) INTO rest FROM public."WalletEntry" WHERE "businessId" = tenant AND bucket = 'included';
     -- A plan without a limit went below zero. That is no debt.
     IF rest < 0 THEN
       INSERT INTO public."WalletEntry" ("businessId", kind, bucket, units, key)
-        VALUES (tenant, 'included', 'included', -rest, 'included:' || p_month || ':even') ON CONFLICT DO NOTHING;
+        VALUES (tenant, 'included', 'included', -rest, 'included:' || p_month || ':even:' || turns);
     ELSIF rest > 0 THEN
       INSERT INTO public."WalletEntry" ("businessId", kind, bucket, units, key)
-        VALUES (tenant, 'expired', 'included', -rest, 'expired:' || p_month);
+        VALUES (tenant, 'expired', 'included', -rest, 'expired:' || p_month || ':' || turns);
     END IF;
   END IF;
   IF most > coalesce(given, 0) THEN
@@ -1099,10 +1124,12 @@ $$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM crm_definer;
 
-REVOKE ALL ON FUNCTION current_plan_id(), plan_limit(text), billing_rule(text, integer), billing_unused(),
+REVOKE ALL ON FUNCTION current_plan_id(), plan_limit(text), billing_rule(text, integer), billing_unused(timestamptz),
+  payment_waits(uuid),
   check_platform_invoice(), check_platform_payment(), check_wallet() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION current_plan_id(), plan_limit(text), billing_rule(text, integer), billing_unused()
+GRANT EXECUTE ON FUNCTION current_plan_id(), plan_limit(text), billing_rule(text, integer), billing_unused(timestamptz)
   TO crm_app, crm_platform, crm_definer;
+GRANT EXECUTE ON FUNCTION payment_waits(uuid) TO crm_definer;
 SET ROLE crm_definer;
 REVOKE ALL ON FUNCTION billing_tenant(), monthly_worth(uuid), billing_note(text, bigint, text), fit_plan(),
   swap_seat(uuid, uuid), use_plan_invoice(uuid), billing_settle(uuid, text), take_number(), start_trial(uuid),
@@ -1110,5 +1137,7 @@ REVOKE ALL ON FUNCTION billing_tenant(), monthly_worth(uuid), billing_note(text,
   platform_costs(timestamptz, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION swap_seat(uuid, uuid), billing_settle(uuid, text), start_trial(uuid), billing_day(),
   billing_refund(uuid), wallet_month(text), api_key_of(text) TO crm_app;
+-- Whoever has more people or automations than the plan allows gets fewer of them, never more.
+GRANT EXECUTE ON FUNCTION fit_plan() TO crm_app;
 GRANT EXECUTE ON FUNCTION fit_plan(), billing_settle(uuid, text), platform_costs(timestamptz, timestamptz) TO crm_platform;
 RESET ROLE;

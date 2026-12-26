@@ -53,7 +53,7 @@ export async function announce(
     select exists (select from "Automation" where "businessId" = ${s.businessId}::uuid
         and status = 'on' and trigger = ${type} and "deletedAt" is null)
       or exists (select from "WebhookEndpoint" where "businessId" = ${s.businessId}::uuid
-        and enabled and "deletedAt" is null and ${type} = any(events)) as yes`;
+        and (enabled or "offReason" = 'failing') and "deletedAt" is null and ${type} = any(events)) as yes`;
   if (!found.yes) return;
   const key = `${type}:${id}:${once}`;
   await enqueue(s, {

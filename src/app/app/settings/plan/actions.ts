@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import type { FormResult } from '@/components/ui/form';
 import { answerOwnTest, OWN_TEST } from '@/lib/billing/bank';
-import { checkVisit, goToBank, reportTransfer } from '@/lib/billing/pay';
+import { checkVisit, goToBank, reportTransfer, withdrawTransfer } from '@/lib/billing/pay';
 import {
   buyItem,
   cancelPlan,
@@ -71,6 +71,9 @@ export async function transfer(business: string, invoiceId: string, data: FormDa
   return act(business, (s) =>
     reportTransfer(s, { invoiceId, code: read.text('code'), note: read.text('note') }),
   );
+}
+export async function takeBack(business: string, id: string) {
+  return act(business, (s) => withdrawTransfer(s, id));
 }
 export async function object(business: string, creditId: string, data: FormData) {
   const read = reader(data);

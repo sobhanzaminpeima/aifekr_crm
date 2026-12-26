@@ -13,7 +13,7 @@ import { IdempotencyConflictError, runOnce } from '@/lib/idempotency';
 import { zoneOf } from '@/lib/pilot/journeys';
 import { limitOf } from '@/lib/plans/limits';
 import { createOrder } from '@/lib/shop/orders';
-import { dayIn } from '@/lib/time';
+import { addDays, dayIn, instantOf } from '@/lib/time';
 import { isKey } from './keys';
 import { MODULE_OF, PER_MINUTE, SCOPES, type Scope } from './scopes';
 
@@ -48,9 +48,14 @@ const STATUS: Record<string, number> = {
   'access.denied': 403,
   not_found: 404,
   'crm.conflict': 409,
-  'plan.api_day': 429,
 };
 
+/** The number of the day is used up. `wait`: seconds until the next day of the business. */
+class DayOver extends AppError {
+  constructor(readonly wait: number) {
+    super('plan.api_day');
+  }
+}
 /** Thrown to take back what a test key has done. */
 class Undo extends Error {
   constructor(readonly result: Answer) {
@@ -95,6 +100,8 @@ export async function answer(
       ? { ...result, headers: { ...result.headers, 'X-Test-Mode': 'true' } }
       : result;
   } catch (error) {
+    if (error instanceof DayOver)
+      return problem(429, error.code, { 'Retry-After': String(error.wait) });
     if (error instanceof AppError) return problem(STATUS[error.code] ?? 422, error.code);
     if (error instanceof IdempotencyConflictError) return problem(409, 'idempotency.other_request');
     if (error instanceof z.ZodError)
@@ -129,13 +136,18 @@ async function admit(s: TenantScope, keyId: string): Promise<Own> {
   const limit = await limitOf(s, 'api_calls');
   if (limit === 0) throw new AppError('plan.no_api');
   const now = await databaseNow(s.tx);
-  const day = new Date(dayIn(now, (await zoneOf(s)).zone));
+  const { zone } = await zoneOf(s);
+  const today = dayIn(now, zone);
+  const day = new Date(today);
   // One after the other, or many at the same moment would all still see room for one.
   if (limit !== null)
     await s.tx
       .$executeRaw`select pg_advisory_xact_lock(hashtextextended(${`api:${s.businessId}`}, 0))`;
   const { _sum } = await s.tx.apiUse.aggregate({ where: { day }, _sum: { count: true } });
-  if (limit !== null && (_sum.count ?? 0) >= limit) throw new AppError('plan.api_day');
+  if (limit !== null && (_sum.count ?? 0) >= limit) {
+    const over = instantOf(addDays(today, 1), '00:00', zone).getTime();
+    throw new DayOver(Math.max(1, Math.ceil((over - now.getTime()) / 1000)));
+  }
   await s.tx.apiUse.upsert({
     where: { businessId_day_keyId: { businessId: s.businessId, day, keyId } },
     create: { businessId: s.businessId, day, keyId, count: 1 },
@@ -247,7 +259,9 @@ const inputs = {
   tasks: z.strictObject({
     title: z.string().max(800),
     customerId: z.uuid(),
-    dueAt: z.iso.datetime({ offset: true }),
+    dueAt: z.iso
+      .datetime({ offset: true })
+      .refine((at) => Math.abs(new Date(at).getUTCFullYear() - 2050) <= 50),
   }),
   orders: z.strictObject({
     customerId: z.uuid(),

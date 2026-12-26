@@ -40,8 +40,8 @@ export async function takeUnit(s: TenantScope, creditId: string): Promise<void> 
     data: {
       businessId: s.businessId,
       kind: 'charge',
-      bucket:
-        balance.included > 0 || (balance.isOpen && balance.bought <= 0) ? 'included' : 'bought',
+      // Without a limit nothing that was bought is touched.
+      bucket: balance.isOpen || balance.included > 0 ? 'included' : 'bought',
       units: -1,
       key: `charge:${creditId}`,
       creditId,

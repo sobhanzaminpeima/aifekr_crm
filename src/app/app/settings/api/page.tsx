@@ -23,7 +23,7 @@ import type { MessageKey } from '@/lib/i18n/translate';
 import { formatNumber, localDigits } from '@/lib/text/digits';
 import { Blocked } from '../blocked';
 import { look } from '../work';
-import { addHook, addKey, changeHook, dropKey, sendAgain } from './actions';
+import { addHook, addKey, changeHook, dropKey, sendAgain, sendAllAgain } from './actions';
 import { SecretForm } from './secret-form';
 
 const TONES: Record<string, BadgeTone> = { waiting: 'info', sent: 'success', failed: 'danger' };
@@ -229,6 +229,22 @@ export default async function ApiPage() {
                       })}
                     />
                   </div>
+                  {hook._count.deliveries > 0 && (
+                    <div className="flex flex-wrap items-center gap-3 text-sm">
+                      <p>
+                        {t('connect.hooks.missed', {
+                          count: formatNumber(hook._count.deliveries, t.locale),
+                        })}
+                      </p>
+                      {hook.enabled && (
+                        <ActButton
+                          label={t('connect.hooks.resendAll')}
+                          fullLabel={`${t('connect.hooks.resendAll')}: ${host}`}
+                          action={sendAllAgain.bind(null, business, hook.id)}
+                        />
+                      )}
+                    </div>
+                  )}
                   <details>
                     <summary className={summary}>{t('connect.hooks.log')}</summary>
                     {hook.deliveries.length === 0 && (

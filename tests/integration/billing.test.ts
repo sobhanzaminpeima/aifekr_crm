@@ -4,7 +4,7 @@ import { openDatabase, Prisma, type Database, type TenantScope } from '@/lib/db'
 import { allows, accessOf } from '@/lib/access';
 import { recordOutcome, usage } from '@/lib/agents/ledger';
 import { answerOwnTest, ownBank, type OwnBank } from '@/lib/billing/bank';
-import { checkVisit, goToBank, recheck, reportTransfer } from '@/lib/billing/pay';
+import { checkVisit, goToBank, recheck, reportTransfer, withdrawTransfer } from '@/lib/billing/pay';
 import {
   billingOverview,
   buyItem,
@@ -24,7 +24,7 @@ import { balanceOf, dispute, giveBack, openMonth, walletLines } from '@/lib/bill
 import { createContact } from '@/lib/crm/contacts';
 import { createTask } from '@/lib/crm/tasks';
 import { currentPlan } from '@/lib/plans/current';
-import { limitOf } from '@/lib/plans/limits';
+import { fitPlan, limitOf, requireOpenCustomer } from '@/lib/plans/limits';
 import { connect, newBusinesses, urls } from '../support/database';
 import { inBusiness, newBranch, newMember, type NewMember } from '../support/members';
 
@@ -364,6 +364,153 @@ describe('the end of the paid time', () => {
   });
 });
 
+describe('money that is counted twice or not at all', () => {
+  /** A person of ours has seen the transfer. */
+  async function seen(businessId: string, paymentId: string) {
+    const platform = await connect('platform');
+    try {
+      await inBusiness(platform, businessId, () =>
+        platform.query(`select billing_settle($1, '12345678')`, [paymentId]),
+      );
+    } finally {
+      await platform.end();
+    }
+  }
+  const refundOf = (one: Awaited<ReturnType<typeof newCustomer>>) =>
+    one.run((s) => s.tx.platformInvoice.findFirstOrThrow({ where: { kind: 'refund' } }));
+
+  it('goes back once: an order that counted on it is void', async () => {
+    const one = await newCustomer();
+    await one.pay(await one.buy('basic', 'year'));
+    await one.change(goBack(-3));
+    const ahead = (await one.run(prepareRenewal))!;
+    await one.pay(ahead);
+    const upgrade = await one.buy('professional', 'year');
+    const visit = await one.visit(upgrade);
+    await one.run((s) => refundPlan(s, ahead));
+    await one.run((s) => answerOwnTest(s, visit, 'paid'));
+    expect(await checkVisit(one.run, one.bank, visit)).not.toBe('paid');
+    expect((await one.sub()).plan.code).toBe('basic');
+    expect((await one.sub()).status).toBe('active');
+    const paid = await one.run((s) =>
+      s.tx.platformInvoice.findUniqueOrThrow({ where: { id: ahead } }),
+    );
+    expect((await refundOf(one)).total).toBe(paid.total);
+    // The customer can still pay for the next period.
+    expect(await one.run(prepareRenewal)).not.toBeNull();
+  });
+
+  it('is not enough when the credit of the order is gone meanwhile', async () => {
+    const one = await newCustomer();
+    await one.pay(await one.buy('basic', 'year'));
+    const upgrade = await one.buy('professional', 'year');
+    await one.change(`update "PlatformInvoice" set "endedAt" = now() where status = 'paid'`);
+    expect((await one.pay(upgrade)).state).toBe('excess');
+    expect((await one.sub()).plan.code).toBe('basic');
+  });
+
+  it('goes back whole after an upgrade, with what the first plan had left', async () => {
+    const one = await newCustomer();
+    await one.pay(await one.buy('basic', 'year'));
+    const upgrade = await one.buy('professional', 'year');
+    await one.pay(upgrade);
+    const row = await one.run((s) =>
+      s.tx.platformInvoice.findUniqueOrThrow({ where: { id: upgrade } }),
+    );
+    expect(row.credit).toBeGreaterThan(0n);
+    const { refundable } = await one.run(billingOverview);
+    expect(refundable).toMatchObject({ amount: row.total + row.credit, isAhead: false });
+    await one.run((s) => refundPlan(s, upgrade));
+    expect((await refundOf(one)).total).toBe(row.total + row.credit);
+    expect((await one.run(currentPlan)).code).toBe('free');
+  });
+
+  it('that a person is looking for keeps its invoice when the plan ends', async () => {
+    const one = await newCustomer();
+    const { id } = await one.run((s) =>
+      s.tx.plan.findUniqueOrThrow({ where: { code: 'professional' } }),
+    );
+    await one.run((s) => startTrial(s, id));
+    const invoice = await one.buy('professional');
+    await one.run((s) => reportTransfer(s, { invoiceId: invoice, code: '12345678', note: '' }));
+    await one.change(goBack(0));
+    expect(await one.run(passTime)).toBe('trial_end');
+    const [payment] = await one.run((s) => s.tx.platformPayment.findMany());
+    await seen(one.businessId, payment!.id);
+    expect(await one.sub()).toMatchObject({ status: 'active', plan: { code: 'professional' } });
+  });
+
+  it('on its way stops nobody from leaving, and a wrong report can be taken back', async () => {
+    const one = await newCustomer();
+    await one.pay(await one.buy('basic'));
+    const upgrade = await one.buy('professional');
+    const report = () =>
+      one.run((s) => reportTransfer(s, { invoiceId: upgrade, code: '12345678', note: '' }));
+    await report();
+    const waiting = () =>
+      one.run((s) => s.tx.platformPayment.findFirstOrThrow({ where: { status: 'reported' } }));
+    const { id } = await waiting();
+    await one.run((s) => withdrawTransfer(s, id));
+    await expect(one.run((s) => withdrawTransfer(s, id))).rejects.toThrow('crm.conflict');
+    await report();
+    await one.run((s) => cancelPlan(s));
+    expect((await one.sub()).cancelledAt).not.toBeNull();
+    // It arrives after all: it goes back, and the cancellation stays.
+    await seen(one.businessId, (await waiting()).id);
+    expect((await one.sub()).cancelledAt).not.toBeNull();
+    expect((await refundOf(one)).status).toBe('due');
+  });
+
+  it('a wished plan that we do not sell any more leaves the present one', async () => {
+    const one = await newCustomer();
+    await one.pay(await one.buy('professional'));
+    await one.run(async (s) => choosePlan(s, await priceOf(s, 'basic')));
+    await one.change(goBack(-3));
+    const retire = (to: string) =>
+      owner.query(`update "Plan" set "retiredAt" = ${to} where code = 'basic'`);
+    await retire('now()');
+    try {
+      const renewal = (await one.run(prepareRenewal))!;
+      const row = await one.run((s) =>
+        s.tx.platformInvoice.findUniqueOrThrow({
+          where: { id: renewal },
+        }),
+      );
+      expect(row.planId).toBe((await one.sub()).planId);
+      expect((await one.sub()).plan.code).toBe('professional');
+      expect((await one.sub()).nextPriceId).toBeNull();
+    } finally {
+      await retire('null');
+    }
+  });
+
+  it('places and customers above the plan come free when others go', async () => {
+    const one = await newCustomer();
+    await one.change(
+      `insert into "SubscriptionLimit" ("businessId", name, value) values ($1, 'users', 2)`,
+    );
+    const first = await one.member({ role: 'manager' });
+    const second = await one.member({ role: 'manager' });
+    await one.run(fitPlan);
+    expect((await one.as(second, accessOf))!.viewOnly).toBe(true);
+    await one.change(`update "Membership" set status = 'inactive' where "userId" = '${first}'`);
+    await one.run(fitPlan);
+    expect((await one.as(second, accessOf))!.viewOnly).toBe(false);
+
+    const make = (name: string) =>
+      one.run((s) => createContact(s, { name, branchId: one.branchId }));
+    const rows = [await make('a'), await make('b'), await make('c')];
+    await one.change(
+      `insert into "SubscriptionLimit" ("businessId", name, value) values ($1, 'customers', 2)`,
+    );
+    await one.run(fitPlan);
+    const open = (id: string) => one.run((s) => requireOpenCustomer(s, id));
+    await expect(open(rows[2]!.id)).rejects.toThrow('plan.customer_locked');
+    await one.change(`update "Contact" set "deletedAt" = now() where id = '${rows[0]!.id}'`);
+    await open(rows[2]!.id);
+  });
+});
+
 describe('the credits', () => {
   /** Charges one solved conversation. */
   async function solve(one: Awaited<ReturnType<typeof newCustomer>>) {
@@ -444,6 +591,29 @@ describe('the credits', () => {
     ).rejects.toThrow('billing.disputed');
     expect(await one.run((s) => giveBack(s, row.id))).toBe(true);
     expect(await one.run((s) => giveBack(s, row.id))).toBe(false);
+  });
+
+  it('without a cap touch nothing that was bought, and survive many reversals', async () => {
+    const one = await newCustomer();
+    const item = await one.run((s) =>
+      s.tx.saleItem.findFirstOrThrow({ where: { region: 'iran', units: 200 } }),
+    );
+    await one.pay((await one.run((s) => buyItem(s, item.id))).id);
+    await one.change(
+      `insert into "SubscriptionLimit" ("businessId", name, value) values ($1, 'credits', null)`,
+    );
+    const rows = [await solve(one), await solve(one), await solve(one)];
+    expect((await one.run(balanceOf)).bought).toBe(200);
+    const open = () => one.run((s) => s.tx.$queryRaw`select wallet_month('1499-01')::text`);
+    await open();
+    for (const { row } of rows) {
+      await one.run((s) => giveBack(s, row.id));
+      await open();
+    }
+    // The plan gets a cap in the middle of the month: it begins with its whole share.
+    await one.change(`delete from "SubscriptionLimit"`);
+    await open();
+    expect(await one.run(balanceOf)).toMatchObject({ included: 50, bought: 200 });
   });
 
   it('have no end where the plan has none, and that is no debt later', async () => {

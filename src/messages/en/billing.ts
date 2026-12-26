@@ -121,6 +121,7 @@ export const billing: Shape<typeof fa> = {
     waits:
       'A payment is on its way and the bank has not given a final answer. Please do not pay again.',
     look: 'Ask again',
+    takeBack: 'The number was wrong, take the report back',
     paidTitle: 'Paid',
     paidText: 'Thank you. Everything is ready.',
     excessText: 'This invoice was already paid. We send this payment back.',
@@ -140,6 +141,7 @@ export const billing: Shape<typeof fa> = {
     text: 'Until {day} everything works as now. Then the free plan starts and you pay nothing.',
     textNow: 'The free plan starts right now.',
     keeps: 'Customers, messages, orders and invoices stay where they are.',
+    paying: 'A payment is on its way. If you cancel now, we send it back when it arrives.',
     exports: 'You can export all of your data whenever you like.',
     export: 'Get an export',
     why: 'Tell us why, if you like (not needed)',
@@ -164,12 +166,15 @@ export const billing: Shape<typeof fa> = {
   refund: {
     title: 'Get your money back',
     text: {
-      one: 'Within {count} day of paying we return all of it, once a year. The plan ends at once.',
+      one: 'Within {count} day of paying we return all of it, once a year. If the plan has begun, it ends at once.',
       other:
-        'Within {count} days of paying we return all of it, once a year. The plan ends at once.',
+        'Within {count} days of paying we return all of it, once a year. If the plan has begun, it ends at once.',
     },
     do: 'Return my money',
     ask: 'End the subscription and return the money?',
+    amount: 'What goes back:',
+    askAhead: 'Return the money for the next period?',
+    ahead: 'Your present period goes on until its end.',
     done: 'Noted. The money goes back the way you paid.',
   },
   seats: {

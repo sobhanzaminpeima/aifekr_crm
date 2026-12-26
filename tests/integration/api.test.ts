@@ -9,6 +9,7 @@ import {
   deliver,
   endpoints,
   post,
+  resendAll,
   resendDelivery,
   RETRIES,
   verifies,
@@ -297,7 +298,16 @@ it('after three days it stops, says so, and can be sent again by hand', async ()
   const { id } = (await office.waiting())[0]!;
   const { calls, send, answers } = receiver();
   answers({ code: 500 });
+  /** So long ago the address stopped answering. */
+  const downFor = (hours: number) =>
+    inBusiness(owner, office.businessId, () =>
+      owner.query(
+        `update "WebhookEndpoint" set "failingSince" = now() - make_interval(hours => $1)`,
+        [hours],
+      ),
+    );
   for (let n = 0; n <= RETRIES.length; n += 1) {
+    if (n === RETRIES.length) await downFor(68);
     await office.go(id, send);
     await office.due();
   }
@@ -314,6 +324,74 @@ it('after three days it stops, says so, and can be sent again by hand', async ()
   answers({ code: 200 });
   await office.go(id, send);
   expect((await office.waiting())[0]).toMatchObject({ state: 'sent' });
+});
+
+it('what an address misses after it was switched off is kept, and goes out with one press', async () => {
+  const office = await hooked();
+  const off = (reason: string | null) =>
+    inBusiness(owner, office.businessId, () =>
+      owner.query(
+        `update "WebhookEndpoint" set enabled = false, "offReason" = $1,
+           "failingSince" = now() - interval '4 days'`,
+        [reason],
+      ),
+    );
+  // Whoever switches it off by hand wants nothing.
+  await off(null);
+  await office.happens();
+  await office.plan();
+  expect(await office.waiting()).toHaveLength(0);
+  await off('failing');
+  await office.happens();
+  await office.plan();
+  const missed = await office.waiting();
+  expect(missed.length).toBeGreaterThan(0);
+  expect(new Set(missed.map(({ state, problem }) => `${state} ${problem}`))).toEqual(
+    new Set(['failed off']),
+  );
+  const [endpoint] = await office.run(endpoints);
+  expect(endpoint!._count.deliveries).toBe(missed.length);
+  await expect(office.run((s) => resendAll(s, endpoint!.id))).rejects.toThrow('api.off');
+  await office.run((s) =>
+    changeEndpoint(s, { id: endpoint!.id, version: endpoint!.version, to: 'on' }),
+  );
+  expect(await office.run((s) => resendAll(s, endpoint!.id))).toBe(missed.length);
+  const { calls, send, answers } = receiver();
+  answers({ code: 200 });
+  for (const { id } of missed) await office.go(id, send);
+  expect(calls).toHaveLength(missed.length);
+  expect(await office.run((s) => resendAll(s, endpoint!.id))).toBe(0);
+});
+
+it('one event that fails to the end does not switch a working address off', async () => {
+  const office = await hooked();
+  await office.happens();
+  await office.plan();
+  const { id } = (await office.waiting())[0]!;
+  const { send, answers } = receiver();
+  answers({ code: 500 });
+  for (let n = 0; n <= RETRIES.length; n += 1) {
+    await office.go(id, send);
+    await office.due();
+  }
+  expect((await office.waiting())[0]).toMatchObject({ state: 'failed' });
+  expect((await office.run(endpoints))[0]).toMatchObject({ enabled: true });
+});
+
+it('says how long to wait for the next day, and refuses a day that does not exist', async () => {
+  const office = await newOffice(db, owner);
+  const { key } = await newKey(office, ['tasks.write']);
+  const wrong = await ask(key, 'POST', 'tasks', {
+    idempotencyKey: 'b'.repeat(8),
+    body: { title: 'x', customerId: office.contactId, dueAt: '0000-01-01T00:00:00Z' },
+  });
+  expect(wrong).toMatchObject({ status: 422, body: { error: { fields: ['dueAt'] } } });
+  await setLimit(office, 1);
+  const { status, headers } = await ask(key, 'GET', 'me');
+  expect(status).toBe(429);
+  const wait = Number(headers?.['Retry-After']);
+  expect(wait).toBeGreaterThan(0);
+  expect(wait).toBeLessThanOrEqual(86_400);
 });
 
 it('no address inside our network is ever called', async () => {

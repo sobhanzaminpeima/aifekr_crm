@@ -332,12 +332,20 @@ export default async function PlanPage({
           <p className="max-w-prose text-sm">
             {t('billing.refund.text', { count: billing.rules.refundDays })}
           </p>
+          <p>
+            {t('billing.refund.amount')}{' '}
+            <Sum amount={billing.refundable.amount} currency={billing.refundable.currency} t={t} />
+          </p>
           <div>
             <AskFirst
               variant="secondary"
               label={t('billing.refund.do')}
-              title={t('billing.refund.ask')}
-              text={t('billing.leave.textNow')}
+              title={t(
+                billing.refundable.isAhead ? 'billing.refund.askAhead' : 'billing.refund.ask',
+              )}
+              text={t(
+                billing.refundable.isAhead ? 'billing.refund.ahead' : 'billing.leave.textNow',
+              )}
               done={t('billing.refund.done')}
               action={moneyBack.bind(null, business, billing.refundable.id)}
             />

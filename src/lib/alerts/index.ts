@@ -17,6 +17,7 @@ export type Alerts = {
   plan_ended: { business: string };
   plan_trial_over: { business: string };
   plan_paused: { business: string };
+  plan_wish_gone: { business: string; plan: string };
   plan_pause_over: { business: string };
   morning: { due: string; open: string; queue: string; waiting: string };
   backup_created: Nothing;

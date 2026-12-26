@@ -61,6 +61,16 @@ export async function requireOpenCustomer(scope: TenantScope, contactId: string)
     where: { businessId: scope.businessId },
     select: { lastCustomerId: true },
   });
-  if (row?.lastCustomerId && contactId > row.lastCustomerId)
-    throw new AppError('plan.customer_locked');
+  if (!row?.lastCustomerId || contactId <= row.lastCustomerId) return;
+  // Counted again: when others were deleted since, there is room for this one.
+  const limit = await limitOf(scope, 'customers');
+  const before = await scope.tx.contact.count({
+    where: { deletedAt: null, mergedIntoId: null, id: { lt: contactId } },
+  });
+  if (limit !== null && before >= Math.max(limit, 1)) throw new AppError('plan.customer_locked');
+}
+
+/** Gives the places of the plan out again, after somebody has left or come back. */
+export async function fitPlan({ tx }: TenantScope): Promise<void> {
+  await tx.$queryRaw`select fit_plan()::text as done`;
 }

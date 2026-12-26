@@ -36,6 +36,13 @@ export const RETRIES = [
   24 * HOUR,
 ] as const;
 
+/** Shorter than all tries together. One late failure alone does not switch a working address off. */
+const DOWN_FOR = 60 * HOUR;
+/** After we have switched an address off, we still write down what it misses, for so long. */
+const KEEP_FOR = 30 * 24 * HOUR;
+/** So many go out again with one press. */
+export const RESEND_AT_ONCE = 500;
+
 const input = z.strictObject({
   url: z.string().max(500),
   events: z
@@ -113,6 +120,7 @@ export async function endpoints(s: TenantScope) {
       offReason: true,
       failingSince: true,
       version: true,
+      _count: { select: { deliveries: { where: { state: 'failed' } } } },
       deliveries: {
         orderBy: { id: 'desc' },
         take: 20,
@@ -157,13 +165,21 @@ export async function changeEndpoint(
 
 /** One delivery for each address that wants this event, also when the event arrives twice. */
 export async function planDeliveries(s: TenantScope, event: Happened): Promise<void> {
+  const now = await databaseNow(s.tx);
   const wanted = await s.tx.webhookEndpoint.findMany({
-    where: { enabled: true, deletedAt: null, events: { has: event.type } },
-    select: { id: true },
+    where: {
+      deletedAt: null,
+      events: { has: event.type },
+      OR: [
+        { enabled: true },
+        // Switched off by us: what it misses is kept, and somebody sends it later.
+        { offReason: 'failing', failingSince: { gt: new Date(now.getTime() - KEEP_FOR) } },
+      ],
+    },
+    select: { id: true, enabled: true },
   });
   if (!wanted.length || (await limitOf(s, 'api_calls')) === 0) return;
-  const now = await databaseNow(s.tx);
-  for (const { id: endpointId } of wanted) {
+  for (const { id: endpointId, enabled } of wanted) {
     const eventKey = event.key;
     if (await s.tx.webhookDelivery.count({ where: { endpointId, eventKey } })) continue;
     const id = crypto.randomUUID();
@@ -180,9 +196,10 @@ export async function planDeliveries(s: TenantScope, event: Happened): Promise<v
           createdAt: now.toISOString(),
           data: { id: event.id },
         }),
-        nextAt: now,
+        ...(enabled ? { nextAt: now } : { state: 'failed', problem: 'off' }),
       },
     });
+    if (!enabled) continue;
     await enqueue(s, { topic: DELIVERY_TOPIC, payload: { id }, idempotencyKey: `${id}:0` });
   }
 }
@@ -317,6 +334,7 @@ async function record(s: TenantScope, id: string, version: number, result: Sent)
   }
   // Three days without a good answer. What waits stays in the list and can be sent again by hand.
   if (!endpoint.enabled || !endpoint.failingSince) return;
+  if (now.getTime() - endpoint.failingSince.getTime() < DOWN_FOR) return;
   await tx.webhookEndpoint.update({
     where: { id: endpoint.id },
     data: { enabled: false, offReason: 'failing', version: { increment: 1 } },
@@ -335,6 +353,10 @@ export async function resendDelivery(s: TenantScope, id: string): Promise<void> 
   });
   if (!row) throw new AppError('not_found');
   if (!row.endpoint.enabled) throw new AppError('api.off');
+  await again(s, id);
+  await writeAudit(s, { action: 'webhook.resend', targetType: 'WebhookDelivery', targetId: id });
+}
+async function again(s: TenantScope, id: string): Promise<void> {
   const changed = await s.tx.webhookDelivery.update({
     where: { id },
     data: {
@@ -350,5 +372,29 @@ export async function resendDelivery(s: TenantScope, id: string): Promise<void> 
     payload: { id },
     idempotencyKey: `${id}:${changed.version}`,
   });
-  await writeAudit(s, { action: 'webhook.resend', targetType: 'WebhookDelivery', targetId: id });
+}
+
+/** Everything that did not arrive at this address, the oldest first. Returns how many go out now. */
+export async function resendAll(s: TenantScope, endpointId: string): Promise<number> {
+  await startWork(s, 'api_key.edit');
+  const endpoint = await s.tx.webhookEndpoint.findFirst({
+    where: { id: z.uuid().parse(endpointId), deletedAt: null },
+    select: { enabled: true },
+  });
+  if (!endpoint) throw new AppError('not_found');
+  if (!endpoint.enabled) throw new AppError('api.off');
+  const rows = await s.tx.webhookDelivery.findMany({
+    where: { endpointId, state: 'failed' },
+    orderBy: { createdAt: 'asc' },
+    take: RESEND_AT_ONCE,
+    select: { id: true },
+  });
+  for (const { id } of rows) await again(s, id);
+  await writeAudit(s, {
+    action: 'webhook.resend',
+    targetType: 'WebhookEndpoint',
+    targetId: endpointId,
+    after: { count: rows.length },
+  });
+  return rows.length;
 }

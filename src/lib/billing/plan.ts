@@ -59,6 +59,7 @@ async function offer(s: TenantScope, sub: Subscription, priceId: string) {
 }
 type Price = Awaited<ReturnType<typeof offer>>;
 
+/** Also what somebody is paying right now: that money then goes back by the database. */
 export const dropOpen = ({ tx }: TenantScope) =>
   tx.platformInvoice.updateMany({
     where: { kind: 'plan', status: 'open' },
@@ -243,7 +244,7 @@ export async function cancelPlan(s: TenantScope, raw: z.input<typeof leaveInput>
   const now = await moment(s);
   if (!isRunning(sub, now) || sub.plan.isDefault) throw new AppError('billing.nothing_to_end');
   if (sub.cancelledAt) throw new AppError('billing.already_cancelled');
-  await nothingOnItsWay(s);
+  // Money on its way stops nobody from leaving. It finds no open invoice and is given back.
   await dropOpen(s);
   await s.tx.subscription.updateMany({
     where: { businessId: s.businessId },
@@ -300,10 +301,11 @@ export async function pausePlan(s: TenantScope, months: number): Promise<void> {
   });
 }
 
-/** The money back, within the days that we promise. The plan ends at once. */
+/** The money back, within the days that we promise. A plan that has begun ends at once. */
 export async function refundPlan(s: TenantScope, invoiceId: string): Promise<void> {
   await startWork(s, 'subscription.change');
   if (!z.uuid().safeParse(invoiceId).success) throw new AppError('not_found');
+  await nothingOnItsWay(s);
   const [row] = await s.tx.$queryRaw<[{ id: string | null }]>`
     select billing_refund(${invoiceId}::uuid)::text as id`;
   if (!row.id) throw new AppError('billing.no_refund');
@@ -378,14 +380,26 @@ export async function prepareRenewal(s: TenantScope): Promise<string | null> {
   const key = `renew:${sub.endsAt.toISOString()}`;
   const there = await s.tx.platformInvoice.findMany({
     where: { kind: 'plan', OR: [{ key: { startsWith: key } }, { status: 'open' }] },
-    select: { status: true, key: true },
+    select: { status: true, key: true, endedAt: true },
   });
-  if (there.some(({ status }) => status === 'open' || status === 'paid')) return null;
-  const priceId = sub.nextPriceId ?? sub.price.id;
-  const price = await s.tx.planPrice.findUniqueOrThrow({
-    where: { id: priceId },
-    include: { plan: true },
-  });
+  // A paid one whose money went back does not count.
+  if (there.some(({ status, endedAt }) => status === 'open' || (status === 'paid' && !endedAt)))
+    return null;
+  const priceOf = (id: string) =>
+    s.tx.planPrice.findUniqueOrThrow({ where: { id }, include: { plan: true } });
+  let price = await priceOf(sub.nextPriceId ?? sub.price.id);
+  if (price.planId !== sub.planId && price.plan.retiredAt) {
+    // We do not sell the wished plan any more. The present one goes on, and the owner may choose.
+    await s.tx.subscription.updateMany({
+      where: { businessId: s.businessId },
+      data: { nextPriceId: null },
+    });
+    await tellOwners(s, 'plan_wish_gone', {
+      business: (await placeOfBusiness(s)).name,
+      plan: price.plan.nameFa,
+    });
+    price = await priceOf(sub.price.id);
+  }
   if (price.amount <= 0n) return null;
   const place = await placeOfBusiness(s);
   const invoice = await writeInvoice(s, await current(s, price), {
@@ -443,15 +457,24 @@ export async function billingOverview(s: TenantScope) {
       null,
     );
   const lastRefund = invoices.find((one) => one.kind === 'refund' && one.key.startsWith('refund:'));
-  const refundable = lastRefund
-    ? null
-    : (invoices.find(
-        (one) =>
-          one.kind === 'plan' &&
-          one.status === 'paid' &&
-          !one.endedAt &&
-          one.paidAt!.getTime() > now.getTime() - rules.refundDays * DAY,
-      ) ?? null);
+  const live = invoices.filter(
+    (one) => one.kind === 'plan' && one.status === 'paid' && !one.endedAt && one.periodEnd! > now,
+  );
+  const last = lastRefund
+    ? undefined
+    : live.find(({ paidAt }) => paidAt!.getTime() > now.getTime() - rules.refundDays * DAY);
+  const refundable = last
+    ? {
+        id: last.id,
+        currency: last.currency,
+        /** The same sum as in billing_refund(). */
+        amount: live
+          .filter(({ periodStart }) => periodStart! >= last.periodStart!)
+          .reduce((sum, { subtotal }) => sum + subtotal, 0n),
+        /** Only the time after this one: the plan goes on until its end. */
+        isAhead: last.periodStart! > now,
+      }
+    : null;
   return {
     sub,
     next,

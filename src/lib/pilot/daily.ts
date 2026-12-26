@@ -57,19 +57,24 @@ export async function planDaily(
 
 /** Everything of one business and one day. It can run again: each part knows what is done. */
 export async function runDaily(run: Transactions, store: Store, signal: AbortSignal) {
-  await run(async (s) => {
-    await passTime(s);
-    await prepareRenewal(s);
-    await openMonth(s);
-  });
-  await run(journeys);
-  await run(moneyDay);
-  await run(targetDay);
-  await run(salesDay);
-  await run(followupDay);
-  await run(adviserDay);
-  await run(dropImportLines);
-  await run(dropProductLines);
-  await dailyCopy(run, store, signal);
-  await dropExpired(run, store);
+  const parts: (() => Promise<unknown>)[] = [
+    ...[passTime, prepareRenewal, openMonth, journeys, moneyDay, targetDay, salesDay].map(
+      (part) => () => run<unknown>(part),
+    ),
+    ...[followupDay, adviserDay, dropImportLines, dropProductLines].map(
+      (part) => () => run<unknown>(part),
+    ),
+    () => dailyCopy(run, store, signal),
+    () => dropExpired(run, store),
+  ];
+  // One part that fails keeps back none of the others, such as the copy. The event is tried again.
+  const failed: unknown[] = [];
+  for (const part of parts)
+    try {
+      await part();
+    } catch (error) {
+      failed.push(error);
+      if (signal.aborted) break;
+    }
+  if (failed.length) throw failed[0];
 }

@@ -111,7 +111,6 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
     'end_support',
     'enter_support',
     'platform_account',
-    'fit_plan',
     'platform_costs',
     'platform_businesses',
     'platform_create_business',
@@ -147,7 +146,7 @@ it('crm_definer owns only the listed functions, and they are closed and fixed', 
   const copies = ['copy_report', 'copy_tick'];
   const expected = [
     ...app.map((name) => ({ name, may: ['crm_app', 'crm_definer'] })),
-    ...['billing_settle', 'record_error'].map((name) => ({
+    ...['billing_settle', 'fit_plan', 'record_error'].map((name) => ({
       name,
       may: ['crm_app', 'crm_definer', 'crm_platform'],
     })),

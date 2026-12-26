@@ -189,6 +189,22 @@ export async function tellPaid(s: TenantScope, id: string, what: 'paid' | 'exces
   });
 }
 
+/** A wrong number, or no transfer at all: the owner takes the report back and can pay again. */
+export async function withdrawTransfer(s: TenantScope, id: string): Promise<void> {
+  await startWork(s, 'subscription.change');
+  await lockBusiness(s);
+  const { count } = await s.tx.platformPayment.updateMany({
+    where: { id: z.uuid().parse(id), method: 'transfer', status: 'reported' },
+    data: { status: 'failed', version: { increment: 1 } },
+  });
+  if (!count) throw new AppError('crm.conflict');
+  await writeAudit(s, {
+    action: 'billing.transfer_back',
+    targetType: 'PlatformPayment',
+    targetId: id,
+  });
+}
+
 const transferInput = z.strictObject({ invoiceId: z.uuid(), code: z.string(), note: z.string() });
 /** The other way to pay: the owner tells us of a transfer, and a person of ours looks for it. */
 export async function reportTransfer(s: TenantScope, raw: z.input<typeof transferInput>) {
