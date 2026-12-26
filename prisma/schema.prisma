@@ -24,82 +24,97 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
-  moneySettingRows     MoneySetting[]
-  paymentAccountRows   PaymentAccount[]
-  invoiceSeriesRows    InvoiceSeries[]
-  moneyTemplateRows    MoneyTemplate[]
-  quoteRows            Quote[]
-  quoteVersionRows     QuoteVersion[]
-  invoiceRows          Invoice[]
-  invoiceLineRows      InvoiceLine[]
-  instalmentRows       Instalment[]
-  chequeRows           Cheque[]
-  contractRows         Contract[]
-  contractVersionRows  ContractVersion[]
-  depositRows          Deposit[]
-  moneyEventRows       MoneyEvent[]
-  paymentTryRows       PaymentTry[]
-  taxSubmissionRows    TaxSubmission[]
-  productCategoryRows  ProductCategory[]
-  taxRateRows          TaxRate[]
-  productRows          Product[]
-  productOptionRows    ProductOption[]
-  productVariantRows   ProductVariant[]
-  productImageRows     ProductImage[]
-  discountRows         Discount[]
-  warehouseRows        Warehouse[]
-  stockItemRows        StockItem[]
-  stockMovementRows    StockMovement[]
-  stockHoldRows        StockHold[]
-  shopSettingRows      ShopSetting[]
-  cartRows             Cart[]
-  cartLineRows         CartLine[]
-  orderRows            Order[]
-  orderLineRows        OrderLine[]
-  orderEventRows       OrderEvent[]
-  orderReturnRows      OrderReturn[]
-  orderReturnLineRows  OrderReturnLine[]
-  paymentRows          Payment[]
-  refundRows           Refund[]
-  productImportRows    ProductImport[]
-  productImportRowRows ProductImportRow[]
-  signals              BusinessSignal[]
-  copies               BusinessCopy[]
-  staffBotLinks        StaffBotLink[]
-  knowledgeEntrys      KnowledgeEntry[]
-  agentCredits         AgentCredit[]
-  agentRuns            AgentRun[]
-  agentRequests        AgentRequest[]
-  agentPolicys         AgentPolicy[]
-  channelConsents      ChannelConsent[]
-  inboxMessages        InboxMessage[]
-  conversations        Conversation[]
-  channelReceipts      ChannelReceipt[]
-  channelConnections   ChannelConnection[]
-  recordKinds          RecordKind[]
-  customerEntries      CustomerEntry[]
-  entryViews           EntryView[]
-  customerFiles        CustomerFile[]
-  customerWatches      ContactWatch[]
-  customerImportRows   ContactImportRow[]
-  customerImports      ContactImport[]
-  pipelineRows         Pipeline[]
-  pipelineStageRows    PipelineStage[]
-  dealRows             Deal[]
-  dealHistoryRows      DealHistory[]
-  taskRows             Task[]
-  contactActivities    ContactActivity[]
-  contacts             Contact[]
-  contactIdentities    ContactIdentity[]
-  id                   String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name                 String
+  automationRows        Automation[]
+  automationVersionRows AutomationVersion[]
+  automationRunRows     AutomationRun[]
+  savedReportRows       SavedReport[]
+  salesTargetRows       SalesTarget[]
+  adviceRows            Advice[]
+  apiKeyRows            ApiKey[]
+  apiUseRows            ApiUse[]
+  webhookEndpointRows   WebhookEndpoint[]
+  webhookDeliveryRows   WebhookDelivery[]
+  platformInvoiceRows   PlatformInvoice[]
+  platformPaymentRows   PlatformPayment[]
+  walletEntryRows       WalletEntry[]
+  creditDisputeRows     CreditDispute[]
+  subscriptionEventRows SubscriptionEvent[]
+  moneySettingRows      MoneySetting[]
+  paymentAccountRows    PaymentAccount[]
+  invoiceSeriesRows     InvoiceSeries[]
+  moneyTemplateRows     MoneyTemplate[]
+  quoteRows             Quote[]
+  quoteVersionRows      QuoteVersion[]
+  invoiceRows           Invoice[]
+  invoiceLineRows       InvoiceLine[]
+  instalmentRows        Instalment[]
+  chequeRows            Cheque[]
+  contractRows          Contract[]
+  contractVersionRows   ContractVersion[]
+  depositRows           Deposit[]
+  moneyEventRows        MoneyEvent[]
+  paymentTryRows        PaymentTry[]
+  taxSubmissionRows     TaxSubmission[]
+  productCategoryRows   ProductCategory[]
+  taxRateRows           TaxRate[]
+  productRows           Product[]
+  productOptionRows     ProductOption[]
+  productVariantRows    ProductVariant[]
+  productImageRows      ProductImage[]
+  discountRows          Discount[]
+  warehouseRows         Warehouse[]
+  stockItemRows         StockItem[]
+  stockMovementRows     StockMovement[]
+  stockHoldRows         StockHold[]
+  shopSettingRows       ShopSetting[]
+  cartRows              Cart[]
+  cartLineRows          CartLine[]
+  orderRows             Order[]
+  orderLineRows         OrderLine[]
+  orderEventRows        OrderEvent[]
+  orderReturnRows       OrderReturn[]
+  orderReturnLineRows   OrderReturnLine[]
+  paymentRows           Payment[]
+  refundRows            Refund[]
+  productImportRows     ProductImport[]
+  productImportRowRows  ProductImportRow[]
+  signals               BusinessSignal[]
+  copies                BusinessCopy[]
+  staffBotLinks         StaffBotLink[]
+  knowledgeEntrys       KnowledgeEntry[]
+  agentCredits          AgentCredit[]
+  agentRuns             AgentRun[]
+  agentRequests         AgentRequest[]
+  agentPolicys          AgentPolicy[]
+  channelConsents       ChannelConsent[]
+  inboxMessages         InboxMessage[]
+  conversations         Conversation[]
+  channelReceipts       ChannelReceipt[]
+  channelConnections    ChannelConnection[]
+  recordKinds           RecordKind[]
+  customerEntries       CustomerEntry[]
+  entryViews            EntryView[]
+  customerFiles         CustomerFile[]
+  customerWatches       ContactWatch[]
+  customerImportRows    ContactImportRow[]
+  customerImports       ContactImport[]
+  pipelineRows          Pipeline[]
+  pipelineStageRows     PipelineStage[]
+  dealRows              Deal[]
+  dealHistoryRows       DealHistory[]
+  taskRows              Task[]
+  contactActivities     ContactActivity[]
+  contacts              Contact[]
+  contactIdentities     ContactIdentity[]
+  id                    String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name                  String
   /// Fixed at creation. A trigger refuses a change.
-  region               Region
+  region                Region
   /// A name from src/lib/business/industries.ts. Empty for businesses from before the question.
-  industry             String?
-  status               BusinessStatus      @default(active)
-  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt            DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  industry              String?
+  status                BusinessStatus      @default(active)
+  createdAt             DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships     Membership[]
   auditLogs       AuditLog[]
@@ -184,6 +199,13 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  automations Automation[]  @relation("Automation_runner")
+  reports     SavedReport[] @relation("SavedReport_owner")
+  targets     SalesTarget[] @relation("SalesTarget_member")
+  apiKeys     ApiKey[]      @relation("ApiKey_member")
+  /// There are more people than the plan has. This one can look and not change.
+  viewOnly    Boolean       @default(false)
+
   quoteRows          Quote[]             @relation("Quote_owner")
   invoiceRows        Invoice[]           @relation("Invoice_owner")
   cheques            Cheque[]            @relation("Cheque_owner")
@@ -234,6 +256,7 @@ model Membership {
 }
 
 model Branch {
+  targets            SalesTarget[]       @relation("SalesTarget_branch")
   quoteRows          Quote[]             @relation("Quote_branch")
   invoiceRows        Invoice[]           @relation("Invoice_branch")
   cheques            Cheque[]            @relation("Cheque_branch")
@@ -428,6 +451,20 @@ enum SubscriptionStatus {
 
 /// The plan of one business. The application only reads it: nobody gives a plan to himself.
 model Subscription {
+  /// The start of the time that is paid now.
+  periodStart    DateTime? @db.Timestamptz(3)
+  /// What it becomes at the end of the paid time.
+  nextPriceId    String?   @db.Uuid
+  /// The owner has cancelled. Everything works until endsAt.
+  cancelledAt    DateTime? @db.Timestamptz(3)
+  /// So many months of rest after endsAt, then we ask again.
+  pauseMonths    Int?
+  pausedUntil    DateTime? @db.Timestamptz(3)
+  graceUntil     DateTime? @db.Timestamptz(3)
+  trialUsedAt    DateTime? @db.Timestamptz(3)
+  /// Customers after this one can only be read: there are more than the plan has.
+  lastCustomerId String?   @db.Uuid
+
   id          String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId  String             @unique @db.Uuid
   planId      String             @db.Uuid
@@ -1901,13 +1938,15 @@ model AgentRun {
 }
 
 model AgentCredit {
-  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId String    @db.Uuid
-  version    Int       @default(1)
-  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
-  deletedAt  DateTime? @db.Timestamptz(3)
-  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries    WalletEntry[]   @relation("WalletEntry_credit")
+  disputes   CreditDispute[] @relation("CreditDispute_credit")
+  id         String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String          @db.Uuid
+  version    Int             @default(1)
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?       @db.Timestamptz(3)
+  business   Business        @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   eventKey String
   issue    String
@@ -3116,4 +3155,403 @@ model TaxSubmission {
   @@unique([businessId, id])
   @@unique([businessId, invoiceId])
   @@index([businessId, status])
+}
+
+/// A rule that the business made: when this happens, do that. It acts with the rights of "runner".
+model Automation {
+  versions   AutomationVersion[] @relation("AutomationVersion_automation")
+  runs       AutomationRun[]     @relation("AutomationRun_automation")
+  id         String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String              @db.Uuid
+  createdAt  DateTime            @default(now()) @db.Timestamptz(3)
+  business   Business            @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int                 @default(1)
+  updatedAt  DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?           @db.Timestamptz(3)
+
+  runnerId   String     @db.Uuid
+  runner     Membership @relation("Automation_runner", fields: [businessId, runnerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  name       String
+  status     String     @default("off")
+  trigger    String
+  round      Int        @default(1)
+  stopReason String?
+  stoppedAt  DateTime?  @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@index([businessId, status, trigger])
+}
+
+/// Append-only: what a rule was at a time.
+model AutomationVersion {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  automationId String     @db.Uuid
+  automation   Automation @relation("AutomationVersion_automation", fields: [businessId, automationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  round        Int
+  trigger      String
+  settings     Json
+  steps        Json
+  actorType    ActorType
+  actorId      String
+
+  @@unique([businessId, id])
+  @@unique([businessId, automationId, round])
+}
+
+/// One run of a rule for one event. "chain": the rules whose work led to this event.
+model AutomationRun {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  automationId String     @db.Uuid
+  automation   Automation @relation("AutomationRun_automation", fields: [businessId, automationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  round        Int
+  eventKey     String
+  subject      Json
+  subjectKey   String
+  chain        String[]   @db.Uuid
+  state        String     @default("waiting")
+  step         Int        @default(0)
+  resumeAt     DateTime?  @db.Timestamptz(3)
+  log          Json       @default("[]")
+  isTest       Boolean    @default(false)
+  reason       String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, automationId, eventKey])
+  @@index([businessId, automationId, id])
+  @@index([businessId, automationId, subjectKey, createdAt])
+}
+
+/// A description of a report, never a query.
+model SavedReport {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  ownerId String     @db.Uuid
+  owner   Membership @relation("SavedReport_owner", fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  name    String
+  spec    Json
+  shared  Boolean    @default(false)
+
+  @@unique([businessId, id])
+  @@index([businessId, id])
+}
+
+/// What shall be sold in one month: by the business, a branch or a person. "key" says which.
+model SalesTarget {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  branchId  String?     @db.Uuid
+  branch    Branch?     @relation("SalesTarget_branch", fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  memberId  String?     @db.Uuid
+  member    Membership? @relation("SalesTarget_member", fields: [businessId, memberId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  key       String
+  month     DateTime    @db.Date
+  amount    BigInt
+  currency  String
+  reachedAt DateTime?   @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@unique([businessId, month, key])
+}
+
+/// What the adviser noticed, with its numbers. "payload": what a yes does, by the normal tools.
+model Advice {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  key       String
+  kind      String
+  data      Json
+  payload   Json?
+  state     String    @default("open")
+  decidedBy String?   @db.Uuid
+  decidedAt DateTime? @db.Timestamptz(3)
+  requestId String?   @db.Uuid
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, state, id])
+}
+
+/// A key for other programs. It can do what its scopes and the rights of its member allow, never more.
+model ApiKey {
+  uses       ApiUse[] @relation("ApiUse_key")
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  memberId   String     @db.Uuid
+  member     Membership @relation("ApiKey_member", fields: [businessId, memberId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  name       String
+  hash       String     @unique
+  hint       String
+  scopes     String[]
+  isTest     Boolean    @default(false)
+  expiresAt  DateTime?  @db.Timestamptz(3)
+  revokedAt  DateTime?  @db.Timestamptz(3)
+  lastUsedAt DateTime?  @db.Timestamptz(3)
+  actorType  ActorType
+  actorId    String
+
+  @@unique([businessId, id])
+}
+
+/// How many requests a key made in one day.
+model ApiUse {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  keyId String   @db.Uuid
+  key   ApiKey   @relation("ApiUse_key", fields: [businessId, keyId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  day   DateTime @db.Date
+  count Int      @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, day, keyId])
+}
+
+/// An address of another program that wants to hear what happens.
+model WebhookEndpoint {
+  deliveries WebhookDelivery[] @relation("WebhookDelivery_endpoint")
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String            @db.Uuid
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int               @default(1)
+  updatedAt  DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?         @db.Timestamptz(3)
+
+  url          String
+  secretBox    String
+  hint         String
+  events       String[]
+  enabled      Boolean   @default(true)
+  failingSince DateTime? @db.Timestamptz(3)
+  offReason    String?
+  actorType    ActorType
+  actorId      String
+
+  @@unique([businessId, id])
+}
+
+/// One event for one address, with every try counted.
+model WebhookDelivery {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  endpointId String          @db.Uuid
+  endpoint   WebhookEndpoint @relation("WebhookDelivery_endpoint", fields: [businessId, endpointId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  type       String
+  eventKey   String
+  body       String
+  state      String          @default("waiting")
+  attempts   Int             @default(0)
+  nextAt     DateTime?       @db.Timestamptz(3)
+  code       Int?
+  problem    String?
+  sentAt     DateTime?       @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@unique([businessId, endpointId, eventKey])
+  @@index([businessId, endpointId, id])
+}
+
+/// What the business pays to us, or gets back ("refund"). Its amount is checked by the database against the price list.
+model PlatformInvoice {
+  refunds    PlatformInvoice[] @relation("PlatformInvoice_source")
+  payments   PlatformPayment[] @relation("PlatformPayment_invoice")
+  entries    WalletEntry[]     @relation("WalletEntry_invoice")
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String            @db.Uuid
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int               @default(1)
+  updatedAt  DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+
+  sourceId    String?          @db.Uuid
+  source      PlatformInvoice? @relation("PlatformInvoice_source", fields: [businessId, sourceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind        String
+  status      String           @default("open")
+  number      Int?             @unique
+  key         String
+  planId      String?          @db.Uuid
+  planPriceId String?          @db.Uuid
+  itemId      String?          @db.Uuid
+  item        SaleItem?        @relation(fields: [itemId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  units       Int?
+  title       Json
+  buyer       Json
+  periodStart DateTime?        @db.Timestamptz(3)
+  periodEnd   DateTime?        @db.Timestamptz(3)
+  /// The time of this invoice was taken into a newer one, or was given back.
+  endedAt     DateTime?        @db.Timestamptz(3)
+  subtotal    BigInt
+  credit      BigInt           @default(0)
+  total       BigInt
+  currency    String
+  dueAt       DateTime         @db.Timestamptz(3)
+  paidAt      DateTime?        @db.Timestamptz(3)
+  note        String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, kind, status])
+  @@index([status, kind, dueAt])
+}
+
+/// One way of paying one of our invoices. Never mixed with the payments of the customers of a business.
+model PlatformPayment {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  invoiceId  String          @db.Uuid
+  invoice    PlatformInvoice @relation("PlatformPayment_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  method     String
+  status     String
+  amount     BigInt
+  currency   String
+  provider   String?
+  reference  String?
+  tokenHash  String?
+  receipt    String?
+  round      Int             @default(0)
+  note       String          @default("")
+  staffId    String?         @db.Uuid
+  /// What was pressed at the test bank. Only the test provider reads it.
+  testState  String?
+  /// The bank was asked to give us this money.
+  askedAt    DateTime?       @db.Timestamptz(3)
+  verifiedAt DateTime?       @db.Timestamptz(3)
+  actorType  ActorType
+  actorId    String
+
+  @@unique([businessId, id])
+  @@unique([provider, reference])
+  @@index([businessId, invoiceId, id])
+  @@index([status, method, id])
+}
+
+/// Append-only: the ledger of the credits. The balance is its sum.
+model WalletEntry {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  creditId  String?          @db.Uuid
+  credit    AgentCredit?     @relation("WalletEntry_credit", fields: [businessId, creditId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  invoiceId String?          @db.Uuid
+  invoice   PlatformInvoice? @relation("WalletEntry_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind      String
+  bucket    String
+  units     Int
+  key       String
+  note      String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, id])
+  @@index([businessId, creditId])
+}
+
+/// The business says that a charged unit was wrong. We decide.
+model CreditDispute {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  creditId  String      @db.Uuid
+  credit    AgentCredit @relation("CreditDispute_credit", fields: [businessId, creditId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  reason    String
+  status    String      @default("open")
+  answer    String?
+  staffId   String?     @db.Uuid
+  decidedAt DateTime?   @db.Timestamptz(3)
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@unique([businessId, creditId])
+  @@index([status, id])
+}
+
+/// Append-only: the history of a subscription. "monthly": what it brings in a month from then on.
+model SubscriptionEvent {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  kind     String
+  planId   String  @db.Uuid
+  monthly  BigInt  @default(0)
+  before   BigInt  @default(0)
+  currency String?
+  reason   String?
+
+  @@unique([businessId, id])
+  @@index([businessId, id])
+  @@index([createdAt])
+}
+
+/// What we sell besides plans: credits or a one-time setup. A price never changes: a new row takes its place.
+model SaleItem {
+  id        String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind      String
+  nameFa    String
+  nameEn    String
+  units     Int
+  region    Region
+  amount    BigInt
+  currency  String
+  retiredAt DateTime?         @db.Timestamptz(3)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  invoices  PlatformInvoice[]
+}
+
+/// The next number of our own invoices. Only the database takes one.
+model PlatformCounter {
+  name String @id
+  next Int
 }

@@ -130,7 +130,8 @@ export type PlanContent = {
   nameEn: string;
   position: number;
   /** null: without a limit. */
-  limits: Record<LimitName, number | null>;
+  /** Left out: as it is. For a new plan: nothing is allowed. */
+  limits: Partial<Record<LimitName, number | null>>;
   modules: readonly string[];
 };
 
@@ -156,10 +157,12 @@ async function writeContent(
   { limits, modules }: Pick<ReturnType<typeof checkContent>, 'limits' | 'modules'>,
 ) {
   for (const name of LIMITS) {
+    const value = limits[name];
+    if (value === undefined) continue;
     await tx.planLimit.upsert({
       where: { planId_name: { planId, name } },
-      create: { planId, name, value: limits[name] },
-      update: { value: limits[name] },
+      create: { planId, name, value },
+      update: { value },
     });
   }
   await tx.planModule.deleteMany({ where: { planId, module: { notIn: modules } } });

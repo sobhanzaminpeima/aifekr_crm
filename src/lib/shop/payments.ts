@@ -6,6 +6,7 @@ import { writeAudit } from '@/lib/audit';
 import { lockBusiness } from '@/lib/business/lock';
 import { requireModule } from '@/lib/business/modules';
 import { databaseNow, type TenantScope } from '@/lib/db';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { money } from '@/lib/money';
 import { openOf as openOfInvoice } from '@/lib/invoices/balance';
@@ -512,6 +513,7 @@ async function settlePayment(
     return 'late';
   }
   await tellPaid(scope, order);
+  if (keptOf(order) >= order.total) await announce(scope, 'order.paid', order.id);
   // More than the order costs, or no goods for it: a person has to look.
   const isWrong = keptOf(order) > order.total || isStuck(order);
   await tellColleague(scope, order, isWrong ? 'order_problem' : 'order_paid');
@@ -734,6 +736,8 @@ export async function recordOnOrder(
     targetId: id,
     after: { number: order.number, paid: audited(changed.paid, order.currency), method },
   });
+  if (order.status !== 'cancelled' && keptOf(changed) >= changed.total)
+    await announce(scope, 'order.paid', id);
   if (order.status === 'cancelled') await tellColleague(scope, changed, 'order_problem');
   if (isStuck(changed)) {
     const done = await confirmPaid(scope, changed);

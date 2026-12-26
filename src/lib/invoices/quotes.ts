@@ -3,6 +3,7 @@ import { allows, grantOf } from '@/lib/access';
 import { covers, limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, Prisma, type TenantScope } from '@/lib/db';
+import { requireOpenCustomer } from '@/lib/plans/limits';
 import { AppError } from '@/lib/errors';
 import type { CurrencyCode } from '@/lib/money';
 import { amount, audited, begin as beginShop, currencyOf, line, lines } from '@/lib/shop/common';
@@ -147,6 +148,7 @@ export async function createQuote(scope: TenantScope, raw: z.input<typeof newQuo
   const { contactId, dealId, ...data } = newQuote.parse(raw);
   const { tx, businessId } = scope;
   const contact = await payer(scope, grant, contactId);
+  await requireOpenCustomer(scope, contact.id);
   if (dealId) {
     const deals = grantOf(access, 'deal.view');
     const deal = await tx.deal.findFirst({ where: { id: dealId } });

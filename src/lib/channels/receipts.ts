@@ -11,6 +11,7 @@ import { startWork, startReading } from '@/lib/staff/work';
 import { limitTo } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { isForDevelopers } from '@/lib/developer';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { hashToken, newToken } from '@/lib/accounts/token';
 import { encrypt, decrypt } from '@/lib/crypto';
@@ -343,6 +344,7 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
         optedOut,
       },
     });
+    await announce(s, 'message.received', conversationId, thread.nextPosition);
     const incoming: Incoming =
       content.type === 'text' ? { kind: 'text', body: content.body } : { kind: 'other' };
     const isForShop =

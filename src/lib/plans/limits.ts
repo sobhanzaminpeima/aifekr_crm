@@ -4,7 +4,14 @@ import { AppError } from '@/lib/errors';
 import { currentPlan } from './current';
 
 /** What a plan limits. A later module adds its name here and its values in a migration. */
-export const LIMITS = ['users'] as const;
+export const LIMITS = [
+  'users',
+  'customers',
+  'credits',
+  'automations',
+  'advice',
+  'api_calls',
+] as const;
 export type LimitName = (typeof LIMITS)[number];
 export const isLimitName = (name: string): name is LimitName =>
   (LIMITS as readonly string[]).includes(name);
@@ -34,4 +41,26 @@ export async function requireRoomForMembers(scope: TenantScope): Promise<void> {
   if (limit === null) return;
   const count = await scope.tx.membership.count({ where: { status: 'active' } });
   if (count > limit) throw new AppError('plan.users_full');
+}
+
+/** The same for a new customer. An import asks once for each page of its lines. */
+export async function requireRoomForCustomers(scope: TenantScope, more = 1): Promise<void> {
+  const limit = await limitOf(scope, 'customers');
+  if (limit === null) return;
+  await lockBusiness(scope);
+  const count = await scope.tx.contact.count({ where: { deletedAt: null, mergedIntoId: null } });
+  if (count + more > limit) throw new AppError('plan.customers_full');
+}
+
+/**
+ * After a change to a smaller plan the customers above its number stay and can be read and exported.
+ * Work on them needs a larger plan.
+ */
+export async function requireOpenCustomer(scope: TenantScope, contactId: string): Promise<void> {
+  const row = await scope.tx.subscription.findUnique({
+    where: { businessId: scope.businessId },
+    select: { lastCustomerId: true },
+  });
+  if (row?.lastCustomerId && contactId > row.lastCustomerId)
+    throw new AppError('plan.customer_locked');
 }

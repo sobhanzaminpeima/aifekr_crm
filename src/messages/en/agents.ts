@@ -112,6 +112,7 @@ export const agents = {
   note: 'Add note',
   message: 'Send message',
   order: 'Draft of an order',
+  quote: 'Draft of a quote',
   oldOrder:
     'The price or the stock has changed. A yes would write nothing; ask for a new proposal.',
   reason: 'Reason',

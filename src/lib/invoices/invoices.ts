@@ -3,6 +3,7 @@ import { grantOf, type Action } from '@/lib/access';
 import { covers, limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, Prisma, type TenantScope } from '@/lib/db';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import type { CurrencyCode } from '@/lib/money';
 import { amount, audited, currencyOf, line, lines } from '@/lib/shop/common';
@@ -306,6 +307,7 @@ async function issueCore(scope: TenantScope, row: InvoiceRow): Promise<InvoiceRo
     },
   });
   await note(scope, 'invoice', row.id, 'issued');
+  if (isInvoice) await announce(scope, 'invoice.issued', row.id);
   await writeAudit(scope, {
     action: isInvoice ? 'invoice.issue' : 'invoice.credit',
     targetType: 'Invoice',

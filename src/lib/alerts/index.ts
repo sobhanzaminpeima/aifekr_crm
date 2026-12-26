@@ -8,6 +8,16 @@ type Nothing = Record<string, never>;
  */
 export type Alerts = {
   credit_warning: Nothing;
+  /** Our own subscription, to all owners. */
+  plan_renewal: { business: string; day: string; amount: string; currency: string };
+  plan_paid: { business: string };
+  /** The invoice was paid already. That money goes back. */
+  plan_paid_twice: { business: string };
+  plan_unpaid: { business: string };
+  plan_ended: { business: string };
+  plan_trial_over: { business: string };
+  plan_paused: { business: string };
+  plan_pause_over: { business: string };
   morning: { due: string; open: string; queue: string; waiting: string };
   backup_created: Nothing;
   /** Somebody asked for a file with everything. To all owners, at once. */
@@ -20,6 +30,12 @@ export type Alerts = {
   weekly: { answered: string; unanswered: string; approved: string; deals: string };
   /** A week without an answer or a deal is never told as a success. */
   weekly_weak: { answered: string; unanswered: string; approved: string; deals: string };
+  /** It came back to itself, ran too often, or may no longer do its work. It is off now. */
+  automation_stopped: { name: string; reason: string };
+  automation_note: { name: string; text: string };
+  target_reached: Nothing;
+  /** Three days without an answer of the receiver. */
+  webhook_off: { host: string };
   agent_handover: Nothing;
   inbox_received: { business: string };
   /** An order came in, or its money. To whoever it belongs to. */

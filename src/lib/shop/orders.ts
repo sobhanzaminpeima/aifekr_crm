@@ -5,6 +5,8 @@ import { limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { customerForWork } from '@/lib/crm/sales';
 import { databaseNow, type Prisma, type TenantScope } from '@/lib/db';
+import { requireOpenCustomer } from '@/lib/plans/limits';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import type { CurrencyCode } from '@/lib/money';
 import { enqueue } from '@/lib/outbox';
@@ -247,6 +249,7 @@ export async function placeCore(
       holdUntil,
     );
   await addEvent(scope, order.id, 'placed');
+  await announce(scope, 'order.placed', order.id);
   return row;
 }
 
@@ -418,6 +421,7 @@ export async function createOrder(scope: TenantScope, raw: z.input<typeof newOrd
   const { grant } = await begin(scope, 'order.edit');
   const data = newOrder.parse(raw);
   const contact = onlyAllowed(grant, await customerForWork(scope, data.contactId));
+  await requireOpenCustomer(scope, contact.id);
   return writeOrder(scope, contact, 'manual', data);
 }
 

@@ -10,6 +10,9 @@ import { AppError } from '@/lib/errors';
 import { createTask } from '@/lib/crm/tasks';
 import { createDeal, customerForWork, title } from '@/lib/crm/sales';
 import { addNote } from '@/lib/crm/history';
+import { createQuote } from '@/lib/invoices/quotes';
+import { sendUnasked } from '@/lib/outreach/send';
+import { charge } from './charge';
 import { reply } from '@/lib/channels/delivery';
 import { requireModule } from '@/lib/business/modules';
 import { orderLines } from '@/lib/shop/common';
@@ -38,6 +41,8 @@ export const tools = {
   message: { permission: 'conversation.reply', risk: 'high', reversible: false },
   /** Only a draft. It holds no goods and asks for no money until a person places it. */
   order: { permission: 'order.edit', risk: 'high', reversible: false },
+  /** Only a draft. A person looks at it and sends it. */
+  quote: { permission: 'quote.edit', risk: 'high', reversible: false },
   /** A reminder of an open invoice, in the chat of its customer, with an address to pay. */
   remind: { permission: 'payment.link', risk: 'high', reversible: false },
   /** Money from the bank account goes to an invoice. */
@@ -63,6 +68,15 @@ export const command = z.discriminatedUnion('tool', [
     lines: orderLines,
     /** As the tool build_cart has said it. Another one is refused: it was made up, or is old. */
     total: z.string().regex(/^\d{1,16}$/),
+  }),
+  z.strictObject({
+    tool: z.literal('quote'),
+    contactId: z.uuid(),
+    dealId: z.uuid(),
+    title,
+    /** What the deal is worth, as it stands there. Another one is refused. */
+    amount: z.string().regex(/^\d{1,16}$/),
+    currency: z.enum(['IRR', 'USD']),
   }),
   // No text and no amount: what is said comes from the invoice, never from an assistant.
   z.strictObject({ tool: z.literal('remind'), invoiceId: z.uuid(), conversationId: z.uuid() }),
@@ -158,6 +172,15 @@ export async function controls(s: TenantScope, agent: string) {
 }
 /** Are these goods sold now, and is this what they cost? Null when everything fits. */
 async function misfit(s: TenantScope, data: Command): Promise<'gone' | 'price_changed' | null> {
+  if (data.tool === 'quote') {
+    const deal = await s.tx.deal.findFirst({
+      where: { id: data.dealId, contactId: data.contactId, deletedAt: null },
+    });
+    if (!deal) return 'gone';
+    return deal.value === BigInt(data.amount) && deal.currency === data.currency
+      ? null
+      : 'price_changed';
+  }
   if (data.tool !== 'order') return null;
   const found = await quote(s, data.lines);
   if (found.gone.length > 0) return 'gone';
@@ -166,6 +189,7 @@ async function misfit(s: TenantScope, data: Command): Promise<'gone' | 'price_ch
 async function target(s: TenantScope, data: Command) {
   const grant = await authorize(s, tools[data.tool].permission);
   if (data.tool === 'order') await requireModule(s, 'shop');
+  if (data.tool === 'quote') await requireModule(s, 'invoices');
   if (data.tool === 'remind') return remindTarget(s, grant, data);
   if (data.tool === 'match') return matchTarget(s, grant, data);
   if (data.tool === 'message') {
@@ -192,6 +216,8 @@ async function target(s: TenantScope, data: Command) {
   );
   return row.version;
 }
+/** What was found at night waits for the morning. The usual slip lives for half an hour. */
+const LONGEST_LIFE = 48 * 3_600_000;
 const proposal = z.strictObject({
   agent: agents,
   eventKey: z.string().min(1).max(160),
@@ -236,12 +262,7 @@ export async function propose(
     return previous;
   }
   const expiresAt = new Date(
-    (await databaseNow(tx)).getTime() +
-      z
-        .int()
-        .positive()
-        .max(30 * 60000)
-        .parse(lifetime),
+    (await databaseNow(tx)).getTime() + z.int().positive().max(LONGEST_LIFE).parse(lifetime),
   );
   const digest =
     fingerprint(businessId, data.agent, s.actor.id, targetVersion, data.payload, expiresAt) +
@@ -363,7 +384,35 @@ export async function execute(s: TenantScope, id: string, digest: string) {
       ).id;
       break;
     case 'message':
-      outputId = await reply(s, { conversationId: p.conversationId, body: p.body, nonce: id });
+      // A follow-up begins the talk, so its rules are stricter than those of an answer.
+      if (row.agent === 'followup' || row.agent === 'sales') {
+        if (!(await charge(s, { agent: 'followup', kind: 'sent', issue: id })))
+          throw new AppError('agent.limit');
+        outputId = await sendUnasked(s, {
+          conversationId: p.conversationId,
+          body: p.body,
+          key: id,
+        });
+      } else
+        outputId = await reply(s, { conversationId: p.conversationId, body: p.body, nonce: id });
+      break;
+    case 'quote':
+      outputId = (
+        await createQuote(s, {
+          contactId: p.contactId,
+          dealId: p.dealId,
+          title: p.title,
+          buyer: {
+            name: (
+              await s.tx.contact.findUniqueOrThrow({
+                where: { id: p.contactId },
+                select: { name: true },
+              })
+            ).name,
+          },
+          lines: [{ title: p.title, quantity: 1, unitPrice: BigInt(p.amount) }],
+        })
+      ).id;
       break;
     case 'order': {
       const contact = await customerForWork(s, p.contactId);
@@ -386,6 +435,12 @@ export async function execute(s: TenantScope, id: string, digest: string) {
     case 'match':
       outputId = await matchFor(s, p);
       break;
+  }
+  // A lead that somebody now works on: once for each deal, whatever comes later.
+  if (row.agent === 'sales' && row.eventKey.startsWith('sales:')) {
+    const issue = row.eventKey.split(':')[1]!;
+    if (!(await charge(s, { agent: 'sales', kind: 'lead', issue })))
+      throw new AppError('agent.limit');
   }
   return change(s, id, 'done', { outputId });
 }

@@ -101,6 +101,11 @@ export const envSchema = z
     CRM_ZARINPAL: z
       .enum(['off', 'sandbox', 'live'], { error: 'must be off, sandbox or live' })
       .optional(),
+    // Our own merchant id, for what businesses pay us. Without it they pay by transfer. Only for that:
+    // buyers of a business never pay with it. The mode is that of CRM_ZARINPAL.
+    CRM_PLATFORM_ZARINPAL_ID: z.guid({ error: 'must be the 36 signs of a merchant id' }).optional(),
+    // Where businesses transfer money to us, as it is shown to them. Without it: only online.
+    CRM_PLATFORM_ACCOUNT: z.string().trim().min(5).max(300).optional(),
     // The tax system of Iran. Only a double exists: no real one before the owner has said yes.
     CRM_TAX_SYSTEM: z.enum(['off', 'fake'], { error: 'must be off or fake' }).optional(),
 

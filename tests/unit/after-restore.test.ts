@@ -36,6 +36,13 @@ const NOTHING_STARTS: Record<string, string> = {
   ChannelConsent: 'a state, no work',
   AgentRequest: 'only a person approves it, within 30 minutes',
   KnowledgeEntry: 'a state, no work',
+  Automation: 'starts only with a new event; the runbook says to look at them',
+  AutomationRun: 'goes on only with its event',
+  Advice: 'only the owner answers it',
+  WebhookDelivery: 'goes on only with its event, and its receiver knows its number',
+  PlatformInvoice: 'a state; a plan ends only after its days of grace, see the runbook',
+  PlatformPayment: 'goes on only with its event, and the server asks the bank again',
+  CreditDispute: 'only a person of the platform answers it',
 };
 
 describe('the guard after a restore', () => {

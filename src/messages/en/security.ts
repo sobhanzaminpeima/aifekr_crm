@@ -4,6 +4,21 @@ import type { Shape } from '../shape';
 export const security = {
   proofNeeded: 'For this, please show once more that it is you.',
   alerts: {
+    plan_renewal: 'The plan of “{business}” ends on {day}. Pay {amount} to go on.',
+    plan_paid: 'The plan of “{business}” is paid.',
+    plan_paid_twice: 'Money came for “{business}” without an open bill. We give it back.',
+    plan_unpaid:
+      'The plan of “{business}” is over and not paid. Everything works until the grace period ends.',
+    plan_ended: 'The plan of “{business}” has ended and the free plan began. No data was deleted.',
+    plan_trial_over: 'The trial of “{business}” is over. Your data is still there.',
+    plan_paused: 'The plan of “{business}” is paused.',
+    plan_pause_over: 'The pause of “{business}” is over.',
+    automation_stopped:
+      'The automation “{name}” was stopped for safety. See why on the automation page.',
+    automation_note: '“{name}”: {text}',
+    webhook_off:
+      'Events are not sent to {host} any more, because it did not answer for three days. Check the address and switch it on again.',
+    target_reached: 'You have reached the sales target of this month.',
     order_placed: 'Order {number} was placed at “{business}”.',
     order_paid: 'Order {number} at “{business}” is paid. Prepare it.',
     order_problem:

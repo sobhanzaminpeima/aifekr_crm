@@ -123,6 +123,12 @@ export async function readBusiness(scope: PlatformScope, id: string, historyBefo
   const ownLimits = await tx.subscriptionLimit.findMany({ where: { businessId: row.id } });
   const switches = await tx.moduleSwitch.findMany({ where: { businessId: row.id } });
   const { price } = subscription ?? {};
+  const month = new Date(Date.now() - 30 * 86_400_000);
+  const [credits] = await scope.tx.$queryRaw<[{ used: number }]>`
+    select coalesce(-sum(units), 0)::int as used from "WalletEntry"
+    where "businessId" = ${row.id}::uuid and kind in ('charge', 'reversal', 'dispute')
+      and "createdAt" > ${month}`;
+  const { used } = credits;
   return {
     row,
     rights,
@@ -149,7 +155,8 @@ export async function readBusiness(scope: PlatformScope, id: string, historyBefo
       const ofPlan = counting?.limits.find((limit) => limit.name === name);
       return {
         name,
-        used: row.members,
+        /** What the platform knows without looking into the business. */
+        used: name === 'users' ? row.members : name === 'credits' ? used : null,
         // A limit that nobody has set allows nothing, as in limitOf().
         ofPlan: ofPlan ? ofPlan.value : 0,
         own: own ? { value: own.value } : null,

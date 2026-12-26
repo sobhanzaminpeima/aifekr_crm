@@ -3,6 +3,8 @@ import { accessOf, grantOf, authorize } from '@/lib/access';
 import { limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, type TenantScope } from '@/lib/db';
+import { requireOpenCustomer } from '@/lib/plans/limits';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { isCurrency, parseMoney } from '@/lib/money';
 import { startWork } from '@/lib/staff/work';
@@ -81,6 +83,7 @@ export async function createDeal(scope: TenantScope, raw: z.input<typeof dealInp
   const { grant } = await startWork(scope, 'deal.edit');
   const data = dealInput.parse(raw);
   const { branchId, ownerId } = onlyAllowed(grant, await customerForWork(scope, data.contactId));
+  await requireOpenCustomer(scope, data.contactId);
   if (!isCurrency(data.currency)) throw new AppError('crm.invalid');
   const price = parseMoney(data.amount, data.currency);
   if (!price.ok) throw new AppError('crm.invalid');
@@ -119,6 +122,7 @@ export async function createDeal(scope: TenantScope, raw: z.input<typeof dealInp
     targetId: item.id,
     after: { stageId: stage.id, version: 1 },
   });
+  await announce(scope, 'deal.created', item.id);
   return item;
 }
 
@@ -170,6 +174,9 @@ export async function moveDeal(scope: TenantScope, raw: z.input<typeof transitio
     before: { stageId: row.stageId, version },
     after: { stageId, version: version + 1 },
   });
+  await announce(scope, 'deal.moved', id, version + 1);
+  if (stage.state !== 'open')
+    await announce(scope, stage.state === 'won' ? 'deal.won' : 'deal.lost', id, version + 1);
   return version + 1;
 }
 

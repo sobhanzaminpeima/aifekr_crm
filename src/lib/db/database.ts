@@ -267,6 +267,14 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
       });
     },
 
+    /** For the public API: whose key this is, before any business is known. Null for a dead one. */
+    async keyOf(hash: string) {
+      const [row] = await prisma.$queryRaw<
+        { keyId: string; businessId: string; userId: string }[]
+      >`select "keyId"::text, "businessId"::text, "userId"::text from api_key_of(${hash})`;
+      return row ?? null;
+    },
+
     /** The invitations that wait for this person, newest first. Read them inside withTenant(). */
     invitationsOf(userId: string) {
       return prisma.$queryRaw<{ invitationId: string; businessId: string }[]>`

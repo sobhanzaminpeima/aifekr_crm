@@ -10,6 +10,8 @@ export const QUEUES = {
   'login-codes': { places: 4, limitSeconds: 20 },
   messages: { places: 4, limitSeconds: 60 },
   /** An order whose time is over keeps goods from the next buyer. */
+  /** Programs of our customers may be slow or away. They hold no connection of the database. */
+  webhooks: { places: 4, limitSeconds: 30 },
   orders: { places: 2, limitSeconds: 60 },
   agents: { places: 4, limitSeconds: 300 },
   campaigns: { places: 1, limitSeconds: 300 },

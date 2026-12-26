@@ -33,6 +33,14 @@ afterAll(async () => {
 const settings = { today: '2026-12-25' as const };
 async function setup() {
   const [businessId] = (await newBusinesses(owner, 1)) as [string];
+  // Ten thousand customers need a plan without a limit for them.
+  await inBusiness(owner, businessId, () =>
+    owner.query(
+      `insert into "Subscription" ("businessId", "planId", "status")
+       select $1, "id", 'active' from "Plan" where "code" = 'professional'`,
+      [businessId],
+    ),
+  );
   const branchId = await newBranch(owner, businessId);
   const boss = await newMember(owner, businessId, { role: 'owner' });
   const manager = await newMember(owner, businessId, { role: 'manager' });

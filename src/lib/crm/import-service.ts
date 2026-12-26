@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authorize } from '@/lib/access';
 import { writeAudit } from '@/lib/audit';
 import { type TenantScope, databaseNow } from '@/lib/db';
+import { requireRoomForCustomers } from '@/lib/plans/limits';
 import { AppError } from '@/lib/errors';
 import { enqueue } from '@/lib/outbox';
 import { startWork } from '@/lib/staff/work';
@@ -123,6 +124,10 @@ export async function requestImport(
   const actorId = await operator(scope, true);
   const batch = await importById(scope, id);
   if (batch.version !== version || batch.status !== 'preview') throw new AppError('crm.conflict');
+  await requireRoomForCustomers(
+    scope,
+    await scope.tx.contactImportRow.count({ where: { importId: id, state: 'ready' } }),
+  );
   const changed = await scope.tx.contactImport.updateMany({
     where: { id, version, actorId, status: 'preview' },
     data: { version: { increment: 1 }, status: 'queued' },

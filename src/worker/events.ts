@@ -3,7 +3,14 @@ import { IMPORT_TOPIC, importPage } from '@/lib/crm/import-service';
 import { REPORT, reportInput, morning } from '@/lib/team/lead';
 import { dailyEvent, exportEvent } from './daily';
 import { defineEvent, type EventHandler } from './define-event';
-import { expireEvent, paymentCheckEvent, productImportEvent, taxEvent } from './shop';
+import { automationEvent, happenedEvent, webhookEvent } from './happened';
+import {
+  expireEvent,
+  ownPaymentEvent,
+  paymentCheckEvent,
+  productImportEvent,
+  taxEvent,
+} from './shop';
 
 export { defineEvent, type EventHandler, type EventInput, type EventTools } from './define-event';
 
@@ -32,6 +39,10 @@ export const EVENTS: EventHandler[] = [
   exportEvent,
   expireEvent,
   paymentCheckEvent,
+  ownPaymentEvent,
   productImportEvent,
   taxEvent,
+  happenedEvent,
+  automationEvent,
+  webhookEvent,
 ];

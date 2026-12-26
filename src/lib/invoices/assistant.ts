@@ -4,6 +4,7 @@ import { raiseAlert } from '@/lib/alerts';
 import { modulesOn, requireModule } from '@/lib/business/modules';
 import type { TenantScope } from '@/lib/db';
 import { parseEnv } from '@/lib/env';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { formatMoney } from '@/lib/money';
 import { payWay } from '@/lib/payment';
@@ -227,6 +228,17 @@ export async function moneyDay(s: TenantScope): Promise<void> {
     skipDuplicates: true,
   });
   if (count === 0) return;
+  // The day after the last day to pay. A worker that was away for some days still says it.
+  const late = await tx.invoice.findMany({
+    where: {
+      kind: 'invoice',
+      status: 'issued',
+      orderId: null,
+      dueOn: { lt: dateOf(today), gte: dateOf(addDays(today, -7)) },
+    },
+  });
+  for (const invoice of late)
+    if (openOf(invoice) > 0n) await announce(s, 'invoice.overdue', invoice.id);
   const { t, shop } = await wordsFor(s);
   const people = await tx.membership.findMany({
     where: { status: 'active', user: { status: 'active' } },

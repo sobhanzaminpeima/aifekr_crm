@@ -137,7 +137,14 @@ export const platformBusiness = {
   },
   limits: {
     title: 'Limits',
-    names: { users: 'Active users' },
+    names: {
+      users: 'Active users',
+      customers: 'Customers',
+      credits: 'Credits a month',
+      automations: 'Automations that are on',
+      advice: 'Suggestions of the adviser a month',
+      api_calls: 'API requests a day',
+    },
     used: '{used} of {limit}',
     none: 'No limit',
     own: 'Own limit of this business. Limit of the plan: {limit}',

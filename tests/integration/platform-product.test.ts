@@ -116,7 +116,14 @@ describe('plans', () => {
     await save({ limits: { users: null }, modules: ['shop', 'loyalty'] });
     const plan = await as('support', (scope) => readPlan(scope, id));
     expect(plan.canEdit).toBe(false);
-    expect(plan.limits).toEqual([{ name: 'users', value: null }]);
+    expect(plan.limits).toEqual([
+      { name: 'users', value: null },
+      // Nobody has said how many: none.
+      ...['customers', 'credits', 'automations', 'advice', 'api_calls'].map((name) => ({
+        name,
+        value: 0,
+      })),
+    ]);
     expect(plan.modules.toSorted()).toEqual(['loyalty', 'shop']);
     const { rows } = await owner.query(
       `select "before", "after" from "PlatformAuditLog" where "targetId" = $1 and "action" = 'plan.save'`,

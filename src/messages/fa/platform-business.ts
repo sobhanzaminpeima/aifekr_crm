@@ -141,7 +141,14 @@ export const platformBusiness = {
   },
   limits: {
     title: 'سقف‌ها',
-    names: { users: 'کاربر فعال' },
+    names: {
+      users: 'کاربر فعال',
+      customers: 'مشتری',
+      credits: 'واحد اعتبار در ماه',
+      automations: 'خودکارسازی روشن',
+      advice: 'پیشنهاد مشاور در ماه',
+      api_calls: 'درخواست API در روز',
+    },
     used: '{used} از {limit}',
     none: 'بدون سقف',
     own: 'سقف جدا برای این کسب‌وکار. سقف پلن: {limit}',

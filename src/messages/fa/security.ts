@@ -3,6 +3,21 @@ export const security = {
   proofNeeded: 'برای این کار یک بار دیگر نشان دهید که خودتان هستید.',
   /** One for each kind in src/lib/alerts. */
   alerts: {
+    plan_renewal: 'اشتراک «{business}» در {day} تمام می‌شود. برای ادامه {amount} بپردازید.',
+    plan_paid: 'پرداخت اشتراک «{business}» انجام شد.',
+    plan_paid_twice: 'پولی برای «{business}» رسید که صورت‌حسابی نداشت. آن را پس می‌دهیم.',
+    plan_unpaid:
+      'اشتراک «{business}» تمام شده و پرداخت نشده است. تا پایان مهلت همه‌چیز کار می‌کند.',
+    plan_ended: 'اشتراک «{business}» پایان یافت و طرح رایگان فعال شد. هیچ داده‌ای حذف نشده است.',
+    plan_trial_over: 'دورهٔ آزمایشی «{business}» تمام شد. داده‌های شما سر جایش است.',
+    plan_paused: 'اشتراک «{business}» موقتاً متوقف شد.',
+    plan_pause_over: 'توقف اشتراک «{business}» تمام شد.',
+    automation_stopped:
+      'خودکارسازی «{name}» برای ایمنی متوقف شد. دلیل را در صفحهٔ خودکارسازی ببینید.',
+    automation_note: '«{name}»: {text}',
+    webhook_off:
+      'فرستادن رویدادها به {host} خاموش شد، چون سه روز جواب نداد. نشانی را بررسی و دوباره روشن کنید.',
+    target_reached: 'به هدف فروش این ماه رسیدید.',
     order_placed: 'سفارش {number} در «{business}» ثبت شد.',
     order_paid: 'پول سفارش {number} در «{business}» رسید. آن را آماده کنید.',
     order_problem:

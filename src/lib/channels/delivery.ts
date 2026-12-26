@@ -10,6 +10,8 @@ import { startReading, startWork } from '@/lib/staff/work';
 import { onlyAllowed } from '@/lib/access/records';
 import { AppError } from '@/lib/errors';
 import { cleanText } from '@/lib/text/normalize';
+import { refund } from '@/lib/agents/charge';
+import { FOLLOW_KEY, slipOf } from './follow';
 import { SHOP_KEY } from '@/lib/shop/say';
 import { content as anyContent, refusal, type Adapter, type Delivery, type Policy } from '.';
 
@@ -79,7 +81,12 @@ export async function readThread(s: TenantScope, id: string) {
     messages: messages.reverse().map(({ dedupe, ...m }) => ({ ...m, away: dedupe === 'away' })),
   };
 }
-export async function reply(s: TenantScope, raw: z.input<typeof input>) {
+export async function reply(
+  s: TenantScope,
+  raw: z.input<typeof input>,
+  /** Nobody asked for this one: the rules of an automation hold, and it may wait until `at`. */
+  { isUnasked = false, at = null }: { isUnasked?: boolean; at?: Date | null } = {},
+) {
   const { grant } = await startWork(s, 'conversation.reply');
   const { conversationId, nonce, body, note } = input.parse(raw);
   const { tx, businessId } = s;
@@ -90,7 +97,9 @@ export async function reply(s: TenantScope, raw: z.input<typeof input>) {
       include: { connection: { select: { medium: true, enabled: true, deletedAt: true } } },
     }),
   );
-  const dedupe = (note ? 'note:' : 'reply:') + s.actor.id + ':' + nonce;
+  const dedupe = isUnasked
+    ? FOLLOW_KEY + nonce
+    : (note ? 'note:' : 'reply:') + s.actor.id + ':' + nonce;
   const previous = await tx.inboxMessage.findFirst({ where: { conversationId, dedupe } });
   if (previous) return previous.id;
   if (!note && (thread.optedOut || !thread.connection.enabled || thread.connection.deletedAt))
@@ -106,7 +115,7 @@ export async function reply(s: TenantScope, raw: z.input<typeof input>) {
       content: { type: 'text', body },
       status,
       // By the clock of the database, which also decides whether it is due.
-      nextAttemptAt: await databaseNow(tx),
+      nextAttemptAt: at ?? (await databaseNow(tx)),
     },
     select: { id: true },
   });
@@ -161,8 +170,13 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
     return null;
   }
   if (!item || item.status !== 'queued' || item.nextAttemptAt > now) return null;
+  const slip = slipOf(item.dedupe);
+  // They have written meanwhile, so an answer is due and not a reminder.
+  const isLate =
+    slip !== null && thread.lastInbound !== null && thread.lastInbound > item.createdAt;
   const policy: Policy = {
-    actor: item.dedupe === 'away' || item.dedupe.startsWith(SHOP_KEY) ? 'automation' : 'staff',
+    actor:
+      item.dedupe === 'away' || item.dedupe.startsWith(SHOP_KEY) || slip ? 'automation' : 'staff',
     purpose: 'inquiry',
     consent: 'unknown',
     optedOut: thread.optedOut,
@@ -171,8 +185,10 @@ export async function claim(s: TenantScope, conversationId: string, adapter: Ada
   };
   const read = anyContent.safeParse(item.content);
   // What nobody can read is never sent, and must not keep back everything after it.
-  const blocked = !read.success || refusal(adapter.capabilities, policy, read.data.type, now);
+  const blocked =
+    isLate || !read.success || refusal(adapter.capabilities, policy, read.data.type, now);
   const status = blocked ? 'cancelled' : 'sending';
+  if (blocked && slip) await refund(s, { agent: 'followup', kind: 'sent', issue: slip });
   const row = await tx.inboxMessage.update({
     where: { id: item.id },
     data: { status, attempts: { increment: 1 }, version: { increment: 1 } },
@@ -216,6 +232,9 @@ export async function settle(
           ? 'queued'
           : 'failed'
         : result.status;
+  const slip = slipOf(item.dedupe);
+  if (slip && status === 'failed')
+    await refund(s, { agent: 'followup', kind: 'sent', issue: slip });
   await tx.inboxMessage.update({
     where: { id },
     data: {

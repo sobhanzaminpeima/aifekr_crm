@@ -41,6 +41,22 @@ export async function newShop(db: Database, owner: Client) {
   }
   const customer = (by = boss, phones: string[] = []) =>
     as(by, (s) => createContact(s, { name: 'مشتری نمونه', branchId, phones }));
+  /** A chat of this customer on the website, where we may write. Returns its id. */
+  const chat = (contactId: string, ownerId = boss) =>
+    inBusiness(owner, businessId, async () => {
+      const connection = await owner.query(
+        `insert into "ChannelConnection" ("businessId", "branchId", "ownerId", medium, label, "secretHash",
+           enabled) values ($1, $2, $3, 'web', 'Web', gen_random_uuid(), true) returning id`,
+        [businessId, branchId, boss],
+      );
+      const { rows } = await owner.query(
+        `insert into "Conversation" ("businessId", "branchId", "ownerId", "connectionId", sender, name,
+           "contactId", "lastInbound") values ($1, $2, $3, $4, gen_random_uuid(), 'Test', $5, now())
+         returning id::text`,
+        [businessId, branchId, ownerId, connection.rows[0].id, contactId],
+      );
+      return rows[0].id as string;
+    });
   /** What the shelf says, and what the ledger adds up to. They must always be the same. */
   const shelf = (variantId: string) =>
     system(async ({ tx }) => {
@@ -68,7 +84,7 @@ export async function newShop(db: Database, owner: Client) {
     await owner.query('commit');
     return rows.map((row: { kind: string }) => row.kind);
   };
-  return { alerts, businessId, branchId, boss, as, system, member, goods, customer, shelf };
+  return { alerts, chat, businessId, branchId, boss, as, system, member, goods, customer, shelf };
 }
 export type Shop = Awaited<ReturnType<typeof newShop>>;
 /** For an expected shelf, where the ledger and the promises agree with it. */

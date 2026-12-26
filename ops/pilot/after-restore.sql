@@ -41,6 +41,9 @@ ALTER TABLE "ErasureRequest" ENABLE TRIGGER erasure_steps;
 -- A session that was ended after the copy would be open again.
 UPDATE "Session" SET "endedAt" = now(), "endReason" = 'restored' WHERE "endedAt" IS NULL;
 UPDATE "PlatformSession" SET "endedAt" = now(), "endReason" = 'restored' WHERE "endedAt" IS NULL;
+-- The same for a key of the API: one that was revoked after the copy would work again. The business
+-- makes new ones.
+UPDATE "ApiKey" SET "revokedAt" = now(), "updatedAt" = now() WHERE "revokedAt" IS NULL;
 UPDATE "SignInCode" SET "endedAt" = now() WHERE "endedAt" IS NULL;
 COMMIT;
 SELECT "status", count(*) FROM "OutboxEvent" GROUP BY 1 ORDER BY 1;

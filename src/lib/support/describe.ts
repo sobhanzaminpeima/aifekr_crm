@@ -13,13 +13,13 @@ export type Log = 'business' | 'platform';
 /** The kinds of the filter of the owner, with the first words of the actions that belong to each. */
 export const AREAS = {
   customers: ['contact', 'inbox'],
-  sales: ['deal', 'task'],
+  sales: ['deal', 'task', 'target', 'report'],
   shop: ['shop', 'product', 'stock', 'discount', 'order'],
   money: ['invoice', 'quote', 'cheque', 'contract', 'template', 'payment', 'deposit'],
   staff: ['member', 'invitation', 'role', 'ownership'],
-  business: ['business', 'branch', 'module', 'flag', 'closed_day'],
+  business: ['business', 'branch', 'module', 'flag', 'closed_day', 'billing'],
   support: ['support_access'],
-  system: ['agent', 'data_key', 'outbox_event'],
+  system: ['agent', 'automation', 'api_key', 'webhook', 'data_key', 'outbox_event'],
 } as const satisfies Record<string, readonly string[]>;
 export type AreaGroup = keyof typeof AREAS;
 export const AREA_GROUPS = Object.keys(AREAS) as AreaGroup[];

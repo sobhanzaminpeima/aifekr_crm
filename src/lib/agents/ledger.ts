@@ -4,6 +4,7 @@ import { writeAudit } from '@/lib/audit';
 import { raiseAlert } from '@/lib/alerts';
 import { startWork, startReading } from '@/lib/staff/work';
 import { dayIn, periodRange } from '@/lib/time';
+import { balanceOf, giveBack, hasCredit, openMonth, takeUnit } from '@/lib/billing/wallet';
 import { AppError } from '@/lib/errors';
 import { controls } from './actions';
 
@@ -40,7 +41,16 @@ export async function usage(s: TenantScope) {
   });
   const used = Math.max(0, rows._sum.units ?? 0);
   const { cap } = await controls(s, 'responder');
-  return { used, cap, warning: used * 5 >= cap * 4, full: used >= cap };
+  await openMonth(s);
+  const credit = await balanceOf(s);
+  return {
+    used,
+    cap,
+    credit,
+    warning: used * 5 >= cap * 4,
+    // Without a credit the assistants stop and people answer, as at the cap of the owner.
+    full: used >= cap || !hasCredit(credit),
+  };
 }
 export async function recordOutcome(s: TenantScope, raw: Outcome) {
   await startWork(s, 'agent.edit');
@@ -69,6 +79,14 @@ export async function recordOutcome(s: TenantScope, raw: Outcome) {
   const row = await tx.agentCredit.create({
     data: { businessId, agent: 'responder', ...input, units, createdAt: now },
   });
+  if (units > 0) await takeUnit(s, row.id);
+  if (units < 0) {
+    const charged = await tx.agentCredit.findFirst({
+      where: { issue: input.issue, units: { gt: 0 } },
+      orderBy: { id: 'desc' },
+    });
+    if (charged) await giveBack(s, charged.id);
+  }
   if (
     units > 0 &&
     ((!balance.warning && (balance.used + units) * 5 >= balance.cap * 4) ||

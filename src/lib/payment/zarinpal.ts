@@ -8,7 +8,7 @@ import { toExactNumber, type Money } from '@/lib/money';
 import { ownersOf } from '@/lib/pilot/owners';
 import { wordsFor } from '@/lib/shop/notices';
 import { HOST } from './hosts';
-import type { PaymentProvider, Run, Visit } from '.';
+import type { Answer, PaymentProvider, Run, Visit } from '.';
 
 // Zarinpal, version 4 of its gateway, by its own documentation:
 // https://www.zarinpal.com/docs/paymentGateway/ (read on 26 December 2026).
@@ -99,7 +99,7 @@ type Begin = { merchantId: string; amount: bigint; title: string; page: string; 
 type Begun =
   | { ok: true; reference: string; url: string }
   | { ok: false; why: 'account' | 'address' | 'amount' | 'unreachable' };
-async function begin(
+export async function begin(
   request: Fetch,
   mode: 'sandbox' | 'live',
   { merchantId, amount, title, page, order }: Begin,
@@ -126,6 +126,53 @@ async function begin(
   if (said.code === -41 || (said.code === VALIDATION && said.fields.includes('amount')))
     return { ok: false, why: 'amount' };
   return { ok: false, why: 'unreachable' };
+}
+
+/** How a visit stands. This never takes the money. */
+export async function lookAt(
+  request: Fetch,
+  mode: 'sandbox' | 'live',
+  merchantId: string,
+  reference: string,
+): Promise<'ready' | 'waiting' | 'failed' | 'unknown'> {
+  const said = await ask(request, mode, 'inquiry', {
+    merchant_id: merchantId,
+    authority: reference,
+  });
+  if (!said) return 'unknown';
+  if (NOT_PAID.includes(said.code)) return 'failed';
+  if (said.code !== PAID) return 'unknown';
+  switch (said.data.status) {
+    case 'PAID':
+    case 'VERIFIED':
+      return 'ready';
+    case 'IN_BANK':
+      return 'waiting';
+    case 'FAILED':
+    case 'REVERSED':
+      return 'failed';
+    default:
+      return 'unknown';
+  }
+}
+
+/** Takes the money of a paid visit. Asking again gives the same answer. */
+export async function verifyVisit(
+  request: Fetch,
+  mode: 'sandbox' | 'live',
+  merchantId: string,
+  { reference, amount }: Pick<Visit, 'reference' | 'amount'>,
+): Promise<Answer> {
+  const said = await ask(request, mode, 'verify', {
+    merchant_id: merchantId,
+    amount: toExactNumber(amount),
+    authority: reference,
+  });
+  if (!said) return { status: 'pending' };
+  if (said.code === PAID || said.code === PAID_BEFORE)
+    return { status: 'paid', amount, receipt: String(said.data.ref_id ?? '').slice(0, 40) };
+  if (said.code === OTHER_AMOUNT) return { status: 'failed', reason: 'amount' };
+  return { status: NOT_PAID.includes(said.code) ? 'failed' : 'pending' };
 }
 
 /** Asks for a small payment that nobody pays: the only way to know that a merchant id works. */
@@ -237,39 +284,12 @@ export function zarinpal(
     async look({ reference }: Visit) {
       const merchantId = await merchantOf(reference);
       if (!merchantId) return 'unknown';
-      const said = await ask(request, mode, 'inquiry', {
-        merchant_id: merchantId,
-        authority: reference,
-      });
-      if (!said) return 'unknown';
-      if (NOT_PAID.includes(said.code)) return 'failed';
-      if (said.code !== PAID) return 'unknown';
-      switch (said.data.status) {
-        case 'PAID':
-        case 'VERIFIED':
-          return 'ready';
-        case 'IN_BANK':
-          return 'waiting';
-        case 'FAILED':
-        case 'REVERSED':
-          return 'failed';
-        default:
-          return 'unknown';
-      }
+      return lookAt(request, mode, merchantId, reference);
     },
     async verify({ reference, amount }: Visit) {
       const merchantId = await merchantOf(reference);
       if (!merchantId || !inRials(amount)) return { status: 'pending' };
-      const said = await ask(request, mode, 'verify', {
-        merchant_id: merchantId,
-        amount: toExactNumber(amount),
-        authority: reference,
-      });
-      if (!said) return { status: 'pending' };
-      if (said.code === PAID || said.code === PAID_BEFORE)
-        return { status: 'paid', amount, receipt: String(said.data.ref_id ?? '').slice(0, 40) };
-      if (said.code === OTHER_AMOUNT) return { status: 'failed', reason: 'amount' };
-      return { status: NOT_PAID.includes(said.code) ? 'failed' : 'pending' };
+      return verifyVisit(request, mode, merchantId, { reference, amount });
     },
   };
 }

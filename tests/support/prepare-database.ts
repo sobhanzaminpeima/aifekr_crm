@@ -9,6 +9,12 @@ export default async function prepareDatabase() {
     throw new Error(`The test database does not answer. ${help}`, { cause });
   });
   try {
+    // One table after the other: all of them in one step need more locks than the server has.
+    const { rows } = await owner.query<{ name: string }>(
+      `select format('%I', relname) as name from pg_class
+       where relnamespace = to_regnamespace('public') and relkind = 'r'`,
+    );
+    for (const { name } of rows) await owner.query(`drop table if exists public.${name} cascade`);
     await owner.query('drop schema public cascade');
     await owner.query('create schema public');
   } finally {

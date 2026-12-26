@@ -3,6 +3,8 @@ import { accessOf, authorize, grantOf } from '@/lib/access';
 import { limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, type TenantScope } from '@/lib/db';
+import { requireOpenCustomer } from '@/lib/plans/limits';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { startWork } from '@/lib/staff/work';
 import { customerForWork, title, linkCustomers } from './sales';
@@ -22,6 +24,7 @@ export async function createTask(scope: TenantScope, raw: z.input<typeof taskInp
   const data = taskInput.parse(raw);
   if (data.remindAt && data.remindAt > data.dueAt) throw new AppError('crm.invalid');
   const contact = await customerForWork(scope, data.contactId);
+  await requireOpenCustomer(scope, contact.id);
   const branchId = contact.branchId,
     ownerId = data.ownerId ?? scope.actor.id;
   onlyAllowed(grant, { branchId, ownerId });
@@ -115,6 +118,7 @@ export async function completeTask(scope: TenantScope, id: string, version: numb
     before: { version },
     after: { version: version + 1, next },
   });
+  await announce(scope, 'task.done', id);
   return next;
 }
 

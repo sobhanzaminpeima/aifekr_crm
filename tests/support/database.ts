@@ -40,8 +40,16 @@ export const actor: Actor = { type: 'system', id: 'test' };
 /** Runs `fn` in a transaction that is always rolled back. */
 export async function rolledBack<T>(client: Client, fn: () => Promise<T>): Promise<T> {
   await client.query('begin');
+  const id = async () =>
+    (await client.query('select pg_current_xact_id()::text as id')).rows[0].id as string;
+  const mine = await id();
   try {
-    return await fn();
+    const result = await fn();
+    // A helper with a transaction of its own ends this one, and the rest would stay for ever.
+    // After a refused statement the database says nothing more in it, so it is still the same.
+    const now = await id().catch((error) => (error.code === '25P02' ? mine : null));
+    if (now !== mine) throw new Error('Something ended the transaction of the test');
+    return result;
   } finally {
     await client.query('rollback');
   }

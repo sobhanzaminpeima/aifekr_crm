@@ -3,6 +3,7 @@ import { accessOf, grantOf, authorize } from '@/lib/access';
 import { covers, limitTo } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import type { TenantScope } from '@/lib/db';
+import { requireOpenCustomer } from '@/lib/plans/limits';
 import { AppError } from '@/lib/errors';
 import { startWork } from '@/lib/staff/work';
 import { cleanText } from '@/lib/text/normalize';
@@ -37,6 +38,7 @@ export async function addNote(
     select: { id: true, branchId: true, ownerId: true },
   });
   if (!row) throw new AppError('not_found');
+  await requireOpenCustomer(scope, row.id);
   const { mentionedId, handover } = z
     .strictObject({ mentionedId: z.uuid().optional(), handover: z.boolean().default(false) })
     .parse(options);

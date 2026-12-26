@@ -1,6 +1,7 @@
 import { writeAudit } from '@/lib/audit';
 import { activity } from '@/lib/crm/history';
 import type { TenantScope } from '@/lib/db';
+import { announce } from '@/lib/events';
 import { searchText } from '@/lib/text/normalize';
 import type { ShopThread } from './bot';
 
@@ -50,6 +51,7 @@ export async function buyerContact(
     targetId: id,
     after: { branchId, ownerId, source: 'telegram' },
   });
+  await announce(scope, 'customer.created', id);
   await tx.conversation.updateMany({
     where: { id: conversationId, contactId: null },
     data: { contactId: id },

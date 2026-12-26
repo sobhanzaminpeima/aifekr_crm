@@ -26,13 +26,14 @@ describe('a restored server', () => {
     const branchId = await newBranch(owner, businessId);
     const userId = await newMember(owner, businessId, { role: 'owner' });
     const other = await newUser(owner);
+    // Before the transaction below, because it ends one of its own.
+    const staffId = await newStaff(owner, { role: 'owner' });
 
     await rolledBack(owner, async () => {
       const one = async (sql: string, values: unknown[] = []) =>
         (await owner.query(sql, values)).rows[0] as Record<string, unknown>;
       const add = async (sql: string, values: unknown[] = []) =>
         (await one(`insert into ${sql} returning "id"::text`, values)).id as string;
-      const staffId = await newStaff(owner, { role: 'owner' });
       // Like the superuser of the restore, who sees every business.
       const { rows: tables } = await owner.query(
         `select relname from pg_class where relforcerowsecurity and relnamespace = 'public'::regnamespace`,
@@ -95,6 +96,11 @@ describe('a restored server', () => {
         `"Session" ("userId", "expiresAt") values ($1, now() + interval '1 day')`,
         [other],
       );
+      const key = await add(
+        `"ApiKey" ("businessId", "memberId", name, hash, hint, scopes, "actorType", "actorId")
+         values ($1, $2, 'x', gen_random_uuid(), 'x', '{}', 'user', 'x')`,
+        [businessId, userId],
+      );
 
       await owner.query(guard);
 
@@ -128,6 +134,9 @@ describe('a restored server', () => {
           counts: { restored: true },
         },
       );
+      expect(
+        await one(`select "revokedAt" is not null as dead from "ApiKey" where id = $1`, [key]),
+      ).toEqual({ dead: true });
       expect(await one(`select "endReason" from "Session" where "id" = $1`, [session])).toEqual({
         endReason: 'restored',
       });

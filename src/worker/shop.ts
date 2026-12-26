@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { ownBank } from '@/lib/billing/bank';
+import { OWN_CHECK_TOPIC, recheck } from '@/lib/billing/pay';
 import { sendTax, TAX_TOPIC } from '@/lib/invoices/tax';
 import { onlineProvider } from '@/lib/payment';
 import { PRODUCT_IMPORT_TOPIC, productImportPage } from '@/lib/shop/import';
@@ -44,5 +46,15 @@ export const productImportEvent = defineEvent({
       signal.throwIfAborted();
       if (await inTenant((scope) => productImportPage(scope, payload.id))) return;
     }
+  },
+});
+
+/** A business went to the bank to pay us and did not come back. */
+export const ownPaymentEvent = defineEvent({
+  topic: OWN_CHECK_TOPIC,
+  queue: 'orders',
+  payload: z.strictObject({ id: z.uuid(), round: z.int().min(0).max(20) }),
+  async handle({ payload }, { inTenant }) {
+    await recheck(inTenant, ownBank(inTenant), payload.id, payload.round);
   },
 });

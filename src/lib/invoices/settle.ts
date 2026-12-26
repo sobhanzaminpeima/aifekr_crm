@@ -1,14 +1,16 @@
+import { charge } from '@/lib/agents/charge';
 import { accessOf } from '@/lib/access';
 import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
-import type { TenantScope } from '@/lib/db';
+import { databaseNow, type TenantScope } from '@/lib/db';
+import { announce } from '@/lib/events';
 import { ownersOf } from '@/lib/pilot/owners';
 import { audited } from '@/lib/shop/common';
 import { wordsFor } from '@/lib/shop/notices';
 import type { Locale } from '@/lib/i18n/locale';
 import { localDigits } from '@/lib/text/digits';
 import { isolateLtr } from '@/lib/text/direction';
-import { owedOf } from './balance';
+import { openOf, owedOf } from './balance';
 import { note } from './common';
 import type { InvoiceRow } from './invoices';
 
@@ -40,7 +42,26 @@ export async function addPaid(
     targetId: row.id,
     after: { number: numberOf(row), paid: audited(row.paid, row.currency), method },
   });
+  if (openOf(row) === 0n) {
+    await announce(scope, 'invoice.paid', row.id);
+    await collected(scope, row.id);
+  }
   return row;
+}
+
+/** Paid in the month after the finance assistant has reminded: that is what it is paid for. */
+async function collected(scope: TenantScope, invoiceId: string): Promise<void> {
+  const since = new Date((await databaseNow(scope.tx)).getTime() - 30 * 86_400_000);
+  const reminded = await scope.tx.moneyEvent.count({
+    where: {
+      subject: 'invoice',
+      subjectId: invoiceId,
+      kind: 'reminded',
+      createdAt: { gt: since },
+    },
+  });
+  // Without a credit it is a present. Money of a customer never waits for our own bill.
+  if (reminded > 0) await charge(scope, { agent: 'finance', kind: 'collected', issue: invoiceId });
 }
 
 /** Whoever it belongs to. When that person works here no more, the owners of the business. */

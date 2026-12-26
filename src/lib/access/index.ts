@@ -17,6 +17,8 @@ export type Access = Readonly<{
   branches: 'all' | readonly string[];
   /** Only records that belong to this person. */
   ownOnly: boolean;
+  /** The plan has fewer places than people: this one looks and changes nothing. */
+  viewOnly?: boolean;
 }>;
 
 /** The permission for one action, and the records it is good for. */
@@ -34,6 +36,7 @@ type MemberRow = {
   recordScope: string;
   customActions: string[];
   branchIds: string[];
+  viewOnly: boolean;
 };
 
 /**
@@ -47,7 +50,7 @@ export async function accessOf({ tx, businessId, actor }: TenantScope): Promise<
   if (actor.type !== 'user' || !z.uuid().safeParse(actor.id).success) return null;
   // One statement, so that all of it is from the same moment.
   const [member] = await tx.$queryRaw<MemberRow[]>`
-    select m."id"::text, m."role"::text, m."branchScope"::text, m."recordScope"::text,
+    select m."id"::text, m."role"::text, m."branchScope"::text, m."recordScope"::text, m."viewOnly",
       coalesce(r."actions", '{}') as "customActions",
       array(
         select x."branchId"::text
@@ -63,6 +66,7 @@ export async function accessOf({ tx, businessId, actor }: TenantScope): Promise<
   if (!member) return null;
 
   const { role } = member;
+  const viewOnly = member.viewOnly && role !== 'owner';
   const actions =
     role === 'custom'
       ? member.customActions.filter(isAction).filter(canBeInCustomRole)
@@ -74,11 +78,15 @@ export async function accessOf({ tx, businessId, actor }: TenantScope): Promise<
     userId: actor.id,
     membershipId: member.id,
     role,
-    actions: new Set(actions),
+    actions: new Set(viewOnly ? actions.filter(onlyLooks) : actions),
+    viewOnly,
     branches: isLimited ? member.branchIds : 'all',
     ownOnly: member.recordScope !== 'all' || role === 'seller',
   });
 }
+
+const onlyLooks = (action: Action) =>
+  action.endsWith('.view') || action.startsWith('report.') || action === 'customer.contact_details';
 
 /** The one place that decides. Everything it does not know is refused. */
 export function grantOf(access: Access | null, action: string): Grant | null {

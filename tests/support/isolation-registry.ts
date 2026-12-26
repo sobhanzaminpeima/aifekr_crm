@@ -17,6 +17,8 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   PlanPrice: { reason: 'The same for every business. crm_app can only read it.' },
   PlanLimit: { reason: 'The same for every business. crm_app can only read it.' },
   PlanModule: { reason: 'The same for every business. crm_app can only read it.' },
+  SaleItem: { reason: 'The same for every business. crm_app can only read it.' },
+  PlatformCounter: { reason: 'The next number of our invoices. Only billing_settle() takes one.' },
   UserPassword: { reason: 'Belongs to a person, who can be in several businesses.' },
   Authenticator: { reason: 'Belongs to a person, who can be in several businesses.' },
   RecoveryCode: { reason: 'Belongs to a person, who can be in several businesses.' },
@@ -57,13 +59,18 @@ const PLATFORM_READS = [
   'BusinessCopy',
   'BusinessNote',
   'BusinessSignal',
+  'CreditDispute',
   'ErasureRequest',
   'FeatureFlagChoice',
   'ModuleSwitch',
+  'PlatformInvoice',
+  'PlatformPayment',
   'Subscription',
+  'SubscriptionEvent',
   'SubscriptionLimit',
   'SupportAccess',
   'SupportLog',
+  'WalletEntry',
 ];
 
 /**
@@ -118,6 +125,16 @@ export const SUPPORT: Record<string, string> = {
   MoneyEvent: 'What happened with money.',
   PaymentTry: 'Payment references and links.',
   TaxSubmission: 'The papers of the business.',
+  Automation: 'Rules and texts that the business wrote.',
+  AutomationVersion: 'Rules and texts that the business wrote.',
+  AutomationRun: 'What happened with a customer.',
+  SavedReport: 'What the business looks at.',
+  SalesTarget: 'Plans of the business.',
+  Advice: 'Numbers and customers of the business.',
+  ApiKey: 'Keys. Never for support.',
+  ApiUse: 'Belongs to ApiKey.',
+  WebhookEndpoint: 'Addresses and secrets of other programs.',
+  WebhookDelivery: 'What was sent to other programs.',
   ProductImport: 'Private upload history and column mappings belong to the operator.',
   ProductImportRow: 'An import can contain rejected private data, hidden from support.',
   ChannelConnection: 'Private inbox data.',
@@ -274,6 +291,13 @@ export const OTHER_INDEXES = [
   'Invitation_phone_idx', // invitations_of looks over all businesses
   'SupportAccess_staffId_status_idx', // the platform looks over all businesses
   'AnnouncementRead_announcementId_idx', // the platform counts over all businesses
+  'ApiKey_hash_key', // api_key_of() finds the business by the key
+  'CreditDispute_status_id_idx', // the list of /admin
+  'PlatformInvoice_number_key', // one series of numbers for the whole platform
+  'PlatformInvoice_status_kind_dueAt_idx', // the list of /admin
+  'PlatformPayment_provider_reference_key', // a receipt of the bank counts once, for anybody
+  'PlatformPayment_status_method_id_idx', // the list of /admin
+  'SubscriptionEvent_createdAt_idx', // the numbers of a month in /admin
   'OutboxEvent_status_nextAttemptAt_idx', // claim_outbox_events looks over all businesses
   'IdempotencyKey_expiresAt_idx', // delete_expired_idempotency_keys looks over all businesses
 ];
@@ -612,6 +636,80 @@ export const FIXTURES: Record<string, Fixture> = {
   TaxSubmission: (c, b) =>
     c.query(
       `insert into "TaxSubmission" ("businessId",id,"invoiceId",provider) values ($1,$1,$1,'fake')`,
+      [b],
+    ),
+  Automation: (c, b, u) =>
+    c.query(
+      `insert into "Automation" ("businessId",id,"runnerId",name,trigger) values ($1,$1,$2,'test','deal.won')`,
+      [b, u],
+    ),
+  AutomationVersion: (c, b) =>
+    c.query(
+      `insert into "AutomationVersion" ("businessId",id,"automationId",round,trigger,settings,steps,"actorType","actorId") values ($1,$1,$1,1,'deal.won','{}','[]','system','test')`,
+      [b],
+    ),
+  AutomationRun: (c, b) =>
+    c.query(
+      `insert into "AutomationRun" ("businessId",id,"automationId",round,"eventKey",subject,"subjectKey") values ($1,$1,$1,1,'k','{}','k')`,
+      [b],
+    ),
+  SavedReport: (c, b, u) =>
+    c.query(
+      `insert into "SavedReport" ("businessId",id,"ownerId",name,spec) values ($1,$1,$2,'test','{}')`,
+      [b, u],
+    ),
+  SalesTarget: (c, b) =>
+    c.query(
+      `insert into "SalesTarget" ("businessId",id,key,month,amount,currency) values ($1,$1,'all','2026-12-22',1000,'IRR')`,
+      [b],
+    ),
+  Advice: (c, b) =>
+    c.query(`insert into "Advice" ("businessId",id,key,kind,data) values ($1,$1,'k','test','{}')`, [
+      b,
+    ]),
+  ApiKey: (c, b, u) =>
+    c.query(
+      `insert into "ApiKey" ("businessId",id,"memberId",name,hash,hint,scopes,"actorType","actorId") values ($1,$1,$2,'test',gen_random_uuid(),'test','{}','system','test')`,
+      [b, u],
+    ),
+  ApiUse: (c, b) =>
+    c.query(
+      `insert into "ApiUse" ("businessId",id,"keyId",day,count) values ($1,$1,$1,'2026-12-26',1)`,
+      [b],
+    ),
+  WebhookEndpoint: (c, b) =>
+    c.query(
+      `insert into "WebhookEndpoint" ("businessId",id,url,"secretBox",hint,events,"actorType","actorId") values ($1,$1,'https://example.com','box','test','{}','system','test')`,
+      [b],
+    ),
+  WebhookDelivery: (c, b) =>
+    c.query(
+      `insert into "WebhookDelivery" ("businessId",id,"endpointId",type,"eventKey",body) values ($1,$1,$1,'test','k','{}')`,
+      [b],
+    ),
+  PlatformInvoice: (c, b) =>
+    c.query(
+      `insert into "PlatformInvoice" ("businessId",id,kind,status,key,title,buyer,"itemId",units,subtotal,total,currency,"dueAt") select $1,$1,'item','open','k','{}','{}',id,units,amount,amount,currency,now() from "SaleItem" limit 1`,
+      [b],
+    ),
+  PlatformPayment: (c, b) =>
+    c.query(
+      `insert into "PlatformPayment" ("businessId",id,"invoiceId",method,status,amount,currency,"actorType","actorId") values ($1,$1,$1,'transfer','reported',1000,'IRR','system','test')`,
+      [b],
+    ),
+  WalletEntry: (c, b) =>
+    c.query(
+      `insert into "WalletEntry" ("businessId",id,kind,bucket,units,key) values ($1,$1,'included','included',1,'k')`,
+      [b],
+    ),
+  CreditDispute: (c, b) =>
+    c.query(
+      `insert into "CreditDispute" ("businessId",id,"creditId",reason,"actorType","actorId") values ($1,$1,$1,'test','system','test')`,
+      [b],
+    ),
+  SubscriptionEvent: (c, b) =>
+    c.query(
+      `insert into "SubscriptionEvent" ("businessId",id,kind,"planId") select $1,$1,'start',id from "Plan" limit 1`,
       [b],
     ),
   ProductImport: (c, b, u) =>

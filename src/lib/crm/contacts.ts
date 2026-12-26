@@ -5,6 +5,8 @@ import { allows, authorize } from '@/lib/access';
 import { limitTo, onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, type TenantScope } from '@/lib/db';
+import { requireOpenCustomer, requireRoomForCustomers } from '@/lib/plans/limits';
+import { announce } from '@/lib/events';
 import { AppError } from '@/lib/errors';
 import { parsePhone } from '@/lib/phone';
 import { startReading, startWork } from '@/lib/staff/work';
@@ -93,6 +95,7 @@ export async function createContact(scope: TenantScope, raw: z.input<typeof inpu
     )
       throw new AppError('not_found');
   }
+  await requireRoomForCustomers(scope);
   const identities = channels(data);
   const row = await tx.contact.create({
     data: {
@@ -117,6 +120,7 @@ export async function createContact(scope: TenantScope, raw: z.input<typeof inpu
     targetId: row.id,
     after: { version: row.version, branchId, ownerId },
   });
+  await announce(scope, 'customer.created', row.id);
   return row;
 }
 
@@ -200,6 +204,7 @@ export async function editContact(
 ) {
   const { grant } = await startWork(scope, 'customer.edit');
   const { id, version, ...data } = revision.extend(fields.shape).parse(raw);
+  await requireOpenCustomer(scope, id);
   const { tags, ...name } = normalized(data);
   const changed = await scope.tx.contact.updateMany({
     where: { ...limitTo(grant), id, version, mergedIntoId: null, deletedAt: null },

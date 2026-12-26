@@ -66,6 +66,11 @@ beforeAll(async () => {
       'Invoice',
       'Contract',
       'ProductImport',
+      'Automation',
+      'ApiKey',
+      'WebhookEndpoint',
+      'AgentCredit',
+      'PlatformInvoice',
     ];
     const isLate = ({ name }: TenantTable) =>
       first.includes(name) ? first.indexOf(name) : first.length;
