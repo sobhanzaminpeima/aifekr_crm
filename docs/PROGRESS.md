@@ -11,7 +11,7 @@ Update at the end of each stage.
 | 04 | gate passed | 2026-12-25 | Stage 04 passed on macOS at 5e2a5d2 with 1089 unit, 544 integration, 129 production and 257 preview checks. Local channel doubles only. Apply inbox and inbox_hours migrations. | See docs/plans/04-evidence.md for gaps. |
 | 05 | gate passed | 2026-12-25 | Stage 05 passed on macOS at 376e807 with 1094 unit, 553 integration, 137 production and 257 preview checks. Live models and Telegram remain disconnected. | See docs/plans/05-evidence.md for gaps. |
 | 06 | gate passed | 2026-12-25 | Stage 06 passed on macOS at 84e3420 with 1096 unit, 555 integration, 141 production and 257 preview checks. Automatic execution remains locked. | See docs/plans/06-evidence.md for gaps. |
-| 07 | built and rehearsed, **no-go for release** | 2026-12-26 | On the production images: 150 browser tests, installation, release, rollback, restore, damaged copy and load target (500 sign-ins a minute, 1,000 active people, 95 % under 0.5 s). See docs/plans/07-evidence.md. | Needs the owner: SMS sender, server, second storage, lawyer's text, outside penetration test, written approval. |
+| 07 | gate passed, **no-go for release** | 2026-12-26 | On the production images: 150 browser tests, installation, release, rollback, restore, damaged copy and load target (500 sign-ins a minute, 1,000 active people, 95 % under 0.5 s). See docs/plans/07-evidence.md. | Needs the owner: SMS sender, server, second storage, lawyer's text, outside penetration test, written approval. |
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.

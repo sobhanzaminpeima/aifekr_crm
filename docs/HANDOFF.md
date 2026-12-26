@@ -3,11 +3,11 @@
 For another Claude on another computer. `docs/STATE.json` and `docs/private/` are not on GitHub, so this file says what is needed to go on. The conductor updates it before every push. If it disagrees with the Git history, the history is right.
 
 ## Now (26 December 2026)
-- The owner's command was: go on by yourself **until the end of stage 07**, then stop. Stage 07 is done as far as it can be without the owner. **Do not start stage 08 and release nothing** without a new written command.
+- The owner's command was: go on by yourself **until the end of stage 07**, then stop. Stage 07 passed its full gate at `17a0d15`, on this computer and in GitHub Actions; its release and restore were practised on this computer only. **Do not start stage 08 and release nothing** without a new written command.
 - What was built, measured and not tried: `docs/plans/07-evidence.md`, with the go or no-go list. The verdict is no-go: a sender of SMS, a server, a second storage, the lawyer's text and the owner's yes are missing.
 - How to run the platform: `docs/RUNBOOK.md`. Limits, keys, data and logs: `docs/SECURITY-FACTS.md`. Decisions: `docs/DECISIONS.md`, last section.
 - For local development after a pull: `npm ci`, `npm run db:setup` (there is a new role `crm_backup`), `npm run db:migrate`. For the full gate use fresh databases.
-- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 06 passed.
+- Restore `STATE.json` and `docs/private/` from the local backup. Stages 00 to 07 passed. `STATE.json` stays on stage 07 until the owner orders the next one.
 - Everything that acts by itself stays locked, attachments stay locked without a scanner, and no real channel, model or payment is connected.
 
 ## Open points

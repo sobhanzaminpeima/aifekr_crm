@@ -18,6 +18,10 @@
 | The weekly restore test runs by itself, a damaged copy raises an alert | pass | One bit of a copy was changed: the test failed with `checksum`, the incident opened within half a minute, went to `/admin` and to the outside receiver with a valid signature, and closed by itself after the repair. The test opens the copy on a database server of its own, compares counts and money, opens 20 files and signs in once: 2 s here. On a new server the first test ran by itself 10 minutes after the start. |
 | Every number of the weekly report equals an independent query, a weak week is not shown as a success | pass | `pilot.test.ts`: "equal a separate count, at the edges of the week too" and "tell a weak week as weak, once, and not to those who turned it off". |
 
+**Full gate** at `17a0d15` on a fresh database: 1,142 unit, 582 integration, 150 browser and 257 preview tests, none failed, none skipped. GitHub Actions ran the same commit: all four jobs green.
+
+**Limits of these results.** The preview environment and the clean machine of the stage are both this one computer: a protected local copy, and an empty second set of volumes. That proves the steps, not a rented server.
+
 ## Load
 Sixty seconds each, over HTTPS, with the pages that people use most. An answer after 20 seconds counts as an error.
 
@@ -51,7 +55,7 @@ GitHub's slower computer found a third one: taking back an import of 10,000 rows
 ## Reviews and security
 - Two independent reviews by a second Claude without the history of this work: one of the product, one of operation and restore. All critical and high findings are repaired. Details and open points are only in the private notes.
 - OWASP ASVS 5.0, levels 1 and 2, line by line: 253 lines, 153 met, 67 do not apply, 23 can only be shown on a real server, 10 not met. The 10 are accepted or need an owner's decision; they are in the private notes.
-- `npm audit`: 0 known weaknesses. CI scans the images, the code and every commit for secrets, all green at 3155b6a. It found one known weakness in the package of `age`; the program is compiled in our own image since then.
+- `npm audit`: 0 known weaknesses. CI scans the images, the code and every commit for secrets, all green at 17a0d15. It found one known weakness in the package of `age`; the program is compiled in our own image since then.
 - **Not done:** a penetration test by an outside company.
 
 ## Screens
