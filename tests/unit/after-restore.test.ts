@@ -42,6 +42,14 @@ const NOTHING_STARTS: Record<string, string> = {
   WebhookDelivery: 'goes on only with its event, and its receiver knows its number',
   PlatformInvoice: 'a state; a plan ends only after its days of grace, see the runbook',
   PlatformPayment: 'goes on only with its event, and the server asks the bank again',
+  Reseller: 'a state, no work',
+  ResellerMember: 'a state; the runbook says to look at who was removed since',
+  ResellerPayment: 'only a person of the platform decides',
+  BusinessMove: 'only the owner answers it, and it ends by itself',
+  PartnerThread: 'open or closed',
+  PartnerFile: 'nothing opens a file before a scan',
+  MailingItem: 'goes on only with its Mailing',
+  Referral: 'gives credit once, by its key, and after money that the bank knows',
   CreditDispute: 'only a person of the platform answers it',
 };
 

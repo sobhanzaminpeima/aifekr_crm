@@ -16,8 +16,26 @@ const TABLES = [
   'announcement',
   'announcementRead',
   'business',
+  'businessMove',
   'businessNote',
   'businessCopy',
+  'careJourney',
+  'careTouch',
+  'coupon',
+  'mailing',
+  'mailingItem',
+  'partnerFile',
+  'partnerMessage',
+  'partnerThread',
+  'platformBrief',
+  'referral',
+  'reseller',
+  'resellerBrand',
+  'resellerEntry',
+  'resellerInvoice',
+  'resellerMember',
+  'resellerPayment',
+  'resellerTerms',
   'businessSignal',
   'creditDispute',
   'erasureRequest',
@@ -65,6 +83,8 @@ export type PlatformClient = Pick<
 export type BusinessClient = Pick<
   Prisma.TransactionClient,
   | 'business'
+  | 'businessMove'
+  | 'careTouch'
   | 'businessNote'
   | 'creditDispute'
   | 'erasureRequest'
@@ -133,8 +153,17 @@ export type OwnerAlert =
   | 'plan_paid_twice'
   | 'plan_transfer_refused'
   | 'plan_refunded'
-  | 'credit_dispute_decided';
+  | 'credit_dispute_decided'
+  | 'move_asked'
+  | 'gift_given';
 
+export type ResellerNumbers = {
+  id: string;
+  balance: bigint;
+  paying: number;
+  businesses: number;
+  percent: number | null;
+};
 export type PlatformScope = Readonly<{
   actor: Actor;
   tx: PlatformClient;
@@ -173,6 +202,27 @@ export type PlatformScope = Readonly<{
     industry: string;
     branch: string;
   }) => Promise<{ userId: string; membershipId: string; branchId: string }>;
+  /** Balance and paying businesses of every reseller. */
+  resellers: () => Promise<ResellerNumbers[]>;
+  /** The first owner of a reseller that we enter. "elsewhere": works for another one. */
+  addPartner: (resellerId: string, phone: string, name: string) => Promise<'done' | 'elsewhere'>;
+  /** False: somebody has decided already. */
+  decideResellerPayment: (id: string, yes: boolean, reason: string | null) => Promise<boolean>;
+  correctReseller: (input: {
+    resellerId: string;
+    amount: bigint;
+    reason: string;
+    key: string;
+  }) => Promise<void>;
+  /** null: nothing to write, or it is written already. */
+  closeResellerMonth: (input: {
+    resellerId: string;
+    month: string;
+    from: Date;
+    until: Date;
+  }) => Promise<string | null>;
+  /** After forBusiness(): credits as a gift, within the limit of the setting care.rules. */
+  giveCredit: (units: number, key: string) => Promise<void>;
   /** Returns how many owners were told. The database adds the name of the business to the data. */
   alertOwners: (
     businessId: string,
@@ -262,8 +312,11 @@ export function createPlatform(prisma: PrismaClient) {
         const { business, businessNote, featureFlagChoice, moduleSwitch } = tx;
         const { subscription, subscriptionLimit, auditLog, erasureRequest } = tx;
         const { creditDispute, platformInvoice, platformPayment, subscriptionEvent } = tx;
+        const { businessMove, careTouch } = tx;
         return {
           business,
+          businessMove,
+          careTouch,
           erasureRequest,
           businessNote,
           featureFlagChoice,
@@ -342,6 +395,30 @@ export function createPlatform(prisma: PrismaClient) {
           from platform_create_business(
             ${phone}, ${owner}, ${name}, ${region}::"Region", ${industry}, ${branch})`;
         return row!;
+      },
+      resellers: () => tx.$queryRaw<ResellerNumbers[]>`
+          select "id"::text, "balance", "paying", "businesses", "percent" from platform_resellers()`,
+      addPartner: async (resellerId, phone, name) => {
+        const [row] = await tx.$queryRaw<{ what: 'done' | 'elsewhere' }[]>`
+          select platform_add_partner(${resellerId}::uuid, ${phone}, ${name}) as what`;
+        return row!.what;
+      },
+      decideResellerPayment: async (id, yes, reason) => {
+        const [row] = await tx.$queryRaw<{ done: boolean }[]>`
+          select decide_reseller_payment(${id}::uuid, ${yes}, ${reason}) as done`;
+        return row!.done;
+      },
+      correctReseller: async ({ resellerId, amount, reason, key }) => {
+        await tx.$queryRaw`
+          select correct_reseller(${resellerId}::uuid, ${amount}, ${reason}, ${key})::text as done`;
+      },
+      closeResellerMonth: async ({ resellerId, month, from, until }) => {
+        const [row] = await tx.$queryRaw<{ id: string | null }[]>`
+          select close_reseller_month(${resellerId}::uuid, ${month}, ${from}, ${until})::text as id`;
+        return row!.id;
+      },
+      giveCredit: async (units, key) => {
+        await tx.$queryRaw`select give_credit(${units}::int, ${key})::text as done`;
       },
       alertOwners: async (businessId, kind, data) => {
         const [row] = await tx.$queryRaw<{ told: number }[]>`

@@ -17,6 +17,7 @@ const testUrl = (name: string, url: string | undefined) => {
 export const urls = {
   owner: testUrl('CRM_DATABASE_OWNER_URL', setup.CRM_DATABASE_OWNER_URL),
   app: testUrl('CRM_DATABASE_URL', env.CRM_DATABASE_URL),
+  partner: testUrl('CRM_PARTNER_DATABASE_URL', env.CRM_PARTNER_DATABASE_URL),
   platform: testUrl('CRM_DATABASE_PLATFORM_URL', setup.CRM_DATABASE_PLATFORM_URL),
 };
 /** Name of the only sign-in role that may be a superuser. */

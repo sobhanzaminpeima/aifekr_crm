@@ -31,6 +31,18 @@ account.view             x  x  -  -
 account.close            x  x  -  -  proof
 mass.run                 x  -  -  -  proof
 mass.stop                x  x  x  x
+reseller.view            x  x  x  -
+reseller.edit            x  -  -  -  proof
+reseller.correct         x  -  -  -  proof
+business.move            x  x  -  -  proof
+message.view             x  x  x  -
+message.send             x  x  -  -
+mailing.send             x  x  -  -  proof
+care.decide              x  x  -  -
+care.gift                x  x  -  -  proof
+care.edit                x  -  -  -  proof
+adviser.view             x  -  -  -
+coupon.edit              x  -  x  -  proof
 money.view               x  -  x  -
 money.confirm            x  -  x  -  proof
 money.refund             x  -  x  -  proof

@@ -88,6 +88,7 @@ describe('the texts of alerts', () => {
     person: 'Mina',
     business: 'Shop',
     incident: 'disk_low',
+    reseller: 'Partner',
   };
   it('has one for each kind, and a general one for the rest', () => {
     const general = staffAlertText(t, 'of_a_newer_version', {});

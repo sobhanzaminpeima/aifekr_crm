@@ -70,6 +70,7 @@ export const platform = {
     staff_changed: 'The access of {person} to the administration was changed.',
     approval_waiting: '{person} needs the yes of a second person for a sensitive action.',
     approval_decided: '{person} answered your request for approval.',
+    reseller_unpaid: 'The reseller “{reseller}” is late with a payment. See its account.',
     support_opened: '“{business}” opened support access.',
     incident: 'System alert: {incident}. See the page of the system health.',
   },

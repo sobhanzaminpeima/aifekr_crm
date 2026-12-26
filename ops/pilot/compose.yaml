@@ -23,6 +23,7 @@ x-application: &application
   CRM_MASTER_KEYS_READONLY: ${CRM_MASTER_KEYS_READONLY:-}
   CRM_ADMIN: ${CRM_ADMIN:-on}
   CRM_ADMIN_DATABASE_URL: postgresql://crm_platform:${CRM_PLATFORM_PASSWORD:?}@postgres:5432/aifekr_crm
+  CRM_PARTNER_DATABASE_URL: postgresql://crm_partner:${CRM_PARTNER_PASSWORD:?}@postgres:5432/aifekr_crm
   CRM_ADMIN_ADDRESSES: ${CRM_ADMIN_ADDRESSES:?}
   CRM_PILOT: ${CRM_PILOT:-on}
   CRM_ALERT_URL: ${CRM_ALERT_URL:-}
@@ -223,6 +224,7 @@ services:
       CRM_DATABASE_ADMIN_URL: postgresql://postgres:${CRM_POSTGRES_PASSWORD:?}@postgres:5432/postgres
       CRM_DATABASE_OWNER_URL: postgresql://crm_owner:${CRM_OWNER_PASSWORD:?}@postgres:5432/aifekr_crm
       CRM_DATABASE_PLATFORM_URL: postgresql://crm_platform:${CRM_PLATFORM_PASSWORD:?}@postgres:5432/aifekr_crm
+      CRM_PARTNER_DATABASE_URL: postgresql://crm_partner:${CRM_PARTNER_PASSWORD:?}@postgres:5432/aifekr_crm
       CRM_COPIES_DATABASE_URL: postgresql://crm_backup:${CRM_BACKUP_PASSWORD:?}@postgres:5432/aifekr_crm
     networks: [data]
 

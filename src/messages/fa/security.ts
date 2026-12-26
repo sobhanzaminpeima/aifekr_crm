@@ -99,6 +99,14 @@ export const security = {
     plan_refunded: 'پول اشتراک «{business}» برگشت داده شد. شماره‌ی پیگیری در صورت‌حساب است.',
     credit_dispute_decided:
       'به اعتراض «{business}» درباره‌ی یک واحد اعتبار پاسخ دادیم. آن را در صفحه‌ی اعتبار ببینید.',
+    provider_unpaid:
+      'اشتراک «{business}» تمدید نشد. لطفا با {provider} تماس بگیرید. فعلا همه‌چیز مثل قبل کار می‌کند.',
+    provider_released:
+      '{provider} مدتی است اشتراک «{business}» را تمدید نکرده است. اطلاعات شما سر جایش است. در صفحه‌ی ارائه‌دهنده می‌توانید خروجی بگیرید یا جابه‌جا شوید.',
+    move_asked:
+      'پیشنهادی برای تغییر ارائه‌دهنده‌ی «{business}» رسیده است. تا شما نپذیرید چیزی عوض نمی‌شود.',
+    gift_given: 'به «{business}» {units} واحد اعتبار هدیه داده شد.',
+    referral_earned: 'برای معرفی یک کسب‌وکار تازه {units} واحد اعتبار گرفتید.',
     plan_changed: 'اشتراک «{business}» به «{plan}» عوض شد.',
   },
   /** The menu of the person. */

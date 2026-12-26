@@ -78,6 +78,8 @@ export const COPIED = {
   walletEntry: {},
   creditDispute: {},
   subscriptionEvent: {},
+  businessMove: {},
+  thanks: {},
   payment: { without: ['tokenHash', 'testState'] },
   refund: {},
   productImport: {},
@@ -116,5 +118,9 @@ export const NOT_COPIED: Readonly<Record<string, string>> = {
   businessSignal: 'Numbers counted from the other tables.',
   featureFlagChoice: 'A setting of the platform.',
   businessNote: 'What our support wrote for itself.',
+  careTouch: 'What we told the business. Nothing of its own.',
+  careChoice: 'Belongs to a person.',
+  referralCode: 'A code that is made again when somebody asks for it.',
+  referral: 'Names another business.',
   announcementRead: 'Belongs to a person.',
 };

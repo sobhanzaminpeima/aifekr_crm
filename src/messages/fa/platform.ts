@@ -67,6 +67,7 @@ export const platform = {
     staff_changed: 'دسترسی {person} به مدیریت عوض شد.',
     approval_waiting: '{person} برای یک کار حساس تایید نفر دوم می‌خواهد.',
     approval_decided: '{person} به درخواست تایید شما جواب داد.',
+    reseller_unpaid: 'پرداخت نماینده‌ی «{reseller}» عقب افتاده است. حساب او را ببینید.',
     support_opened: '«{business}» دسترسی پشتیبانی را باز کرد.',
     incident: 'هشدار سیستم: {incident}. صفحهٔ «سلامت سیستم» را ببینید.',
   },

@@ -103,6 +103,14 @@ export const security = {
       'The money of the plan of “{business}” was sent back. The bill has the reference.',
     credit_dispute_decided:
       'We have answered the dispute of “{business}” about a credit. See the page of the credits.',
+    provider_unpaid:
+      'The plan of “{business}” was not renewed. Please talk to {provider}. For now everything works as before.',
+    provider_released:
+      '{provider} has not renewed the plan of “{business}” for some time. Your data is safe. On the page of the provider you can export it or move.',
+    move_asked:
+      'There is a proposal to change who serves “{business}”. Nothing changes until you accept it.',
+    gift_given: '“{business}” received {units} credits as a gift.',
+    referral_earned: 'You received {units} credits for recommending us to another business.',
     plan_changed: 'The subscription of “{business}” was changed to “{plan}”.',
   },
   menu: {

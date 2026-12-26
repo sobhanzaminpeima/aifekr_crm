@@ -46,6 +46,22 @@ export const WITHOUT_BUSINESS_ID: Record<string, { reason: string; tenantColumn?
   OperationReport: { reason: 'Backups and restore tests of the platform. Only crm_platform.' },
   OperationIncident: { reason: 'What is wrong with the platform. Only crm_platform.' },
   OperationError: { reason: 'Counts errors by names of our code. Written by record_error().' },
+  Reseller: { reason: 'Who sells to businesses. See resellers.test.ts.' },
+  ResellerMember: { reason: 'People of a reseller. A policy shows a reseller only its own.' },
+  PartnerSession: { reason: 'Sessions of /partner. No role reaches it, only functions.' },
+  ResellerTerms: { reason: 'The contract with a reseller. A policy shows only its own.' },
+  ResellerBrand: { reason: 'The face of a reseller. A policy shows only its own.' },
+  ResellerEntry: { reason: 'The account of a reseller. A policy shows only its own.' },
+  ResellerInvoice: { reason: 'The account of a reseller. A policy shows only its own.' },
+  ResellerPayment: { reason: 'The account of a reseller. A policy shows only its own.' },
+  PartnerThread: { reason: 'Conversations of three sides, each with a policy of its own.' },
+  PartnerMessage: { reason: 'Conversations of three sides, each with a policy of its own.' },
+  PartnerFile: { reason: 'Conversations of three sides, each with a policy of its own.' },
+  Mailing: { reason: 'Messages to many, of us or of one reseller. Not for crm_app.' },
+  MailingItem: { reason: 'Belongs to Mailing.' },
+  CareJourney: { reason: 'The same for every business. crm_app can only read it.' },
+  PlatformBrief: { reason: 'Numbers of the platform. Only crm_platform.' },
+  Coupon: { reason: 'Of the platform. crm_app asks coupon_of() about one code.' },
   _prisma_migrations: { reason: 'The list of Prisma Migrate. Only crm_owner can read it.' },
 };
 
@@ -57,14 +73,17 @@ const PLATFORM_READS = [
   'AnnouncementRead',
   'Business',
   'BusinessCopy',
+  'BusinessMove',
   'BusinessNote',
   'BusinessSignal',
+  'CareTouch',
   'CreditDispute',
   'ErasureRequest',
   'FeatureFlagChoice',
   'ModuleSwitch',
   'PlatformInvoice',
   'PlatformPayment',
+  'Referral',
   'Subscription',
   'SubscriptionEvent',
   'SubscriptionLimit',
@@ -157,6 +176,9 @@ export const SUPPORT: Record<string, string> = {
   ContactImport: 'Private upload history and column mappings belong to the operator.',
   ContactImportRow: 'An import can contain rejected private data, hidden from support.',
   ContactIdentity: 'open',
+  CareChoice: 'What a person wants to hear.',
+  ReferralCode: 'Only the code itself.',
+  Thanks: 'Words between colleagues.',
   Branch: 'Nothing to see for support before there are customers.',
   ClosedDay: 'Nothing to see for support before there are customers.',
   CustomRole: 'Nothing to see for support before there are customers.',
@@ -297,6 +319,11 @@ export const OTHER_INDEXES = [
   'PlatformInvoice_status_kind_dueAt_idx', // the list of /admin
   'PlatformPayment_provider_reference_key', // a receipt of the bank counts once, for anybody
   'PlatformPayment_status_method_id_idx', // the list of /admin
+  'BusinessMove_state_id_idx', // the list of /admin
+  'Business_resellerId_idx', // the functions of a reseller look for its businesses
+  'CareTouch_state_id_idx', // the list of /admin
+  'ReferralCode_code_key', // claim_referral() finds the business by the code
+  'Referral_newBusinessId_key', // a business is introduced once, by anybody
   'SubscriptionEvent_createdAt_idx', // the numbers of a month in /admin
   'OutboxEvent_status_nextAttemptAt_idx', // claim_outbox_events looks over all businesses
   'IdempotencyKey_expiresAt_idx', // delete_expired_idempotency_keys looks over all businesses
@@ -314,6 +341,38 @@ export const FIXTURES: Record<string, Fixture> = {
     client.query(
       `insert into "BusinessSignal" ("businessId", "kind", "day") values ($1, 'health', now())`,
       [businessId],
+    ),
+  BusinessMove: (client, businessId) =>
+    client.query(
+      `insert into "BusinessMove" ("businessId", "toId", "reason", "state", "askedByType", "askedById", "expiresAt")
+       values ($1, uuidv7(), 'Test', 'refused', 'support', 'test', now())`,
+      [businessId],
+    ),
+  CareTouch: (client, businessId) =>
+    client.query(
+      `insert into "CareTouch" ("businessId", "journey", "key", "state", "expiresAt")
+       values ($1, 'weekly', gen_random_uuid(), 'proposed', now() + interval '1 day')`,
+      [businessId],
+    ),
+  CareChoice: (client, businessId, userId) =>
+    client.query(`insert into "CareChoice" ("businessId", "userId") values ($1, $2)`, [
+      businessId,
+      userId,
+    ]),
+  ReferralCode: (client, businessId) =>
+    client.query(
+      `insert into "ReferralCode" ("businessId", "code") values ($1, gen_random_uuid())`,
+      [businessId],
+    ),
+  Referral: (client, businessId) =>
+    client.query(`insert into "Referral" ("businessId", "newBusinessId") values ($1, uuidv7())`, [
+      businessId,
+    ]),
+  // The colleague has the id of the person. See isolation.test.ts.
+  Thanks: (client, businessId, userId) =>
+    client.query(
+      `insert into "Thanks" ("businessId", "fromId", "toId", "text") values ($1, $1, $2, 'Test')`,
+      [businessId, userId],
     ),
   BusinessCopy: (client, businessId) =>
     client.query(

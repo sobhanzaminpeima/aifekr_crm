@@ -40,6 +40,27 @@ export const PLATFORM_ACTIONS = {
   /** Stopping must be easy. */
   'mass.stop': { roles: ALL },
 
+  // Resellers
+  'reseller.view': { roles: ['owner', 'support', 'finance'] },
+  /** Accepts, stops and ends a reseller, and offers terms. */
+  'reseller.edit': { roles: ['owner'], proof: true },
+  /** A line of ours in the account of a reseller. Its payments ask for money.confirm. */
+  'reseller.correct': { roles: ['owner'], proof: true },
+  /** Asks the owner of a business to go to another reseller or to us. */
+  'business.move': { roles: ['owner', 'support'], proof: true },
+
+  // Messages
+  'message.view': { roles: ['owner', 'support', 'finance'] },
+  'message.send': { roles: ['owner', 'support'] },
+  'mailing.send': { roles: ['owner', 'support'], proof: true },
+
+  // Keeping customers
+  'care.decide': { roles: ['owner', 'support'] },
+  'care.gift': { roles: ['owner', 'support'], proof: true },
+  'care.edit': { roles: ['owner'], proof: true },
+  'adviser.view': { roles: ['owner'] },
+  'coupon.edit': { roles: ['owner', 'finance'], proof: true },
+
   // Money
   'money.view': { roles: ['owner', 'finance'] },
   /** Says that a transfer has arrived, or that it has not. */

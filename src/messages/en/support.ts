@@ -244,6 +244,19 @@ export const support = {
       refund: 'Money of a subscription was sent back',
     },
     dispute: { decide: 'The dispute of a charged credit was answered' },
+    provider: {
+      move: 'The owner accepted a new provider',
+      stay: 'The owner refused a new provider',
+      leave: 'The owner left the provider',
+    },
+    partner: {
+      create_business: 'The business was made',
+      sell: 'The provider activated the plan',
+      item: 'The provider recorded a purchase',
+      next: 'The renewal of the plan changed',
+      refund: 'The money of the plan went back and the plan ended',
+      trial: 'A trial started',
+    },
     billing: {
       order: 'A purchase from AI Fekr was ordered',
       paid: 'A payment to AI Fekr was made',
@@ -337,6 +350,8 @@ export const support = {
     },
     business: {
       create: 'The business was made',
+      move_ask: 'A new provider was proposed',
+      move_withdraw: 'The proposal of a new provider was taken back',
       update: 'The details of the business were changed',
       suspend: 'The business was suspended',
       open: 'The business became active again',

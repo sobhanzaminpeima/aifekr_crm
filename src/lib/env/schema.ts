@@ -93,6 +93,13 @@ export const envSchema = z
       })
       .optional(),
 
+    // The panel of the resellers, with the role crm_partner. Without it there is no /partner here.
+    CRM_PARTNER_DATABASE_URL: postgresUrl
+      .refine((value) => URL.parse(value)?.username === 'crm_partner', {
+        error: 'must use the role crm_partner',
+      })
+      .optional(),
+
     // The modules of the CRM for the businesses of the pilot, see src/lib/developer.ts.
     CRM_PILOT: z.enum(['on'], { error: 'must be on or empty' }).optional(),
 

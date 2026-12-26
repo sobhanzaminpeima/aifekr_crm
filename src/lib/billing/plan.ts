@@ -9,6 +9,7 @@ import { ownersOf } from '@/lib/pilot/owners';
 import { startReading, startWork } from '@/lib/staff/work';
 import { dayIn } from '@/lib/time';
 import { cleanText } from '@/lib/text/normalize';
+import { providerOf, renewByReseller, requireDirect } from '@/lib/resellers/provider';
 import { billingRules, isAtOnce, periodEnd, placeOfBusiness, type Offer } from './rules';
 
 // The subscription of a business with us. This file only makes open invoices and writes down wishes.
@@ -135,6 +136,7 @@ export async function preview(s: TenantScope, priceId: string) {
 /** Orders a plan: an open invoice at once, or a wish for the end of what is paid. */
 export async function choosePlan(s: TenantScope, priceId: string) {
   await startWork(s, 'subscription.change');
+  await requireDirect(s);
   const found = await preview(s, priceId);
   const { sub, price, now } = found;
   if (found.isSame && !sub.nextPriceId && !sub.cancelledAt && !sub.pauseMonths)
@@ -179,6 +181,7 @@ export async function choosePlan(s: TenantScope, priceId: string) {
 /** Credits, or work of ours such as the setup. */
 export async function buyItem(s: TenantScope, itemId: string) {
   await startWork(s, 'subscription.change');
+  await requireDirect(s);
   const { region, name } = await placeOfBusiness(s);
   if (!z.uuid().safeParse(itemId).success) throw new AppError('not_found');
   const item = await s.tx.saleItem.findFirst({ where: { id: itemId, region, retiredAt: null } });
@@ -218,6 +221,7 @@ export async function buyItem(s: TenantScope, itemId: string) {
 
 export async function startTrial(s: TenantScope, planId: string): Promise<Date> {
   await startWork(s, 'subscription.change');
+  await requireDirect(s);
   if (!z.uuid().safeParse(planId).success) throw new AppError('not_found');
   const [row] = await s.tx.$queryRaw<[{ ends: Date | null }]>`
     select start_trial(${planId}::uuid) as ends`;
@@ -283,6 +287,7 @@ export async function keepPlan(s: TenantScope): Promise<void> {
 /** One to three months of rest after the paid time, with the same price afterwards. */
 export async function pausePlan(s: TenantScope, months: number): Promise<void> {
   await startWork(s, 'subscription.change');
+  await requireDirect(s);
   if (![1, 2, 3].includes(months)) throw new AppError('billing.pause_months');
   const sub = await subscriptionOf(s);
   if (sub.status !== 'active' || !sub.price || sub.price.amount <= 0n)
@@ -350,6 +355,7 @@ const SAID = {
 
 /** What time does: a trial ends, a paid time ends, a pause is over. Safe at any moment. */
 export async function passTime(s: TenantScope): Promise<string | null> {
+  if ((await renewByReseller(s)) === 'done') return 'renewed';
   const [row] = await s.tx.$queryRaw<[{ what: string | null }]>`select billing_day() as what`;
   const { what } = row;
   if (!what) return null;
@@ -375,6 +381,7 @@ export async function prepareRenewal(s: TenantScope): Promise<string | null> {
   const now = await moment(s);
   if (!sub?.endsAt || !sub.price || sub.cancelledAt || sub.pauseMonths) return null;
   if (sub.status !== 'active' && sub.status !== 'past_due') return null;
+  if (await providerOf(s)) return null;
   const { noticeDays, graceDays } = await billingRules(s);
   if (sub.endsAt.getTime() - now.getTime() > noticeDays * DAY) return null;
   const key = `renew:${sub.endsAt.toISOString()}`;

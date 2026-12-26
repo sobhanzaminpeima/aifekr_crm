@@ -35,6 +35,7 @@ const lines = {
   CRM_OWNER_PASSWORD: secret(),
   CRM_APP_PASSWORD: secret(),
   CRM_PLATFORM_PASSWORD: secret(),
+  CRM_PARTNER_PASSWORD: secret(),
   CRM_BACKUP_PASSWORD: secret(),
   CRM_REDIS_PASSWORD: secret(),
   CRM_S3_REGION: 'eu-central-1',

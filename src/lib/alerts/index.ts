@@ -100,6 +100,14 @@ export type Alerts = {
   plan_transfer_refused: { business: string; reason: string };
   plan_refunded: { business: string };
   credit_dispute_decided: { business: string };
+  /** The one who sells and serves did not renew the plan. */
+  provider_unpaid: { business: string; provider: string };
+  /** The owner may leave that one without asking. */
+  provider_released: { business: string; provider: string };
+  move_asked: { business: string };
+  gift_given: { business: string; units: string };
+  /** For a business that this one had recommended. */
+  referral_earned: { units: string };
 };
 
 /**

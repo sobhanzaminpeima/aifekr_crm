@@ -45,6 +45,18 @@ const PLATFORM_TABLES = [
   'operationReport',
   'operationIncident',
   'operationError',
+  'coupon',
+  'mailing',
+  'mailingItem',
+  'partnerSession',
+  'platformBrief',
+  'reseller',
+  'resellerBrand',
+  'resellerEntry',
+  'resellerInvoice',
+  'resellerMember',
+  'resellerPayment',
+  'resellerTerms',
 ] as const;
 const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES, ...PLATFORM_TABLES];
 

@@ -6,6 +6,7 @@ import { daily } from './daily';
 import { massActions } from './mass-actions';
 import { phoneChanges } from './phone-changes';
 import type { QueueName } from './queues';
+import { resellers } from './resellers';
 import { watch } from './watch';
 
 /**
@@ -29,4 +30,4 @@ export type JobDefinition = {
   run: (tools: JobTools) => Promise<void>;
 };
 
-export const JOBS: JobDefinition[] = [cleanUp, phoneChanges, massActions, daily, watch];
+export const JOBS: JobDefinition[] = [cleanUp, phoneChanges, massActions, daily, watch, resellers];

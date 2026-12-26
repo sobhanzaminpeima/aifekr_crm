@@ -24,6 +24,16 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  /// Who sells to this business and serves it. Empty: we do. Changes only by decide_move(),
+  /// leave_reseller() and at the creation by a reseller.
+  resellerId            String?             @db.Uuid
+  reseller              Reseller?           @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  moveRows              BusinessMove[]
+  careTouchRows         CareTouch[]
+  careChoiceRows        CareChoice[]
+  referralCodeRows      ReferralCode[]
+  referralRows          Referral[]
+  thanksRows            Thanks[]
   automationRows        Automation[]
   automationVersionRows AutomationVersion[]
   automationRunRows     AutomationRun[]
@@ -132,6 +142,8 @@ model Business {
   supportLogs     SupportLog[]
   notes           BusinessNote[]
   flagChoices     FeatureFlagChoice[]
+
+  @@index([resellerId])
 }
 
 enum UserStatus {
@@ -142,14 +154,15 @@ enum UserStatus {
 
 /// A person. Global: joins businesses through Membership.
 model User {
-  id        String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  partnerships ResellerMember[]
+  id           String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
   /// E.164, for example +989121234567. sign_in_user() is the only way in for the application.
   /// Empty only for people from before the sign-in existed: they cannot sign in.
-  phone     String?    @unique
-  name      String?
-  status    UserStatus @default(active)
-  createdAt DateTime   @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  phone        String?          @unique
+  name         String?
+  status       UserStatus       @default(active)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships    Membership[]
   sessions       Session[]
@@ -199,6 +212,9 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  careChoices CareChoice[]
+  thanksGiven Thanks[]      @relation("ThanksGiven")
+  thanksGot   Thanks[]      @relation("ThanksGot")
   automations Automation[]  @relation("Automation_runner")
   reports     SavedReport[] @relation("SavedReport_owner")
   targets     SalesTarget[] @relation("SalesTarget_member")
@@ -451,6 +467,8 @@ enum SubscriptionStatus {
 
 /// The plan of one business. The application only reads it: nobody gives a plan to himself.
 model Subscription {
+  /// Percent. The present time was sold by a reseller at this discount. Empty: paid to us directly.
+  discount       Int?
   /// The start of the time that is paid now.
   periodStart    DateTime? @db.Timestamptz(3)
   /// What it becomes at the end of the paid time.
@@ -1263,6 +1281,8 @@ model Announcement {
   regions     Region[]         @default([])
   planIds     String[]         @default([]) @db.Uuid
   ownersOnly  Boolean          @default(false)
+  /// Also for the customers of resellers. The text must then not name us.
+  toResellers Boolean          @default(false)
   startsAt    DateTime         @db.Timestamptz(3)
   endsAt      DateTime?        @db.Timestamptz(3)
   /// Empty: a draft.
@@ -3392,6 +3412,9 @@ model WebhookDelivery {
 
 /// What the business pays to us, or gets back ("refund"). Its amount is checked by the database against the price list.
 model PlatformInvoice {
+  /// The subtotal is the price after this coupon.
+  couponId   String?           @db.Uuid
+  coupon     Coupon?           @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   refunds    PlatformInvoice[] @relation("PlatformInvoice_source")
   payments   PlatformPayment[] @relation("PlatformPayment_invoice")
   entries    WalletEntry[]     @relation("WalletEntry_invoice")
@@ -3554,4 +3577,429 @@ model SaleItem {
 model PlatformCounter {
   name String @id
   next Int
+}
+
+/// Sells the product under an own brand. One level only: a reseller has no resellers.
+model Reseller {
+  id           String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name         String
+  region       Region
+  /// applied, active, stopped (no new business), ended, refused
+  status       String            @default("applied")
+  /// start, silver, gold. Only for messages and lists; the discount stands in the terms.
+  level        String            @default("start")
+  /// What not paying has led to: good, late, blocked, released. See src/lib/resellers/debt.ts.
+  stage        String            @default("good")
+  stageAt      DateTime          @default(now()) @db.Timestamptz(3)
+  contactName  String?
+  contactPhone String?
+  note         String?
+  reason       String?
+  version      Int               @default(1)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+  businesses   Business[]
+  members      ResellerMember[]
+  terms        ResellerTerms[]
+  brand        ResellerBrand?
+  entries      ResellerEntry[]
+  invoices     ResellerInvoice[]
+  payments     ResellerPayment[]
+
+  @@index([status, id])
+}
+
+/// A person of a reseller. Works for one reseller at a time.
+model ResellerMember {
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId String           @db.Uuid
+  userId     String           @db.Uuid
+  /// owner, sales, finance, support
+  role       String
+  status     String           @default("active")
+  name       String
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  reseller   Reseller         @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user       User             @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sessions   PartnerSession[]
+
+  @@unique([resellerId, userId])
+  @@index([userId])
+}
+
+/// The way into /partner, opened only after a passkey or an authenticator. It ends with the session of
+/// /app that opened it.
+model PartnerSession {
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  memberId   String         @db.Uuid
+  sessionId  String         @db.Uuid
+  tokenHash  String         @unique
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime       @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime       @db.Timestamptz(3)
+  endedAt    DateTime?      @db.Timestamptz(3)
+  member     ResellerMember @relation(fields: [memberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([memberId])
+  @@index([expiresAt])
+}
+
+/// One version of the contract in numbers. It counts from the moment the reseller has agreed.
+model ResellerTerms {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId    String    @db.Uuid
+  percent       Int
+  /// [{"from": 20, "percent": 35}], by the number of paying businesses.
+  steps         Json      @default("[]")
+  maxPercent    Int
+  /// Below the minimum, after the time to start.
+  lowPercent    Int
+  minBusinesses Int
+  minFrom       DateTime  @db.Timestamptz(3)
+  creditLimit   BigInt
+  currency      String
+  dueDays       Int
+  /// Days after the due day without new businesses, and then until customers may come to us.
+  blockDays     Int
+  graceDays     Int
+  trialDays     Int
+  note          String?
+  staffId       String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  agreedAt      DateTime? @db.Timestamptz(3)
+  agreedById    String?   @db.Uuid
+  reseller      Reseller  @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([resellerId, id])
+}
+
+model ResellerBrand {
+  resellerId     String    @id @db.Uuid
+  name           String
+  colour         String?
+  /// A file of PartnerFile. Shown only when a scanner has found it clean.
+  logoId         String?   @db.Uuid
+  /// The name that stands at the beginning of an SMS.
+  senderLine     String?
+  supportPhone   String?
+  supportEmail   String?
+  /// One line below messages in Telegram.
+  chatLine       String?
+  domain         String?
+  domainToken    String?
+  domainProvedAt DateTime? @db.Timestamptz(3)
+  /// Journeys of docs/RETENTION.md that this reseller does not want for its customers.
+  careOff        String[]  @default([])
+  version        Int       @default(1)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  reseller       Reseller  @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+/// The account between a reseller and us. Below zero: the reseller owes us. Only added to.
+model ResellerEntry {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId    String    @db.Uuid
+  forBusinessId String?   @db.Uuid
+  /// charge, unused, refund, payment, correction
+  kind          String
+  amount        BigInt
+  currency      String
+  key           String
+  /// Of a charge: price in the list, percent, plan. Of a correction: the reason.
+  detail        Json      @default("{}")
+  periodStart   DateTime? @db.Timestamptz(3)
+  periodEnd     DateTime? @db.Timestamptz(3)
+  actorId       String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  reseller      Reseller  @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([resellerId, key])
+  @@index([resellerId, id])
+  @@index([forBusinessId])
+}
+
+/// One month of the account. The amount is the sum of its lines, which the database adds up.
+model ResellerInvoice {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId String   @db.Uuid
+  number     Int      @unique
+  month      String
+  fromAt     DateTime @db.Timestamptz(3)
+  untilAt    DateTime @db.Timestamptz(3)
+  total      BigInt
+  currency   String
+  dueAt      DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  reseller   Reseller @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([resellerId, month])
+}
+
+/// Money that a reseller says it has sent. It counts after a person of ours has seen it.
+model ResellerPayment {
+  id           String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId   String    @db.Uuid
+  amount       BigInt
+  currency     String
+  reference    String
+  /// reported, confirmed, refused
+  status       String    @default("reported")
+  reason       String?
+  reportedById String    @db.Uuid
+  staffId      String?   @db.Uuid
+  decidedAt    DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  reseller     Reseller  @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([resellerId, reference])
+  @@index([status, id])
+}
+
+/// Every change of the side that serves a business. Empty: us.
+model BusinessMove {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String    @db.Uuid
+  fromId      String?   @db.Uuid
+  toId        String?   @db.Uuid
+  reason      String
+  /// asked, done, refused, withdrawn
+  state       String    @default("asked")
+  askedByType ActorType
+  askedById   String
+  expiresAt   DateTime  @db.Timestamptz(3)
+  decidedById String?
+  decidedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([state, id])
+}
+
+/// A private conversation. With both ids: a customer and its reseller. Only one of them: with us.
+model PartnerThread {
+  id            String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId    String?          @db.Uuid
+  forBusinessId String?          @db.Uuid
+  subject       String
+  status        String           @default("open")
+  lastSide      String           @default("them")
+  lastAt        DateTime         @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+  messages      PartnerMessage[]
+
+  @@index([forBusinessId, lastAt])
+  @@index([resellerId, lastAt])
+  @@index([status, lastAt])
+}
+
+model PartnerMessage {
+  id            String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  threadId      String        @db.Uuid
+  resellerId    String?       @db.Uuid
+  forBusinessId String?       @db.Uuid
+  /// us: who serves. them: who is served. The database sets it from the role that writes.
+  side          String
+  authorId      String
+  authorName    String
+  text          String
+  fileId        String?       @db.Uuid
+  mailingId     String?       @db.Uuid
+  readAt        DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  thread        PartnerThread @relation(fields: [threadId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  file          PartnerFile?  @relation(fields: [fileId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([mailingId, threadId])
+  @@index([threadId, id])
+}
+
+/// Stays locked until a scanner has found it clean. No scanner is connected.
+model PartnerFile {
+  id            String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId    String?          @db.Uuid
+  forBusinessId String?          @db.Uuid
+  name          String
+  type          String
+  size          Int
+  hash          String
+  storageKey    String           @unique
+  /// quarantine, clean, refused
+  state         String           @default("quarantine")
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+  messages      PartnerMessage[]
+
+  @@index([state, id])
+}
+
+/// One message to many. `resellerId`: of a reseller to its own businesses. Empty: of us.
+model Mailing {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  resellerId  String?       @db.Uuid
+  /// businesses, resellers, staff
+  target      String
+  filter      Json
+  /// service or marketing
+  kind        String
+  title       String
+  text        String
+  sendAt      DateTime      @db.Timestamptz(3)
+  /// planned, sending, done, stopped
+  state       String        @default("planned")
+  total       Int
+  createdById String
+  authorName  String
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  endedAt     DateTime?     @db.Timestamptz(3)
+  items       MailingItem[]
+
+  @@index([state, sendAt])
+  @@index([resellerId, id])
+}
+
+model MailingItem {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  mailingId String    @db.Uuid
+  /// The id of the business, the reseller or the person of ours.
+  toId      String    @db.Uuid
+  toName    String
+  /// waiting, sent, skipped
+  state     String    @default("waiting")
+  reason    String?
+  threadId  String?   @db.Uuid
+  sentAt    DateTime? @db.Timestamptz(3)
+  mailing   Mailing   @relation(fields: [mailingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([mailingId, toId])
+  @@index([mailingId, state, id])
+}
+
+/// How one journey of docs/RETENTION.md behaves.
+model CareJourney {
+  code        String   @id
+  isOn        Boolean  @default(true)
+  /// Each message waits for the yes of a person of ours.
+  needsYes    Boolean  @default(true)
+  /// So many of a hundred businesses get no message, for the comparison.
+  holdout     Int      @default(10)
+  textFa      String?
+  textEn      String?
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// One message of a journey to one business, from the idea to its result.
+model CareTouch {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String    @db.Uuid
+  journey     String
+  key         String
+  /// proposed, waiting, held (comparison), sent, stopped, skipped, dismissed, called
+  state       String
+  reason      String?
+  /// Only numbers and names of our own lists.
+  data        Json      @default("{}")
+  text        String?
+  /// Why, in one sentence, from the agent.
+  why         Json?
+  essential   Boolean   @default(false)
+  marketing   Boolean   @default(false)
+  priority    Int       @default(0)
+  credit      Int       @default(0)
+  dueAt       DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime  @db.Timestamptz(3)
+  sentAt      DateTime? @db.Timestamptz(3)
+  goalAt      DateTime? @db.Timestamptz(3)
+  decidedById String?   @db.Uuid
+  decidedAt   DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, state, dueAt])
+  @@index([state, id])
+}
+
+/// What a person wants to hear from us or from the reseller.
+model CareChoice {
+  id          String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId  String     @db.Uuid
+  userId      String     @db.Uuid
+  marketingAt DateTime?  @db.Timestamptz(3)
+  off         String[]   @default([])
+  quietFrom   Int        @default(21)
+  quietTo     Int        @default(9)
+  updatedAt   DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  business    Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  membership  Membership @relation(fields: [businessId, userId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, userId])
+}
+
+/// What the adviser or the retention agent found on one day. Numbers of businesses, never of people.
+model PlatformBrief {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  kind      String
+  day       DateTime @db.Date
+  data      Json
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([kind, day])
+}
+
+model ReferralCode {
+  businessId String   @id @db.Uuid
+  code       String   @unique
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+}
+
+/// `businessId` introduced `newBusinessId`.
+model Referral {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId    String    @db.Uuid
+  newBusinessId String    @unique @db.Uuid
+  /// waiting, earned, refused
+  state         String    @default("waiting")
+  reason        String?
+  units         Int       @default(0)
+  decidedAt     DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  business      Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+}
+
+model Coupon {
+  id          String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code        String            @unique
+  percent     Int
+  planIds     String[]          @default([]) @db.Uuid
+  maxUses     Int
+  endsAt      DateTime          @db.Timestamptz(3)
+  retiredAt   DateTime?         @db.Timestamptz(3)
+  createdById String            @db.Uuid
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  invoices    PlatformInvoice[]
+}
+
+/// A thank-you from one colleague to another.
+model Thanks {
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  fromId     String     @db.Uuid
+  toId       String     @db.Uuid
+  text       String
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  from       Membership @relation("ThanksGiven", fields: [businessId, fromId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  to         Membership @relation("ThanksGot", fields: [businessId, toId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, toId])
 }

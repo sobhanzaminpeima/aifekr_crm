@@ -26,6 +26,11 @@ UPDATE "Order" SET "holdUntil" = NULL, "version" = "version" + 1, "updatedAt" = 
 UPDATE "MassAction" SET "status" = 'stopped', "stoppedById" = "createdById", "endedAt" = now(),
     "updatedAt" = now()
   WHERE "status" = 'running';
+-- Messages to many businesses, and messages of the journeys. Most of them have surely arrived.
+UPDATE "Mailing" SET "state" = 'stopped', "endedAt" = now(), "updatedAt" = now()
+  WHERE "state" IN ('planned', 'sending');
+UPDATE "CareTouch" SET "state" = 'stopped', "reason" = 'restored'
+  WHERE "state" IN ('proposed', 'waiting');
 -- The real owner may have stopped it after the copy, and the worker would carry it out.
 UPDATE "PhoneChange" SET "status" = 'cancelled', "endedAt" = now() WHERE "status" = 'waiting';
 UPDATE "SupportAccess" SET "status" = 'ended', "endedByType" = 'system', "endedById" = 'restore',
@@ -41,6 +46,7 @@ ALTER TABLE "ErasureRequest" ENABLE TRIGGER erasure_steps;
 -- A session that was ended after the copy would be open again.
 UPDATE "Session" SET "endedAt" = now(), "endReason" = 'restored' WHERE "endedAt" IS NULL;
 UPDATE "PlatformSession" SET "endedAt" = now(), "endReason" = 'restored' WHERE "endedAt" IS NULL;
+UPDATE "PartnerSession" SET "endedAt" = now() WHERE "endedAt" IS NULL;
 -- The same for a key of the API: one that was revoked after the copy would work again. The business
 -- makes new ones.
 UPDATE "ApiKey" SET "revokedAt" = now(), "updatedAt" = now() WHERE "revokedAt" IS NULL;
