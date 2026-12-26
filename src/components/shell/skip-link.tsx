@@ -8,7 +8,7 @@ export function SkipLink() {
   return (
     <a
       href="#content"
-      className="fixed start-4 top-2 z-50 -translate-y-20 rounded-md bg-action px-4 py-2 text-sm text-on-action focus:translate-y-0"
+      className="print:hidden fixed start-4 top-2 z-50 -translate-y-20 rounded-md bg-action px-4 py-2 text-sm text-on-action focus:translate-y-0"
     >
       {t('ui.nav.skip')}
     </a>

@@ -83,7 +83,7 @@ export function WorkFrame(props: WorkFrameProps) {
                 'pb-(--frame-bottom) tall:h-[calc(100dvh-var(--frame-top)-var(--frame-bottom))] tall:pb-0',
             )}
           >
-            <header className="@container shrink-0">
+            <header className="@container shrink-0 print:hidden">
               <OfflineLine />
               {banner}
               <div
@@ -118,6 +118,7 @@ export function WorkFrame(props: WorkFrameProps) {
                   ? 'flex min-h-0 grow flex-col [--frame-bottom:0px]'
                   : cx('mx-auto px-4 pt-6 pb-[calc(var(--frame-bottom)+3rem)] lg:pt-8', side),
                 width,
+                'print:max-w-none print:p-0',
               )}
             >
               {children}

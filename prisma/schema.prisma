@@ -2549,6 +2549,7 @@ model Payment {
 
   @@unique([businessId, id])
   @@unique([businessId, provider, reference])
+  @@unique([businessId, tokenHash])
   @@index([businessId, orderId, id])
 }
 

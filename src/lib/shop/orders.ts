@@ -419,10 +419,11 @@ export async function writeOrder(
   await checkHand(scope, contact, data.hand, found.subtotal, found.currency);
   if (data.total !== undefined && data.total !== found.total)
     throw new AppError('shop.price_changed');
-  const to = data.delivery ?? {
-    ...(await usualDelivery(scope, contact.id)),
-    note: data.note ?? '',
-  };
+  const usual = await usualDelivery(scope, contact.id);
+  // Without a name on it, a parcel is for the customer.
+  const to = data.delivery
+    ? { ...data.delivery, name: data.delivery.name || usual.name }
+    : { ...usual, note: data.note ?? '' };
   const { id: contactId, branchId, ownerId } = contact;
   const row = await insertOrder(scope, { channel, contactId, branchId, ownerId }, to, found);
   const placed = data.place ? await placeCore(scope, row, null) : row;

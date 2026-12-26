@@ -11,7 +11,7 @@ import { weekOf, wallClock, startOfDay, instantOf, addDays } from '@/lib/time';
 import { raiseAlert } from '@/lib/alerts';
 import { enqueue } from '@/lib/outbox';
 import { lockBusiness } from '@/lib/business/lock';
-import words from './intents.json';
+import words from './intents.json' with { type: 'json' };
 
 export const topics = z.enum(['waiting', 'work', 'sales', 'queue', 'unknown']);
 export function classify(text: string) {

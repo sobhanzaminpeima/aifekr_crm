@@ -63,22 +63,31 @@ export async function paymentByToken(scope: TenantScope, token: string) {
           number: true,
           status: true,
           trackingCode: true,
+          cancelReason: true,
           shipping: true,
           discountTotal: true,
-          taxTotal: true,
           total: true,
           lines: {
             orderBy: { position: 'asc' },
-            select: { id: true, title: true, quantity: true, unitPrice: true },
+            select: {
+              id: true,
+              title: true,
+              quantity: true,
+              unitPrice: true,
+              tax: true,
+              taxIncluded: true,
+            },
           },
         },
       },
     },
   });
   if (!row) throw new AppError('not_found');
-  const { t, shop } = await wordsFor(scope);
+  const { t, shop, region } = await wordsFor(scope);
   return {
     ...row,
+    region,
+    taxAdded: row.order.lines.reduce((sum, one) => (one.taxIncluded ? sum : sum + one.tax), 0n),
     currency: currencyOf(row.currency),
     shop,
     locale: t.locale,

@@ -1,4 +1,4 @@
-import withdrawalWords from './withdrawal-words.json';
+import withdrawalWords from './withdrawal-words.json' with { type: 'json' };
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { hashToken, isToken } from '@/lib/accounts/token';

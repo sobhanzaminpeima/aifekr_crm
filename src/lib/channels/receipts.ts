@@ -10,6 +10,7 @@ import { lockBusiness } from '@/lib/business/lock';
 import { startWork, startReading } from '@/lib/staff/work';
 import { limitTo } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
+import { isForDevelopers } from '@/lib/developer';
 import { AppError } from '@/lib/errors';
 import { hashToken, newToken } from '@/lib/accounts/token';
 import { encrypt, decrypt } from '@/lib/crypto';
@@ -117,6 +118,23 @@ export async function receive(s: TenantScope, id: string, request: Webhook, expe
   // The sender is right, only we cannot read this kind. A refusal would make the provider repeat it.
   if (!event) return IGNORED;
   return store(s, id, event.eventId, request.raw);
+}
+/** No account of Telegram has such a number: they end at 52 bits, and new ones are far below. */
+export const FIRST_TRIAL_CHAT = 2 ** 52;
+/**
+ * An update that the page for developers makes instead of Telegram. It goes the same way as a real
+ * one, only nobody had to prove that he is Telegram. So it can never speak for a real buyer.
+ */
+export async function receiveTrial(s: TenantScope, id: string, update: object): Promise<string> {
+  system(s, id);
+  const event = telegramInbound(update);
+  if (!isForDevelopers() || !event || Number(event.sender) < FIRST_TRIAL_CHAT)
+    throw new AppError('access.denied');
+  const isThere = await s.tx.channelConnection.count({
+    where: { id, medium: 'telegram', enabled: true, deletedAt: null },
+  });
+  if (!isThere) throw new AppError('not_found');
+  return store(s, id, event.eventId, Buffer.from(JSON.stringify(update)));
 }
 async function store(s: TenantScope, id: string, eventId: string, raw: Uint8Array) {
   const { tx, businessId } = s;

@@ -1,5 +1,5 @@
 import { isForPilot } from '@/lib/developer';
-import { House, UsersRound, Columns3, CalendarCheck } from 'lucide-react';
+import { CalendarCheck, Columns3, House, Package, ShoppingBag, UsersRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
 import { allows, type Action } from '@/lib/access';
@@ -44,6 +44,22 @@ const ENTRIES: readonly MenuEntry[] = [
     label: (t) => t('crm.tasks'),
     icon: <CalendarCheck aria-hidden />,
     action: 'task.view',
+  },
+  {
+    href: '/app/orders',
+    group: 'main',
+    label: (t) => t('shop.orders.title'),
+    icon: <ShoppingBag aria-hidden />,
+    action: 'order.view',
+    module: 'shop',
+  },
+  {
+    href: '/app/products',
+    group: 'main',
+    label: (t) => t('shop.products'),
+    icon: <Package aria-hidden />,
+    action: 'product.view',
+    module: 'shop',
   },
   ...STAFF_MENU,
   ...SETTINGS_MENU,

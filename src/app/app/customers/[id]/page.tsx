@@ -1,3 +1,6 @@
+import { modulesOn } from '@/lib/business/modules';
+import { orders } from '@/lib/shop/orders';
+import { OrderList } from '../../orders/list';
 import { recordSheet } from '@/lib/crm/custom';
 import { contacts } from '@/lib/crm/contacts';
 import { RecordSheet } from '../records/sheet';
@@ -55,6 +58,10 @@ export default async function Customer({
       return {
         zone: zoneOfRegion(business.region),
         work: await linkedWork(scope, id),
+        orders:
+          allows(member.access, 'order.view') && (await modulesOn(scope)).has('shop')
+            ? await orders(scope, { contactId: id, take: 10 })
+            : [],
         newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
         newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
         sheet,
@@ -127,6 +134,12 @@ export default async function Customer({
           <ButtonLink href={'/app/tasks?customer=' + id}>{t('crm.newTask')}</ButtonLink>
         )}
       </div>
+      {found.orders.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-lg">{t('shop.orders.ofCustomer')}</h2>
+          <OrderList rows={found.orders} zone={found.zone} t={t} withName={false} />
+        </section>
+      )}
       {!!found.work.deals.length && (
         <section className="grid gap-2">
           <h2 className="text-lg">{t('crm.deals')}</h2>

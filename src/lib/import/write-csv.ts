@@ -73,24 +73,30 @@ export function columnLetters(column: number): string {
   return name;
 }
 
+/** Every import has its own reasons beside the common ones. */
+type Wrong = Omit<Problem, 'reason'> & { reason: string };
 /** The codes of a row: "C:phone_scientific; no_identity". */
-export const problemCodes = (problems: readonly Problem[]): string =>
+export const problemCodes = (problems: readonly Wrong[]): string =>
   problems
     .map(({ column, reason }) => (column === null ? reason : `${columnLetters(column)}:${reason}`))
     .join('; ');
 
-export type FailedRow = { row: number; cells: readonly Cell[]; problems: readonly Problem[] };
+export type FailedRow<One extends Wrong = Problem> = {
+  row: number;
+  cells: readonly Cell[];
+  problems: readonly One[];
+};
 
 /**
  * The file of refused rows: the columns of the original, so that it can be corrected and imported
  * again, then the row number and the reasons. `titles` and `describe` bring the words of the
  * language of the person.
  */
-export async function* writeErrorFile(
+export async function* writeErrorFile<One extends Wrong = Problem>(
   header: readonly string[],
-  rows: Source<FailedRow>,
+  rows: Source<FailedRow<One>>,
   titles: { row: string; reasons: string } = { row: 'row', reasons: 'reasons' },
-  describe: (problems: readonly Problem[]) => string = problemCodes,
+  describe: (problems: readonly One[]) => string = problemCodes,
 ): AsyncGenerator<Uint8Array> {
   async function* lines() {
     for await (const { row, cells, problems } of rows) {

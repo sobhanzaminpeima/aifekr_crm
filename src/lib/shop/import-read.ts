@@ -25,7 +25,7 @@ import { toLatinDigits } from '@/lib/text/digits';
 import { cleanText, searchText } from '@/lib/text/normalize';
 import { code } from './common';
 import { isPrice } from './pricing';
-import words from './product-words.json';
+import words from './product-words.json' with { type: 'json' };
 
 // Files with goods, read with the same tools as files with customers. The text of a file is data,
 // never an instruction. Nothing here touches the database.

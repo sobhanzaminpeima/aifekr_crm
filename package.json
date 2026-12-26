@@ -30,7 +30,8 @@
     "db:setup": "tsx tools/db-setup.ts --dev",
     "db:migrate": "prisma migrate deploy && prisma generate",
     "db:new": "node tools/db-new.mjs",
-    "db:seed": "tsx tools/db-seed.ts"
+    "db:seed": "tsx tools/db-seed.ts",
+    "db:seed:shop": "tsx tools/db-seed-shop.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1197.0",

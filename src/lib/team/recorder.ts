@@ -1,7 +1,7 @@
 import { parsePhone } from '@/lib/phone';
 import { cleanLine, searchText } from '@/lib/text/normalize';
 import { toLatinDigits } from '@/lib/text/digits';
-import words from './terms.json';
+import words from './terms.json' with { type: 'json' };
 
 export function sensitive(input: string) {
   const text = searchText(input);

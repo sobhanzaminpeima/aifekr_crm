@@ -75,6 +75,16 @@
 [data-theme='system'] {
   color-scheme: light dark;
 }
+/* Paper is white, also for whoever works in the dark theme. */
+@page {
+  margin: 10mm;
+}
+@media print {
+  :root,
+  [data-theme] {
+    color-scheme: light;
+  }
+}
 
 :root {
   --font-body:

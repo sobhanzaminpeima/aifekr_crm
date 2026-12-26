@@ -1,5 +1,5 @@
 import { searchText } from '@/lib/text/normalize';
-import list from './header-words.json';
+import list from './header-words.json' with { type: 'json' };
 import { FIELDS, type Field } from './types';
 
 // The words of other people's files. They are recognised, never shown, so they are not messages.

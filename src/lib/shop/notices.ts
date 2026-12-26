@@ -14,7 +14,7 @@ export async function wordsFor({ tx, businessId }: TenantScope) {
     where: { id: businessId },
     select: { region: true, name: true },
   });
-  return { t: translator(region === 'iran' ? 'fa' : 'en'), shop: name };
+  return { t: translator(region === 'iran' ? 'fa' : 'en'), shop: name, region };
 }
 
 /**

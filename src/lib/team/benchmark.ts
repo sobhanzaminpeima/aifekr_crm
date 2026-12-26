@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import cases from './cases.json';
+import cases from './cases.json' with { type: 'json' };
 import { evaluate } from '../agents/evaluate';
 import { gateway, offline, type Route } from '../agents/gateway';
 

@@ -1,5 +1,5 @@
 import { gateway, offline, type Route } from './gateway';
-import examples from './safety.json';
+import examples from './safety.json' with { type: 'json' };
 import { z } from 'zod';
 
 const suite = z

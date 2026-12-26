@@ -7,7 +7,7 @@ import { defineKind } from '@/lib/crm/custom';
 import { writeAudit } from '@/lib/audit';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
-import data from './templates.json';
+import data from './templates.json' with { type: 'json' };
 
 const persian = z
   .string()

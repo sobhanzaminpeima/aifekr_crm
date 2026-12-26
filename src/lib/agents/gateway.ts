@@ -1,5 +1,5 @@
 import { sensitive } from '../team/recorder';
-import topics from './public-questions.json';
+import topics from './public-questions.json' with { type: 'json' };
 import { z } from 'zod';
 
 export const provider = z.enum(['local', 'compatible', 'anthropic']);
