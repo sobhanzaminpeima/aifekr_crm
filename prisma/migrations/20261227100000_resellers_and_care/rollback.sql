@@ -97,6 +97,63 @@ BEGIN
     ELSE 'change' END, worth, NULL);
   PERFORM public.fit_plan();
 END $$;
+CREATE OR REPLACE FUNCTION billing_settle(p_payment uuid, p_receipt text) RETURNS text LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  tenant uuid := public.billing_tenant();
+  p public."PlatformPayment"%ROWTYPE;
+  i public."PlatformInvoice"%ROWTYPE;
+  s public."Subscription"%ROWTYPE;
+  begins timestamptz;
+BEGIN
+  SELECT * INTO p FROM public."PlatformPayment" WHERE id = p_payment AND "businessId" = tenant FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'no such payment' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p.status = 'verified' THEN RETURN 'already'; END IF;
+  -- The application asks the bank about an online payment. A transfer is seen by a person of ours.
+  IF (session_user = 'crm_app' AND (p.method <> 'online' OR p."askedAt" IS NULL)) OR p.status = 'failed' THEN
+    RAISE EXCEPTION 'this payment is not for you to settle' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO STRICT i FROM public."PlatformInvoice" WHERE id = p."invoiceId" AND "businessId" = tenant FOR UPDATE;
+  UPDATE public."PlatformPayment" SET status = 'verified', "verifiedAt" = clock_timestamp(), receipt = p_receipt,
+    version = version + 1, "updatedAt" = now() WHERE id = p.id;
+  -- What the credit stood for was given back or used in another way meanwhile: this money is not enough.
+  IF i.status = 'open' AND i.credit > 0 AND i.credit > public.billing_unused(i."periodStart") THEN
+    UPDATE public."PlatformInvoice" SET status = 'void', version = version + 1, "updatedAt" = now() WHERE id = i.id;
+    i.status := 'void';
+  END IF;
+  IF i.status <> 'open' THEN
+    INSERT INTO public."PlatformInvoice" ("businessId", kind, status, key, title, buyer, subtotal, total, currency, "dueAt", "sourceId")
+      VALUES (tenant, 'refund', 'due', 'back:' || p.id, i.title, i.buyer, p.amount, p.amount, p.currency, now(), i.id);
+    RETURN 'excess';
+  END IF;
+  SELECT * INTO STRICT s FROM public."Subscription" WHERE "businessId" = tenant;
+  begins := i."periodStart";
+  IF i.kind = 'plan' THEN
+    -- The next period follows the present one. A new plan begins when its money is there.
+    begins := CASE WHEN i.key LIKE 'renew:%' AND s."endsAt" IS NOT NULL AND s.status IN ('active','past_due')
+      THEN s."endsAt" ELSE greatest(now(), i."periodStart") END;
+  END IF;
+  UPDATE public."PlatformInvoice" SET status = 'paid', "paidAt" = clock_timestamp(), version = version + 1, "updatedAt" = now(),
+    number = x.taken, "periodStart" = begins, "periodEnd" = i."periodEnd" + (begins - i."periodStart")
+  FROM (SELECT public.take_number() AS taken) x WHERE id = i.id;
+  IF i.kind = 'item' THEN
+    IF i.units > 0 THEN
+      INSERT INTO public."WalletEntry" ("businessId", kind, bucket, units, key, "invoiceId")
+        VALUES (tenant, 'bought', 'bought', i.units, 'bought:' || i.id, i.id);
+    END IF;
+  ELSE
+    -- Who pays wants to stay.
+    UPDATE public."Subscription" SET "cancelledAt" = NULL, "pauseMonths" = NULL WHERE "businessId" = tenant;
+    IF begins <= now() THEN
+      IF i.key NOT LIKE 'renew:%' THEN
+        UPDATE public."PlatformInvoice" SET "endedAt" = now() WHERE "businessId" = tenant AND kind = 'plan'
+          AND status = 'paid' AND "endedAt" IS NULL AND id <> i.id;
+      END IF;
+      PERFORM public.use_plan_invoice(i.id);
+    END IF;
+  END IF;
+  RETURN 'paid';
+END $$;
 CREATE OR REPLACE FUNCTION end_plan(p_why text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $$
 DECLARE tenant uuid := public.billing_tenant(); s public."Subscription"%ROWTYPE; worth bigint;

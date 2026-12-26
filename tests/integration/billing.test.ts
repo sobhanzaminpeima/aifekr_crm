@@ -116,6 +116,16 @@ describe('buying a plan', () => {
     expect(events.map(({ kind }) => kind)).toEqual(['start']);
   });
 
+  it('opens a paid plan also when the clock of the server was set back a little', async () => {
+    const one = await newCustomer();
+    const invoice = await one.buy('basic');
+    await one.change(`update "PlatformInvoice" set "periodStart" = "periodStart" + interval '5 seconds',
+      "periodEnd" = "periodEnd" + interval '5 seconds'`);
+    expect((await one.pay(invoice)).state).toBe('paid');
+    const { plan, status } = await one.sub();
+    expect([plan.code, status]).toEqual(['basic', 'active']);
+  });
+
   it('gives money that came twice back, and takes that of one visit only', async () => {
     const one = await newCustomer();
     const invoice = await one.buy('basic');
