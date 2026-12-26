@@ -149,6 +149,13 @@ export const support = {
       categoryRemove: 'A category was removed',
       tax: 'A tax rate was added',
       taxRemove: 'A tax rate was removed',
+      importPreview: 'File with products read for review',
+      importStart: 'Import of products started',
+      importPage: 'Rows of a product file imported',
+      importErrors: 'Errors of a product import downloaded',
+      image: 'Product picture sent',
+      imageScan: 'Product picture checked',
+      imageRemove: 'Product picture removed',
     },
     stock: { count: 'The stock was changed' },
     discount: {

@@ -874,7 +874,9 @@ GRANT UPDATE ("updatedAt",version,position,quantity,"unitPrice",discount,"taxRat
 GRANT DELETE ON "OrderLine" TO crm_app;
 GRANT UPDATE ("updatedAt",version,status,reference,receipt,"testState","verifiedAt",note) ON "Payment" TO crm_app;
 GRANT UPDATE ("updatedAt",version,status,added,changed,skipped) ON "ProductImport" TO crm_app;
-GRANT UPDATE (state,"variantId") ON "ProductImportRow" TO crm_app;
+GRANT UPDATE (state,problems,"variantId") ON "ProductImportRow" TO crm_app;
+-- The lines of a file are not kept longer than those of the customers.
+GRANT DELETE ON "ProductImportRow" TO crm_app;
 GRANT UPDATE ("shopOn") ON "ChannelConnection" TO crm_app;
 
 CREATE FUNCTION keep_order_lines() RETURNS trigger LANGUAGE plpgsql

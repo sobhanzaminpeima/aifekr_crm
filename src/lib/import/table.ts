@@ -71,7 +71,10 @@ export const SAMPLE_ROWS = 200;
 const isValue = (text: string) => /[\d\u06f0-\u06f9\u0660-\u0669]{3}|@/.test(text);
 const linesOf = (row: SourceRow) => row.cells.map(cellLine);
 
-function findHeader(rows: readonly { row: number; lines: string[] }[]): number {
+/** Is this the title of a column? Each kind of file has its own words. */
+type Known = (header: string) => unknown;
+
+function findHeader(rows: readonly { row: number; lines: string[] }[], fieldOf: Known): number {
   const search = rows.slice(0, HEADER_SEARCH);
   const filled = ({ lines }: { lines: string[] }) => lines.filter(Boolean);
   let best = -1;
@@ -80,7 +83,7 @@ function findHeader(rows: readonly { row: number; lines: string[] }[]): number {
     const texts = filled(one);
     // A title over all columns is one text many times.
     const known = new Set(
-      texts.filter((text) => !isValue(text) && fieldOfHeader(text) !== null).map(headerKey),
+      texts.filter((text) => !isValue(text) && fieldOf(text) !== null).map(headerKey),
     ).size;
     // One known word can be a name or a title, unless it is all that the table has.
     const enough = known >= 2 || (known === 1 && (texts.length === 1 || known * 2 >= texts.length));
@@ -116,7 +119,10 @@ function widthOf(rows: readonly { lines: string[] }[], index: number): number {
 }
 
 /** Finds the header under title rows, and the columns. Give it the first SAMPLE_ROWS rows. */
-export function understandTable(sample: Iterable<SourceItem>): Table {
+export function understandTable(
+  sample: Iterable<SourceItem>,
+  fieldOf: Known = fieldOfHeader,
+): Table {
   const rows: { row: number; lines: string[] }[] = [];
   for (const item of sample) {
     if (item.kind !== 'row') continue;
@@ -124,7 +130,7 @@ export function understandTable(sample: Iterable<SourceItem>): Table {
     if (lines.some(Boolean)) rows.push({ row: item.row, lines });
     if (rows.length >= SAMPLE_ROWS) break;
   }
-  const at = findHeader(rows);
+  const at = findHeader(rows, fieldOf);
   const header = rows[at];
   // Without a header, titles on top still have to go: they fill one cell where the others fill many.
   const usual = widthOf(rows, -1);

@@ -145,6 +145,13 @@ export const support = {
       categoryRemove: 'دسته‌ی کالا حذف شد',
       tax: 'نرخ مالیات اضافه شد',
       taxRemove: 'نرخ مالیات حذف شد',
+      importPreview: 'فایل کالا برای بازبینی خوانده شد',
+      importStart: 'ورود کالا شروع شد',
+      importPage: 'ردیف‌های فایل کالا وارد شد',
+      importErrors: 'خطاهای ورود کالا دریافت شد',
+      image: 'تصویر کالا فرستاده شد',
+      imageScan: 'تصویر کالا بررسی شد',
+      imageRemove: 'تصویر کالا حذف شد',
     },
     stock: { count: 'موجودی انبار عوض شد' },
     discount: {

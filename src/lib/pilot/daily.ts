@@ -4,6 +4,7 @@ import { dropImportLines } from '@/lib/crm/import-service';
 import type { Transactions } from '@/lib/files/customer';
 import type { Store } from '@/lib/files/storage';
 import { enqueue } from '@/lib/outbox';
+import { dropProductLines } from '@/lib/shop/import';
 import { dayIn, wallClock } from '@/lib/time';
 import { dailyCopy, dropExpired } from './archive';
 import { journeys, zoneOf } from './journeys';
@@ -52,6 +53,7 @@ export async function planDaily(
 export async function runDaily(run: Transactions, store: Store, signal: AbortSignal) {
   await run(journeys);
   await run(dropImportLines);
+  await run(dropProductLines);
   await dailyCopy(run, store, signal);
   await dropExpired(run, store);
 }

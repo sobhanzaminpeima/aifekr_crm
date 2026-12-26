@@ -31,6 +31,33 @@ const meta = z.strictObject({
     ),
 });
 
+/**
+ * Puts the parts together and looks at them. Without a real scanner a good file stays locked. A
+ * clean one is written once more as a whole; only that copy is ever given out.
+ */
+export async function judge(
+  store: Store,
+  path: string,
+  row: { size: number; digest: string; name: string },
+  rules: Parameters<typeof checkFile>[1],
+  scanner?: Scanner,
+): Promise<'locked' | 'clean' | 'blocked'> {
+  const pieces: Uint8Array[] = [];
+  for (let at = 0; at < row.size; at += CHUNK) pieces.push(await store.read(path + at));
+  const bytes = Buffer.concat(pieces);
+  const valid =
+    bytes.length === row.size &&
+    digestOf(bytes) === row.digest &&
+    !(await checkFile(new File([bytes], row.name), rules));
+  if (valid && !scanner) return 'locked';
+  const status = valid && scanner && (await scanner(bytes)) === 'clean' ? 'clean' : 'blocked';
+  if (status === 'clean') await store.write(path + 'approved', bytes);
+  return status;
+}
+export async function discardParts(store: Store, path: string, size: number): Promise<void> {
+  for (let at = 0; at < size; at += CHUNK) await store.discard(path + at);
+}
+
 async function editable(s: TenantScope, id: string) {
   const { grant } = await startWork(s, 'customer.edit');
   onlyAllowed(grant, await customerForWork(s, id));
@@ -111,16 +138,8 @@ export async function sendChunk(
 export async function scanFile(run: Transactions, store: Store, id: string, scanner?: Scanner) {
   const row = await run((s) => owned(s, id));
   if (row.status !== 'locked') return row.status;
-  const pieces: Uint8Array[] = [];
-  for (let at = 0; at < row.size; at += CHUNK) pieces.push(await store.read(path(row) + at));
-  const bytes = Buffer.concat(pieces);
-  const valid =
-    bytes.length === row.size &&
-    digestOf(bytes) === row.digest &&
-    !(await checkFile(new File([bytes], row.name), { kinds: ['image', 'pdf'], maxBytes }));
-  if (valid && !scanner) return 'locked';
-  const status = valid && scanner && (await scanner(bytes)) === 'clean' ? 'clean' : 'blocked';
-  if (status === 'clean') await store.write(path(row) + 'approved', bytes);
+  const status = await judge(store, path(row), row, { kinds: ['image', 'pdf'], maxBytes }, scanner);
+  if (status === 'locked') return status;
   await run(async (s) => {
     await owned(s, id);
     const changed = await s.tx.customerFile.updateMany({
@@ -136,7 +155,7 @@ export async function scanFile(run: Transactions, store: Store, id: string, scan
       after: { status },
     });
   });
-  for (let at = 0; at < row.size; at += CHUNK) await store.discard(path(row) + at);
+  await discardParts(store, path(row), row.size);
   return status;
 }
 
