@@ -24,6 +24,22 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
+  moneySettingRows     MoneySetting[]
+  paymentAccountRows   PaymentAccount[]
+  invoiceSeriesRows    InvoiceSeries[]
+  moneyTemplateRows    MoneyTemplate[]
+  quoteRows            Quote[]
+  quoteVersionRows     QuoteVersion[]
+  invoiceRows          Invoice[]
+  invoiceLineRows      InvoiceLine[]
+  instalmentRows       Instalment[]
+  chequeRows           Cheque[]
+  contractRows         Contract[]
+  contractVersionRows  ContractVersion[]
+  depositRows          Deposit[]
+  moneyEventRows       MoneyEvent[]
+  paymentTryRows       PaymentTry[]
+  taxSubmissionRows    TaxSubmission[]
   productCategoryRows  ProductCategory[]
   taxRateRows          TaxRate[]
   productRows          Product[]
@@ -168,6 +184,10 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  quoteRows          Quote[]             @relation("Quote_owner")
+  invoiceRows        Invoice[]           @relation("Invoice_owner")
+  cheques            Cheque[]            @relation("Cheque_owner")
+  contracts          Contract[]          @relation("Contract_owner")
   productImages      ProductImage[]
   orders             Order[]
   productImports     ProductImport[]
@@ -214,6 +234,10 @@ model Membership {
 }
 
 model Branch {
+  quoteRows          Quote[]             @relation("Quote_branch")
+  invoiceRows        Invoice[]           @relation("Invoice_branch")
+  cheques            Cheque[]            @relation("Cheque_branch")
+  contracts          Contract[]          @relation("Contract_branch")
   warehouses         Warehouse[]
   orders             Order[]
   inboxVersion       Int                 @default(1)
@@ -1326,6 +1350,10 @@ enum ContactKind {
 }
 
 model Contact {
+  quotes             Quote[]            @relation("Quote_contact")
+  invoices           Invoice[]          @relation("Invoice_contact")
+  cheques            Cheque[]           @relation("Cheque_contact")
+  contracts          Contract[]         @relation("Contract_contact")
   orders             Order[]
   conversations      Conversation[]
   customerEntries    CustomerEntry[]
@@ -1446,6 +1474,7 @@ model PipelineStage {
 }
 
 model Deal {
+  quotes     Quote[]    @relation("Quote_deal")
   id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId String     @db.Uuid
   createdAt  DateTime   @default(now()) @db.Timestamptz(3)
@@ -2369,6 +2398,8 @@ model CartLine {
 
 /// status: draft, waiting (for the payment), confirmed, sent, delivered or cancelled.
 model Order {
+  quotes     Quote[]         @relation("Quote_order")
+  invoices   Invoice[]       @relation("Invoice_order")
   movements  StockMovement[]
   carts      Cart[]
   lines      OrderLine[]
@@ -2523,15 +2554,19 @@ model OrderReturnLine {
 
 /// status: started, verified or failed. "testState" is only for the test provider.
 model Payment {
-  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  businessId String   @db.Uuid
-  createdAt  DateTime @default(now()) @db.Timestamptz(3)
-  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  version    Int      @default(1)
-  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+  deposits   Deposit[]    @relation("Deposit_payment")
+  tries      PaymentTry[] @relation("PaymentTry_payment")
+  id         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String       @db.Uuid
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int          @default(1)
+  updatedAt  DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
 
-  orderId    String    @db.Uuid
-  order      Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId    String?   @db.Uuid
+  invoiceId  String?   @db.Uuid
+  invoice    Invoice?  @relation(fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  order      Order?    @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   provider   String
   method     String
   status     String
@@ -2544,6 +2579,8 @@ model Payment {
   expiresAt  DateTime? @db.Timestamptz(3)
   verifiedAt DateTime? @db.Timestamptz(3)
   note       String?
+  /// The visit to the bank that is being settled. No other one may bring money meanwhile.
+  claimId    String?   @db.Uuid
   actorType  ActorType
   actorId    String
 
@@ -2551,6 +2588,7 @@ model Payment {
   @@unique([businessId, provider, reference])
   @@unique([businessId, tokenHash])
   @@index([businessId, orderId, id])
+  @@index([businessId, invoiceId, id])
 }
 
 /// Append-only: money that a person has given back. The program moves no money.
@@ -2560,8 +2598,10 @@ model Refund {
   createdAt  DateTime @default(now()) @db.Timestamptz(3)
   business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
-  orderId   String    @db.Uuid
-  order     Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId   String?   @db.Uuid
+  invoiceId String?   @db.Uuid
+  invoice   Invoice?  @relation(fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  order     Order?    @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
   key       String
   amount    BigInt
   currency  String
@@ -2572,6 +2612,7 @@ model Refund {
 
   @@unique([businessId, id])
   @@unique([businessId, orderId, key])
+  @@unique([businessId, invoiceId, key])
 }
 
 model ProductImport {
@@ -2617,4 +2658,456 @@ model ProductImportRow {
   @@unique([businessId, importId, row])
   @@index([businessId, importId, state, row])
   @@index([businessId, variantId])
+}
+
+/// What stands on the papers of a business, and its counters.
+model MoneySetting {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  currency     String
+  sellerName   String @default("")
+  nationalId   String @default("")
+  economicCode String @default("")
+  phone        String @default("")
+  address      String @default("")
+  postalCode   String @default("")
+  footer       String @default("")
+  quoteDays    Int    @default(7)
+  dueDays      Int    @default(0)
+  linkDays     Int    @default(7)
+  remindDays   Int    @default(3)
+  nextQuote    Int    @default(1001)
+  nextContract Int    @default(1001)
+
+  @@unique([businessId, id])
+  @@unique([businessId])
+}
+
+/// The own merchant id of a business at a payment provider, encrypted. A new one never replaces the row: begun payments still ask with the old one.
+model PaymentAccount {
+  tries      PaymentTry[] @relation("PaymentTry_account")
+  id         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String       @db.Uuid
+  createdAt  DateTime     @default(now()) @db.Timestamptz(3)
+  business   Business     @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int          @default(1)
+  updatedAt  DateTime     @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?    @db.Timestamptz(3)
+
+  provider  String
+  secretBox String
+  hint      String
+  status    String    @default("new")
+  checkedAt DateTime? @db.Timestamptz(3)
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+}
+
+/// The next number for each kind and fiscal year. It only grows by one.
+model InvoiceSeries {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  kind String
+  year Int
+  next Int    @default(1)
+
+  @@unique([businessId, id])
+  @@unique([businessId, kind, year])
+}
+
+/// A template of a quote or a contract.
+model MoneyTemplate {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  kind String
+  name String
+  data Json
+
+  @@unique([businessId, id])
+  @@index([businessId, kind])
+}
+
+/// "round": the number of its newest version.
+model Quote {
+  versions   QuoteVersion[] @relation("QuoteVersion_quote")
+  invoices   Invoice[]      @relation("Invoice_quote")
+  contracts  Contract[]     @relation("Contract_quote")
+  id         String         @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String         @db.Uuid
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  business   Business       @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int            @default(1)
+  updatedAt  DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+
+  branchId   String     @db.Uuid
+  branch     Branch     @relation("Quote_branch", fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerId    String     @db.Uuid
+  owner      Membership @relation("Quote_owner", fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contactId  String     @db.Uuid
+  contact    Contact    @relation("Quote_contact", fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  dealId     String?    @db.Uuid
+  deal       Deal?      @relation("Quote_deal", fields: [businessId, dealId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId    String?    @db.Uuid
+  order      Order?     @relation("Quote_order", fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  number     Int
+  title      String
+  status     String     @default("draft")
+  round      Int        @default(1)
+  currency   String
+  total      BigInt
+  validUntil DateTime   @db.Date
+  sentAt     DateTime?  @db.Timestamptz(3)
+  closedAt   DateTime?  @db.Timestamptz(3)
+  reason     String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, number])
+  @@index([businessId, status, number])
+  @@index([businessId, ownerId, number])
+  @@index([businessId, contactId, number])
+  @@index([businessId, dealId])
+  @@index([businessId, orderId])
+}
+
+/// What was offered. After sending it never changes; a change is a new version.
+model QuoteVersion {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  quoteId       String    @db.Uuid
+  quote         Quote     @relation("QuoteVersion_quote", fields: [businessId, quoteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  round         Int
+  lines         Json
+  rule          Json?
+  note          String    @default("")
+  buyer         Json
+  validUntil    DateTime  @db.Date
+  subtotal      BigInt
+  discountTotal BigInt
+  taxTotal      BigInt
+  shipping      BigInt
+  total         BigInt
+  sentAt        DateTime? @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@unique([businessId, quoteId, round])
+}
+
+/// An invoice or, with "sourceId", a credit note. After issuing only the sums of its money change.
+model Invoice {
+  credits        Invoice[]       @relation("Invoice_source")
+  lines          InvoiceLine[]   @relation("InvoiceLine_invoice")
+  instalments    Instalment[]    @relation("Instalment_invoice")
+  cheques        Cheque[]        @relation("Cheque_invoice")
+  taxSubmissions TaxSubmission[] @relation("TaxSubmission_invoice")
+  payments       Payment[]
+  refunds        Refund[]
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId     String          @db.Uuid
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  business       Business        @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version        Int             @default(1)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  branchId      String     @db.Uuid
+  branch        Branch     @relation("Invoice_branch", fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerId       String     @db.Uuid
+  owner         Membership @relation("Invoice_owner", fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contactId     String?    @db.Uuid
+  contact       Contact?   @relation("Invoice_contact", fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId       String?    @db.Uuid
+  order         Order?     @relation("Invoice_order", fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  quoteId       String?    @db.Uuid
+  quote         Quote?     @relation("Invoice_quote", fields: [businessId, quoteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  sourceId      String?    @db.Uuid
+  source        Invoice?   @relation("Invoice_source", fields: [businessId, sourceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind          String
+  status        String     @default("draft")
+  year          Int?
+  number        Int?
+  currency      String
+  buyer         Json
+  seller        Json?
+  issuedAt      DateTime?  @db.Timestamptz(3)
+  issuedOn      DateTime?  @db.Date
+  dueOn         DateTime?  @db.Date
+  note          String     @default("")
+  reason        String?
+  key           String?
+  rule          Json?
+  subtotal      BigInt
+  discountTotal BigInt
+  taxTotal      BigInt
+  shipping      BigInt
+  total         BigInt
+  paid          BigInt     @default(0)
+  refunded      BigInt     @default(0)
+  credited      BigInt     @default(0)
+  planBase      BigInt?
+
+  @@unique([businessId, id])
+  @@unique([businessId, kind, year, number])
+  @@unique([businessId, sourceId, key])
+  @@index([businessId, status, kind, id])
+  @@index([businessId, ownerId, id])
+  @@index([businessId, contactId, id])
+  @@index([businessId, dueOn])
+  @@index([businessId, orderId])
+  @@index([businessId, quoteId])
+}
+
+/// "credited": pieces of this line that credit notes have taken back.
+model InvoiceLine {
+  credits    InvoiceLine[] @relation("InvoiceLine_source")
+  id         String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String        @db.Uuid
+  createdAt  DateTime      @default(now()) @db.Timestamptz(3)
+  business   Business      @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int           @default(1)
+  updatedAt  DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+
+  invoiceId   String       @db.Uuid
+  invoice     Invoice      @relation("InvoiceLine_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  sourceId    String?      @db.Uuid
+  source      InvoiceLine? @relation("InvoiceLine_source", fields: [businessId, sourceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  position    Int
+  title       String
+  unit        String       @default("")
+  quantity    Int
+  unitPrice   BigInt
+  discount    BigInt
+  taxRate     Int
+  taxIncluded Boolean
+  tax         BigInt
+  total       BigInt
+  credited    Int          @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, invoiceId, position])
+  @@index([businessId, sourceId])
+}
+
+/// A part of an invoice with its own day. Whether it is paid follows from the money of the invoice.
+model Instalment {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  invoiceId   String    @db.Uuid
+  invoice     Invoice   @relation("Instalment_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  position    Int
+  dueOn       DateTime  @db.Date
+  amount      BigInt
+  cancelledAt DateTime? @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@index([businessId, invoiceId])
+  @@index([businessId, dueOn])
+}
+
+model Cheque {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  branchId  String     @db.Uuid
+  branch    Branch     @relation("Cheque_branch", fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerId   String     @db.Uuid
+  owner     Membership @relation("Cheque_owner", fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contactId String?    @db.Uuid
+  contact   Contact?   @relation("Cheque_contact", fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  invoiceId String?    @db.Uuid
+  invoice   Invoice?   @relation("Cheque_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  direction String
+  status    String     @default("pending")
+  number    String
+  sayad     String?
+  bank      String
+  holder    String
+  amount    BigInt
+  currency  String
+  dueOn     DateTime   @db.Date
+  note      String     @default("")
+  clearedOn DateTime?  @db.Date
+  reason    String?
+
+  @@unique([businessId, id])
+  @@index([businessId, status, dueOn])
+  @@index([businessId, ownerId])
+  @@index([businessId, contactId])
+  @@index([businessId, invoiceId])
+}
+
+/// "round": the number of its newest version.
+model Contract {
+  versions   ContractVersion[] @relation("ContractVersion_contract")
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String            @db.Uuid
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int               @default(1)
+  updatedAt  DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+
+  branchId  String     @db.Uuid
+  branch    Branch     @relation("Contract_branch", fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerId   String     @db.Uuid
+  owner     Membership @relation("Contract_owner", fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contactId String     @db.Uuid
+  contact   Contact    @relation("Contract_contact", fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  quoteId   String?    @db.Uuid
+  quote     Quote?     @relation("Contract_quote", fields: [businessId, quoteId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  number    Int
+  title     String
+  status    String     @default("draft")
+  round     Int        @default(1)
+  startsOn  DateTime?  @db.Date
+  endsOn    DateTime?  @db.Date
+  signedOn  DateTime?  @db.Date
+  reason    String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, number])
+  @@index([businessId, status, number])
+  @@index([businessId, ownerId, number])
+  @@index([businessId, contactId])
+  @@index([businessId, quoteId])
+}
+
+/// The text as it was. After sending it never changes.
+model ContractVersion {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  contractId String    @db.Uuid
+  contract   Contract  @relation("ContractVersion_contract", fields: [businessId, contractId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  round      Int
+  body       String
+  values     Json
+  sentAt     DateTime? @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@unique([businessId, contractId, round])
+}
+
+/// Money that came into the bank account and still looks for its invoice.
+model Deposit {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  paymentId String?   @db.Uuid
+  payment   Payment?  @relation("Deposit_payment", fields: [businessId, paymentId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  amount    BigInt
+  currency  String
+  paidOn    DateTime  @db.Date
+  text      String    @default("")
+  trace     String    @default("")
+  status    String    @default("open")
+  key       String
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, status, id])
+}
+
+/// Append-only: the history of quotes, invoices, cheques and contracts.
+model MoneyEvent {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  subject   String
+  subjectId String    @db.Uuid
+  kind      String
+  data      Json      @default("{}")
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@index([businessId, subject, subjectId, id])
+}
+
+/// One visit to the bank for a payment. Only one of them can bring money.
+model PaymentTry {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  paymentId String          @db.Uuid
+  payment   Payment         @relation("PaymentTry_payment", fields: [businessId, paymentId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  accountId String?         @db.Uuid
+  account   PaymentAccount? @relation("PaymentTry_account", fields: [businessId, accountId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  provider  String
+  reference String
+  url       String
+  state     String          @default("open")
+  round     Int             @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, provider, reference])
+  @@index([businessId, paymentId, id])
+  @@index([businessId, accountId])
+}
+
+model TaxSubmission {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  invoiceId String    @db.Uuid
+  invoice   Invoice   @relation("TaxSubmission_invoice", fields: [businessId, invoiceId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  provider  String
+  status    String    @default("queued")
+  attempts  Int       @default(0)
+  reference String?
+  problems  Json      @default("[]")
+  sentAt    DateTime? @db.Timestamptz(3)
+
+  @@unique([businessId, id])
+  @@unique([businessId, invoiceId])
+  @@index([businessId, status])
 }

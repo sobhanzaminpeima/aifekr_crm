@@ -22,7 +22,7 @@ const GROUPS: Record<Group, readonly string[]> = {
   customers: ['customer', 'deal', 'task'],
   talk: ['conversation', 'ticket', 'knowledge'],
   orders: ['order', 'quote', 'discount', 'product', 'price', 'pos'],
-  money: ['invoice', 'payment', 'report', 'accounting'],
+  money: ['invoice', 'payment', 'contract', 'report', 'accounting'],
   stock: ['stock', 'purchase', 'production'],
   more: ['campaign', 'loyalty', 'project', 'appointment', 'case', 'attendance', 'payroll'],
 };

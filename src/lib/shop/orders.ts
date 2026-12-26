@@ -389,9 +389,18 @@ async function checkHand(
   if (!rule) return;
   if (rule.kind === 'percent' ? rule.value > 10_000n : price(rule.value, currency) <= 0n)
     throw new AppError('shop.invalid');
+  await checkGiven(scope, record, goods, discountOf(goods, rule, currency));
+}
+/** May this person give away this much of what the goods cost? */
+export async function checkGiven(
+  scope: TenantScope,
+  record: { branchId: string; ownerId: string },
+  goods: bigint,
+  given: bigint,
+) {
+  if (given <= 0n) return;
   onlyAllowed(await authorize(scope, 'discount.give'), record);
   const { handLimit } = await shopSetting(scope);
-  const given = discountOf(goods, rule, currency);
   if (given * 10_000n > goods * BigInt(handLimit))
     onlyAllowed(await authorize(scope, 'discount.above_limit'), record);
 }

@@ -104,6 +104,7 @@ export const support = {
     kinds: {
       sales: 'فروش و کارها',
       shop: 'کالا و سفارش',
+      money: 'پول و فاکتور',
       customers: 'مشتری‌ها',
       staff: 'همکاران و نقش‌ها',
       business: 'کسب‌وکار و شعبه‌ها',
@@ -133,6 +134,37 @@ export const support = {
   },
   /** One for each action in the log of a business. A test finds the codes in the source. */
   actions: {
+    invoice: {
+      setting: 'تنظیمات پول و فاکتور عوض شد',
+      create: 'پیش‌نویس فاکتور ساخته شد',
+      edit: 'پیش‌نویس فاکتور عوض شد',
+      drop: 'پیش‌نویس فاکتور حذف شد',
+      issue: 'فاکتور صادر شد',
+      credit: 'سند برگشت صادر شد',
+      paid: 'دریافت پول فاکتور ثبت شد',
+      refund: 'بازگشت پول فاکتور ثبت شد',
+      link: 'لینک پرداخت فاکتور ساخته شد',
+      plan: 'قسط‌بندی فاکتور عوض شد',
+      tax: 'فاکتور به صف سامانه‌ی مؤدیان رفت',
+    },
+    quote: {
+      create: 'پیش‌فاکتور ساخته شد',
+      edit: 'پیش‌فاکتور عوض شد',
+      status: 'وضعیت پیش‌فاکتور عوض شد',
+    },
+    cheque: { create: 'چک ثبت شد', move: 'وضعیت چک عوض شد' },
+    contract: {
+      create: 'قرارداد ساخته شد',
+      edit: 'قرارداد عوض شد',
+      status: 'وضعیت قرارداد عوض شد',
+    },
+    template: { save: 'قالب برگه ذخیره شد', drop: 'قالب برگه حذف شد' },
+    payment: { account: 'درگاه پرداخت عوض شد' },
+    deposit: {
+      create: 'واریزی ثبت شد',
+      match: 'واریزی به فاکتور وصل شد',
+      ignore: 'واریزی کنار گذاشته یا برگردانده شد',
+    },
     shop: { setting: 'تنظیمات فروشگاه عوض شد', channel: 'فروشگاه تلگرام باز یا بسته شد' },
     product: {
       create: 'کالا ثبت شد',
@@ -170,6 +202,7 @@ export const support = {
       paid: 'پرداخت سفارش ثبت شد',
       return: 'کالای برگشتی ثبت شد',
       refund: 'بازگشت پول ثبت شد',
+      link: 'لینک پرداخت سفارش ساخته شد',
     },
     member: {
       enter: 'وارد این کسب‌وکار شد',

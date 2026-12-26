@@ -15,6 +15,7 @@ export const AREAS = {
   customers: ['contact', 'inbox'],
   sales: ['deal', 'task'],
   shop: ['shop', 'product', 'stock', 'discount', 'order'],
+  money: ['invoice', 'quote', 'cheque', 'contract', 'template', 'payment', 'deposit'],
   staff: ['member', 'invitation', 'role', 'ownership'],
   business: ['business', 'branch', 'module', 'flag', 'closed_day'],
   support: ['support_access'],

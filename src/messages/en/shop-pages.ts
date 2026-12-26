@@ -409,7 +409,13 @@ export const shop = {
     recordPayment: 'Record money received',
     amount: 'Amount',
     method: 'Method',
-    methods: { cash: 'Cash', card: 'Card', transfer: 'Bank transfer', online: 'Online' },
+    methods: {
+      cash: 'Cash',
+      card: 'Card',
+      transfer: 'Bank transfer',
+      online: 'Online',
+      cheque: 'Cheque',
+    },
     receipt: 'Bank reference number',
     paymentStatus: {
       started: 'Started, not paid',
@@ -435,6 +441,7 @@ export const shop = {
     cancelDone: 'The order is cancelled.',
     copy: 'New order with the same products',
     copied: 'A new draft with the prices of today is made.',
+    invoice: 'Invoice',
     print: 'Print the order slip',
     slip: 'Order slip',
     slipNote: 'This slip is not an official tax invoice.',
@@ -443,6 +450,7 @@ export const shop = {
     history: 'History',
     events: {
       created: 'Made',
+      link: 'Payment link made',
       edited: 'Edited',
       placed: 'Placed, and the goods are reserved',
       confirmed: 'Confirmed, and the goods left the stock',

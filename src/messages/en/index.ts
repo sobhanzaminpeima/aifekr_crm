@@ -6,6 +6,7 @@ import { ui } from './ui';
 
 export { crm } from './crm';
 export { help } from './help';
+export { invoice } from './invoice';
 export { pilot } from './pilot';
 export { platformOperations } from './platform-operations';
 export { business } from './business';

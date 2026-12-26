@@ -5,7 +5,7 @@ import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { audited, begin, currencyOf, line, price } from './common';
 import { tellBuyer } from './notices';
-import { addEvent, lockOrder } from './orders';
+import { addEvent, lockOrder, type Row } from './orders';
 import { returnValue } from './pricing';
 import { byVariant, moveStock } from './stock';
 
@@ -121,12 +121,21 @@ const refunding = z.strictObject({
  */
 export async function recordRefund(scope: TenantScope, raw: z.input<typeof refunding>) {
   const { grant } = await begin(scope, 'payment.refund');
-  const { id, version, nonce, amount, method, note } = refunding.parse(raw);
-  const { tx, businessId, actor } = scope;
+  const { id, version, ...back } = refunding.parse(raw);
   const order = onlyAllowed(grant, await lockOrder(scope, id));
-  const same = await tx.refund.findFirst({ where: { orderId: id, key: nonce } });
+  const same = await scope.tx.refund.findFirst({ where: { orderId: id, key: back.nonce } });
   if (same) return same.id;
   if (order.version !== version) throw new AppError('crm.conflict');
+  return refundOnOrder(scope, order, back);
+}
+/** The caller has checked the right of the person and holds the order. */
+export async function refundOnOrder(
+  scope: TenantScope,
+  order: Row,
+  { nonce, amount, method, note }: Omit<z.output<typeof refunding>, 'id' | 'version'>,
+): Promise<string> {
+  const { tx, businessId, actor } = scope;
+  const { id } = order;
   price(amount, currencyOf(order.currency));
   if (amount > order.paid - order.refunded) throw new AppError('shop.refund_too_much');
   const row = await tx.refund.create({

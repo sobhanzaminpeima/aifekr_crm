@@ -31,7 +31,8 @@
     "db:migrate": "prisma migrate deploy && prisma generate",
     "db:new": "node tools/db-new.mjs",
     "db:seed": "tsx tools/db-seed.ts",
-    "db:seed:shop": "tsx tools/db-seed-shop.ts"
+    "db:seed:shop": "tsx tools/db-seed-shop.ts",
+    "db:seed:money": "tsx tools/db-seed-money.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1197.0",
@@ -41,6 +42,7 @@
     "@prisma/client": "7.10.1",
     "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
+    "bidi-js": "1.1.0",
     "bullmq": "6.9.0",
     "fflate": "0.8.4",
     "ioredis": "6.2.0",
@@ -48,6 +50,7 @@
     "libphonenumber-js": "1.13.19",
     "lucide-react": "1.95.0",
     "next": "16.5.3",
+    "pdfkit": "0.21.0",
     "pino": "10.4.0",
     "qr": "0.7.2",
     "react": "19.3.1",
@@ -61,6 +64,7 @@
     "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
+    "@types/pdfkit": "0.17.7",
     "@types/pg": "8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",

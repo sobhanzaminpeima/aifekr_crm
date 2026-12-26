@@ -106,6 +106,7 @@ export const support = {
     kinds: {
       sales: 'Sales and tasks',
       shop: 'Products and orders',
+      money: 'Money',
       customers: 'Customers',
       staff: 'Staff and roles',
       business: 'Business and branches',
@@ -134,6 +135,33 @@ export const support = {
     unnamed: 'without a name',
   },
   actions: {
+    invoice: {
+      setting: 'Money settings changed',
+      create: 'Draft invoice made',
+      edit: 'Draft invoice changed',
+      drop: 'Draft invoice deleted',
+      issue: 'Invoice issued',
+      credit: 'Credit note issued',
+      paid: 'Payment of an invoice recorded',
+      refund: 'Refund of an invoice recorded',
+      link: 'Payment link of an invoice made',
+      plan: 'Instalments of an invoice changed',
+      tax: 'Invoice put into the tax queue',
+    },
+    quote: { create: 'Quote made', edit: 'Quote changed', status: 'Status of a quote changed' },
+    cheque: { create: 'Cheque added', move: 'Status of a cheque changed' },
+    contract: {
+      create: 'Contract made',
+      edit: 'Contract changed',
+      status: 'Status of a contract changed',
+    },
+    template: { save: 'Paper template saved', drop: 'Paper template deleted' },
+    payment: { account: 'Payment gateway changed' },
+    deposit: {
+      create: 'Deposit added',
+      match: 'Deposit recorded for an invoice',
+      ignore: 'Deposit set aside or taken back',
+    },
     shop: {
       setting: 'The settings of the shop were changed',
       channel: 'The shop in Telegram was opened or closed',
@@ -174,6 +202,7 @@ export const support = {
       paid: 'A payment of an order was recorded',
       return: 'Returned goods were recorded',
       refund: 'A refund was recorded',
+      link: 'Payment link of an order made',
     },
     member: {
       enter: 'Came into this business',

@@ -89,6 +89,13 @@ export function split(value: Money, weights: readonly bigint[]): Money[] {
   return parts.map((part) => money(part.share * sign, value.currency));
 }
 
+/** For the interface of a bank that wants a number. Never a rounded one: it throws instead. */
+export function toExactNumber({ amount }: Pick<Money, 'amount'>): number {
+  const value = Number(amount);
+  if (!Number.isSafeInteger(value)) throw new RangeError('The amount is too large for a number.');
+  return value;
+}
+
 /** JSON has no whole numbers of this size, so the amount travels as text. */
 export type MoneyJson = { amount: string; currency: CurrencyCode };
 

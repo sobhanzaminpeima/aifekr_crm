@@ -1,7 +1,7 @@
 import { selectRelease, baseline } from './release';
 import { z } from 'zod';
 import { hashToken, newToken } from '@/lib/accounts/token';
-import { authorize, allows } from '@/lib/access';
+import { authorize, allows, type Action } from '@/lib/access';
 import { onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { startReading, startWork } from '@/lib/staff/work';
@@ -16,6 +16,7 @@ import { orderLines } from '@/lib/shop/common';
 import { writeOrder } from '@/lib/shop/orders';
 import { quote } from '@/lib/shop/quote';
 import { cleanText } from '@/lib/text/normalize';
+import { matchFor, matchTarget, remindTarget, sendReminder } from '@/lib/invoices/assistant';
 
 export const agents = z.enum([
   'setup',
@@ -25,6 +26,7 @@ export const agents = z.enum([
   'sales',
   'followup',
   'adviser',
+  'finance',
 ]);
 const level = z.enum(['suggest', 'approve', 'auto']);
 type Level = z.infer<typeof level>;
@@ -36,6 +38,10 @@ export const tools = {
   message: { permission: 'conversation.reply', risk: 'high', reversible: false },
   /** Only a draft. It holds no goods and asks for no money until a person places it. */
   order: { permission: 'order.edit', risk: 'high', reversible: false },
+  /** A reminder of an open invoice, in the chat of its customer, with an address to pay. */
+  remind: { permission: 'payment.link', risk: 'high', reversible: false },
+  /** Money from the bank account goes to an invoice. */
+  match: { permission: 'payment.record', risk: 'high', reversible: false },
 } as const;
 export const command = z.discriminatedUnion('tool', [
   z.strictObject({ tool: z.literal('task'), contactId: z.uuid(), title, dueAt: z.iso.datetime() }),
@@ -58,7 +64,15 @@ export const command = z.discriminatedUnion('tool', [
     /** As the tool build_cart has said it. Another one is refused: it was made up, or is old. */
     total: z.string().regex(/^\d{1,16}$/),
   }),
+  // No text and no amount: what is said comes from the invoice, never from an assistant.
+  z.strictObject({ tool: z.literal('remind'), invoiceId: z.uuid(), conversationId: z.uuid() }),
+  z.strictObject({ tool: z.literal('match'), invoiceId: z.uuid(), depositId: z.uuid() }),
 ]);
+type MoneyCommand = Extract<Command, { tool: 'remind' | 'match' }>;
+const isMoney = (one: Command): one is MoneyCommand =>
+  one.tool === 'remind' || one.tool === 'match';
+/** The finance assistant has its own right, so an accountant needs none over the others. */
+const rightOf = (agent: string): Action => (agent === 'finance' ? 'agent.finance' : 'agent.edit');
 export type Command = z.infer<typeof command>;
 export function effectiveLevel(
   levels: readonly Level[],
@@ -152,6 +166,8 @@ async function misfit(s: TenantScope, data: Command): Promise<'gone' | 'price_ch
 async function target(s: TenantScope, data: Command) {
   const grant = await authorize(s, tools[data.tool].permission);
   if (data.tool === 'order') await requireModule(s, 'shop');
+  if (data.tool === 'remind') return remindTarget(s, grant, data);
+  if (data.tool === 'match') return matchTarget(s, grant, data);
   if (data.tool === 'message') {
     const view = await authorize(s, 'conversation.view');
     const row = onlyAllowed(
@@ -200,8 +216,9 @@ export async function propose(
   raw: z.input<typeof proposal>,
   lifetime = 30 * 60000,
 ) {
-  await startWork(s, 'agent.edit');
   const data = proposal.parse(raw);
+  await startWork(s, rightOf(data.agent));
+  if ((data.agent === 'finance') !== isMoney(data.payload)) throw new AppError('access.denied');
   const { businessId, tx } = s;
   const control = await controls(s, data.agent);
   if (control.stopped || !control.cap) throw new AppError('agent.stopped');
@@ -256,10 +273,10 @@ export async function propose(
   return row;
 }
 async function checked(s: TenantScope, id: string, digest: string) {
-  const { access } = await startWork(s, 'agent.edit');
-  const row = await s.tx.agentRequest.findFirst({
-    where: { id: z.uuid().parse(id), deletedAt: null },
-  });
+  const where = { id: z.uuid().parse(id), deletedAt: null };
+  const kind = await s.tx.agentRequest.findFirst({ where, select: { agent: true } });
+  const { access } = await startWork(s, rightOf(kind?.agent ?? ''));
+  const row = await s.tx.agentRequest.findFirst({ where });
   if (!row || row.digest !== digest || (access.role !== 'owner' && row.userId !== s.actor.id))
     throw new AppError('not_found');
   const payload = command.parse(row.payload);
@@ -299,7 +316,7 @@ async function validate(
   if (control.levels.includes('suggest')) throw new AppError('agent.stopped');
   if (row.digest !== row.digest.split('.')[0] + control.revision) return 'superseded';
   const initiator = { ...s, actor: { type: 'user' as const, id: row.userId } };
-  await authorize(initiator, 'agent.edit');
+  await authorize(initiator, rightOf(row.agent));
   if (
     (await target(s, payload)) !== row.targetVersion ||
     (await target(initiator, payload)) !== row.targetVersion
@@ -363,6 +380,12 @@ export async function execute(s: TenantScope, id: string, digest: string) {
       ).id;
       break;
     }
+    case 'remind':
+      outputId = await sendReminder(s, p, id);
+      break;
+    case 'match':
+      outputId = await matchFor(s, p);
+      break;
   }
   return change(s, id, 'done', { outputId });
 }
@@ -386,6 +409,7 @@ export async function undoTask(s: TenantScope, id: string, digest: string) {
 }
 export async function revise(s: TenantScope, id: string, digest: string, body: string) {
   const { row, payload } = await checked(s, id, digest);
+  if (isMoney(payload)) throw new AppError('crm.conflict');
   if (row.state !== 'pending' || (await validate(s, row, payload)))
     throw new AppError('crm.conflict');
   await change(s, id, 'superseded');
@@ -397,15 +421,26 @@ export async function revise(s: TenantScope, id: string, digest: string, body: s
     payload: 'body' in payload ? { ...payload, body } : { ...payload, title: body },
   });
 }
+/** What the other assistants suggest. */
 export async function requests(s: TenantScope) {
   const { access } = await startReading(s, 'agent.view');
   if (!allows(access, 'agent.edit')) return [];
+  const rows = await visible(s, access.role === 'owner', { not: 'finance' });
+  return rows.flatMap(({ payload, ...row }) => (isMoney(payload) ? [] : [{ ...row, payload }]));
+}
+/** What the finance assistant suggests, for whoever may decide that. */
+export async function moneyRequests(s: TenantScope) {
+  const { access } = await startReading(s, 'agent.finance');
+  const rows = await visible(s, access.role === 'owner', 'finance');
+  return rows.flatMap(({ payload, ...row }) => (isMoney(payload) ? [{ ...row, payload }] : []));
+}
+async function visible(s: TenantScope, all: boolean, agent: string | { not: string }) {
   const rows = await s.tx.agentRequest.findMany({
-    where: { deletedAt: null, ...(access.role === 'owner' ? {} : { userId: s.actor.id }) },
+    where: { deletedAt: null, agent, ...(all ? {} : { userId: s.actor.id }) },
     take: 50,
     orderBy: { id: 'desc' },
   });
-  const visible = [];
+  const seen = [];
   for (const row of rows) {
     const payload = command.parse(row.payload);
     try {
@@ -414,7 +449,7 @@ export async function requests(s: TenantScope) {
       if (e instanceof AppError) continue;
       throw e;
     }
-    visible.push({ ...row, payload });
+    seen.push({ ...row, payload });
   }
-  return visible;
+  return seen;
 }

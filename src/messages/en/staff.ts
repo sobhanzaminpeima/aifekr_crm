@@ -222,7 +222,11 @@ export const staff = {
     automation: { edit: 'Change automations' },
     channel: { connect: 'Connect Telegram and other channels' },
     api_key: { edit: 'Make keys for other programs' },
-    agent: { view: 'See agents', edit: 'Set up agents' },
+    agent: {
+      view: 'See agents',
+      edit: 'Set up agents',
+      finance: 'Work with the finance assistant',
+    },
     data: { import: 'Import data from a file', export: 'Export data' },
     customer: {
       view: 'See customers',
@@ -242,7 +246,13 @@ export const staff = {
     price: { change: 'Change prices' },
     pos: { sell: 'Sell at the till', close_shift: 'Close a shift at the till' },
     invoice: { view: 'See invoices', edit: 'Add and edit invoices' },
-    payment: { view: 'See payments', record: 'Record payments', refund: 'Give money back' },
+    payment: {
+      view: 'See payments',
+      record: 'Record payments',
+      refund: 'Give money back',
+      link: 'Make payment links',
+    },
+    contract: { view: 'See contracts', edit: 'Write and change contracts' },
     report: { sales: 'Sales report', service: 'Support report', finance: 'Financial report' },
     accounting: { view: 'See accounting', edit: 'Add accounting entries' },
     stock: { view: 'See stock', edit: 'Change stock' },

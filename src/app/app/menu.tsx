@@ -1,5 +1,15 @@
 import { isForPilot } from '@/lib/developer';
-import { CalendarCheck, Columns3, House, Package, ShoppingBag, UsersRound } from 'lucide-react';
+import {
+  CalendarCheck,
+  Columns3,
+  FileSignature,
+  FileText,
+  House,
+  Package,
+  ReceiptText,
+  ShoppingBag,
+  UsersRound,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
 import { allows, type Action } from '@/lib/access';
@@ -60,6 +70,30 @@ const ENTRIES: readonly MenuEntry[] = [
     icon: <Package aria-hidden />,
     action: 'product.view',
     module: 'shop',
+  },
+  {
+    href: '/app/quotes',
+    group: 'main',
+    label: (t) => t('invoice.quote.title'),
+    icon: <FileText aria-hidden />,
+    action: 'quote.view',
+    module: 'invoices',
+  },
+  {
+    href: '/app/invoices',
+    group: 'main',
+    label: (t) => t('invoice.menu'),
+    icon: <ReceiptText aria-hidden />,
+    action: 'invoice.view',
+    module: 'invoices',
+  },
+  {
+    href: '/app/contracts',
+    group: 'main',
+    label: (t) => t('invoice.contract.title'),
+    icon: <FileSignature aria-hidden />,
+    action: 'contract.view',
+    module: 'invoices',
   },
   ...STAFF_MENU,
   ...SETTINGS_MENU,

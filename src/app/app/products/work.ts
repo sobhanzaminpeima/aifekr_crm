@@ -20,6 +20,8 @@ export class FieldProblem extends Error {
   constructor(
     readonly field: string,
     readonly key: MessageKey,
+    /** For a text that needs more than its key. */
+    readonly text?: (t: Translate) => string,
   ) {
     super(field);
   }
@@ -80,6 +82,10 @@ export function problemText(error: unknown, t: Translate): string | null {
   const [area, reason = ''] = error.code.split('.');
   if (area === 'shop' && Object.hasOwn(messagesOf.fa.shop.problems, reason))
     return t(`shop.problems.${reason}` as MessageKey);
+  const money = area === 'invoice' ? reason : `${area}_${reason}`;
+  if (Object.hasOwn(messagesOf.fa.invoice.problems, money))
+    return t(`invoice.problems.${money}` as MessageKey);
+  if (error.code === 'crm.invalid') return t('shop.problems.invalid');
   return area === 'import' ? t('shop.problems.file') : null;
 }
 
@@ -102,7 +108,8 @@ export async function shopWork(business: string, work: Work): Promise<FormResult
     );
   } catch (error) {
     unstable_rethrow(error);
-    if (error instanceof FieldProblem) return { errors: { [error.field]: t(error.key) } };
+    if (error instanceof FieldProblem)
+      return { errors: { [error.field]: error.text?.(t) ?? t(error.key) } };
     const message = problemText(error, t);
     if (message) return { message };
     await reportError(error, 'shop.action');

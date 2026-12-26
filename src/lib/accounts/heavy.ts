@@ -4,7 +4,14 @@ import { countAll, LIMITS } from './limits';
 import { hashToken } from './token';
 
 /** Work that costs a lot, for each person and hour. Generous for people, small for a program. */
-export const HEAVY = { export: 10, import: 30, fetch: 30, backup: 10, feedback: 20 } as const;
+export const HEAVY = {
+  export: 10,
+  paper: 200,
+  import: 30,
+  fetch: 30,
+  backup: 10,
+  feedback: 20,
+} as const;
 
 /** Throws "limit.reached". Call it before the work and outside its transaction, so that it counts. */
 export async function spend(

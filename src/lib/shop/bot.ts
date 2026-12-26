@@ -7,8 +7,7 @@ import { parseEnv } from '@/lib/env';
 import { AppError } from '@/lib/errors';
 import type { Translate } from '@/lib/i18n/translate';
 import { formatMoney, type CurrencyCode } from '@/lib/money';
-import { canPayOnline } from '@/lib/payment';
-import { TEST_PROVIDER } from '@/lib/payment/test-provider';
+import { payWay } from '@/lib/payment';
 import { formatPhone, parsePhone } from '@/lib/phone';
 import { localDigits } from '@/lib/text/digits';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
@@ -758,7 +757,7 @@ async function placeCart(turn: Turn, seen: bigint) {
     return showCheck(turn, seen);
   }
   if (view.short.length > 0 || view.problem) return showCart(turn);
-  const online = canPayOnline();
+  const online = await payWay(scope);
   const { holdMinutes } = await shopSetting(scope);
   const minutes = online && view.total > 0n ? holdMinutes : HAND_MINUTES;
   let order: Row;
@@ -783,7 +782,7 @@ async function placeCart(turn: Turn, seen: bigint) {
     where: { id: cart.id },
     data: { openKey: null, orderId: order.id, step: 'menu', version: { increment: 1 } },
   });
-  const link = online && order.total > 0n ? await openPayment(scope, order, TEST_PROVIDER) : null;
+  const link = online && order.total > 0n ? await openPayment(scope, order, online) : null;
   turn.tell(
     joined(
       t('shopBot.placed', { number: number(order.number) }),
@@ -843,7 +842,7 @@ async function showOrders(turn: Turn) {
 }
 
 const canPay = async ({ scope }: Turn, order: Row) =>
-  canPayOnline() &&
+  (await payWay(scope)) !== null &&
   order.status === 'waiting' &&
   openOf(order) > 0n &&
   (order.holdUntil === null || order.holdUntil > (await databaseNow(scope.tx)));
@@ -886,7 +885,7 @@ async function payAgain(turn: Turn, id: string) {
   const { t, scope, money } = turn;
   const order = await ownOrder(turn, id);
   if (!order || !(await canPay(turn, order))) return order ? showOrder(turn, id) : old(turn);
-  const { token } = await openPayment(scope, order, TEST_PROVIDER);
+  const { token } = await openPayment(scope, order, (await payWay(scope))!);
   turn.tell(
     joined(
       t('shopBot.total', { amount: money(openOf(order)) }),

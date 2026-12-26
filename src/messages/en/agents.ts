@@ -1,4 +1,7 @@
 export const agents = {
+  finance: 'Finance',
+  remind: 'Reminder of an open invoice',
+  match: 'Match a deposit to an invoice',
   pilot: 'Start guide and weekly report',
   welcome:
     'Review your industry and create a pipeline. Connect a test channel and answer the first message in the inbox.',

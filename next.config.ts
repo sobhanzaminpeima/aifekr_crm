@@ -10,6 +10,8 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Our rules are in CLAUDE.md. Next must not write its own AGENTS.md into the project.
   agentRules: false,
+  // It opens files beside itself, so it stays outside the bundle.
+  serverExternalPackages: ['pdfkit'],
   experimental: {
     // Its compressed files in .next/cache cannot be searched for traces of the prototypes, and a
     // full build takes only seconds.

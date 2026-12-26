@@ -4,11 +4,12 @@ import { ButtonLink } from '@/components/ui/button';
 import { Form, SubmitButton } from '@/components/ui/form';
 import { MoneyText, NumberText } from '@/components/ui/values';
 import { translator } from '@/lib/i18n/translator';
-import { onlineProvider } from '@/lib/payment';
+import { numberIn } from '@/lib/invoices/settle';
+import { onlineProvider, payWay } from '@/lib/payment';
 import { EXPIRED } from '@/lib/shop/orders';
 import { mayAsk, readPayment, runFor, type PayAddress } from '@/lib/shop/pay-page';
 import { checkPayment } from '@/lib/shop/payments';
-import { formatTime } from '@/lib/time';
+import { dayIn, formatDay, formatTime } from '@/lib/time';
 import { zoneOfRegion } from '../../../app/support-access/work';
 import { PayFrame } from '../../frame';
 import { pay } from './actions';
@@ -20,15 +21,25 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
   if (!payment) notFound();
   const run = runFor(address.businessId);
   const provider = onlineProvider(run);
-  const wasAtBank = payment.status === 'started' && payment.reference !== null;
+  const isAtBank = () =>
+    payment!.status === 'started' && ['open', 'unclear'].includes(payment!.lastVisit ?? '');
   // Back from the bank. What the browser brings back is not believed; our server asks the bank.
-  if (wasAtBank && provider?.name === payment.provider && (await mayAsk())) {
+  if (isAtBank() && provider?.name === payment.provider && (await mayAsk())) {
     await checkPayment(run, provider, payment.id);
     payment = (await readPayment(address))!;
   }
   const t = translator(payment.locale);
-  const { order, currency, status } = payment;
+  const { order, invoice, currency, status, lastVisit } = payment;
+  const wasAtBank = isAtBank();
+  const way = await run(payWay);
   const money = (amount: bigint) => <MoneyText value={{ amount, currency }} t={t} />;
+  const zone = zoneOfRegion(payment.region);
+  /** The hour is enough for the time of an order; a link of an invoice lives for days. */
+  const until = (at: Date) => {
+    const time = formatTime(at, t.locale, zone);
+    const day = dayIn(at, zone);
+    return day === dayIn(new Date(), zone) ? time : `${formatDay(day, t.locale)}، ${time}`;
+  };
   const say = (title: string, text: string, more?: ReactNode) => (
     <div role="status" className="grid gap-2">
       <h1 className="text-xl font-bold">{title}</h1>
@@ -38,27 +49,41 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
   );
   const codes = (
     <div className="grid gap-1 pt-2">
-      <p>{t('shop.pay.tracking', { code: order.trackingCode })}</p>
+      {order && <p>{t('shop.pay.tracking', { code: order.trackingCode })}</p>}
       {payment.receipt && <p>{t('shop.pay.receipt', { code: payment.receipt })}</p>}
     </div>
   );
-  const isOpen = status === 'started' && order.status === 'waiting' && !payment.isOver;
-  const canPay = isOpen && provider?.name === payment.provider;
+  const isOpen = status === 'started' && payment.canStillPay && !payment.isOver;
+  const canPay = isOpen && provider?.name === payment.provider && way === payment.provider;
   let content: ReactNode;
   if (status === 'verified') {
-    if (order.status !== 'cancelled')
-      content = say(t('shop.pay.paid'), t('shop.pay.paidText'), codes);
+    if (order?.status !== 'cancelled')
+      content = say(
+        t('shop.pay.paid'),
+        t(order ? 'shop.pay.paidText' : 'invoice.payPage.paidText'),
+        codes,
+      );
     else if (order.cancelReason === EXPIRED)
       content = say(t('shop.pay.late'), t('shop.pay.lateText'), codes);
     else content = say(t('shop.pay.cancelled'), t('shop.pay.cancelledText'), codes);
   } else if (status === 'failed') content = say(t('shop.pay.failed'), t('shop.pay.failedText'));
-  else if (!isOpen) content = say(t('shop.pay.over'), t('shop.pay.overText'));
-  else if (!canPay) content = say(t('shop.pay.off'), t('shop.pay.offText'));
+  else if (!isOpen)
+    content = say(
+      t('shop.pay.over'),
+      t(payment.isDouble ? 'invoice.payPage.paidTwice' : 'shop.pay.overText'),
+    );
+  else if (!canPay)
+    content = say(
+      t('shop.pay.off'),
+      t(provider && !way ? 'invoice.payPage.noAccount' : 'shop.pay.offText'),
+    );
   else
     content = (
       <div className="grid gap-6">
         <h1 className="text-xl font-bold">
-          {t('shop.pay.title', { number: payment.order.number })}
+          {order
+            ? t('shop.pay.title', { number: order.number })
+            : t('invoice.payPage.title', { number: numberIn(invoice!, t.locale) })}
         </h1>
         {wasAtBank && (
           <div role="status" className="grid gap-1 rounded-md bg-warning-soft px-4 py-3">
@@ -66,33 +91,67 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
             <p className="text-sm">{t('shop.pay.pendingText')}</p>
           </div>
         )}
-        <ul className="divide-y divide-border border-y border-border">
-          {order.lines.map((line) => (
-            <li key={line.id} className="flex justify-between gap-4 py-3">
-              <span className="min-w-0 wrap-anywhere">
-                {line.title} × <NumberText value={line.quantity} t={t} />
-              </span>
-              <span className="shrink-0">{money(line.unitPrice * BigInt(line.quantity))}</span>
-            </li>
-          ))}
-        </ul>
+        {lastVisit === 'failed' && (
+          <p role="alert" className="rounded-md bg-warning-soft px-4 py-3">
+            {t('invoice.payPage.failedVisit')}
+          </p>
+        )}
+        {order ? (
+          <ul className="divide-y divide-border border-y border-border">
+            {order.lines.map((line) => (
+              <li key={line.id} className="flex justify-between gap-4 py-3">
+                <span className="min-w-0 wrap-anywhere">
+                  {line.title} × <NumberText value={line.quantity} t={t} />
+                </span>
+                <span className="shrink-0">{money(line.unitPrice * BigInt(line.quantity))}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {invoice!.lines.map((line) => (
+              <li key={line.id} className="flex justify-between gap-4 py-3">
+                <span className="min-w-0 wrap-anywhere">
+                  {line.title} × <NumberText value={line.quantity} t={t} />
+                </span>
+                <span className="shrink-0">{money(line.total)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         <dl className="grid gap-2">
-          {order.discountTotal > 0n && (
+          {order && (
+            <>
+              {order.discountTotal > 0n && (
+                <div className="flex justify-between gap-4">
+                  <dt>{t('shop.orders.discount')}</dt>
+                  <dd>{money(-order.discountTotal)}</dd>
+                </div>
+              )}
+              {order.taxAdded > 0n && (
+                <div className="flex justify-between gap-4">
+                  <dt>{t('shop.orders.tax')}</dt>
+                  <dd>{money(order.taxAdded)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <dt>{t('shop.orders.shipping')}</dt>
+                <dd>{order.shipping === 0n ? t('shop.orders.free') : money(order.shipping)}</dd>
+              </div>
+            </>
+          )}
+          {invoice && invoice.shipping > 0n && (
             <div className="flex justify-between gap-4">
-              <dt>{t('shop.orders.discount')}</dt>
-              <dd>{money(-order.discountTotal)}</dd>
+              <dt>{t('shop.orders.shipping')}</dt>
+              <dd>{money(invoice.shipping)}</dd>
             </div>
           )}
-          {payment.taxAdded > 0n && (
+          {invoice && invoice.total !== payment.amount && (
             <div className="flex justify-between gap-4">
-              <dt>{t('shop.orders.tax')}</dt>
-              <dd>{money(payment.taxAdded)}</dd>
+              <dt>{t('invoice.payPage.whole')}</dt>
+              <dd>{money(invoice.total)}</dd>
             </div>
           )}
-          <div className="flex justify-between gap-4">
-            <dt>{t('shop.orders.shipping')}</dt>
-            <dd>{order.shipping === 0n ? t('shop.orders.free') : money(order.shipping)}</dd>
-          </div>
           <div className="flex justify-between gap-4 border-t border-field-border pt-3 text-lg font-bold">
             <dt>{t('shop.pay.total')}</dt>
             <dd>{money(payment.amount)}</dd>
@@ -103,7 +162,7 @@ export default async function PayPage({ params }: { params: Promise<PayAddress> 
           {payment.expiresAt && (
             <p className="text-center text-sm text-secondary">
               {t('shop.pay.until', {
-                time: formatTime(payment.expiresAt, t.locale, zoneOfRegion(payment.region)),
+                time: until(payment.expiresAt),
               })}
             </p>
           )}

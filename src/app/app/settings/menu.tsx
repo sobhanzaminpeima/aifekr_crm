@@ -1,4 +1,4 @@
-import { Blocks, MapPin, ReceiptText, ShoppingBag, Store } from 'lucide-react';
+import { Banknote, Blocks, MapPin, ReceiptText, ShoppingBag, Store } from 'lucide-react';
 import type { MenuEntry } from '../menu';
 
 /** The entries of business, branches, modules and plan. */
@@ -25,6 +25,14 @@ export const SETTINGS_MENU: readonly MenuEntry[] = [
     group: 'settings',
     action: 'price.change',
     module: 'shop',
+  },
+  {
+    href: '/app/settings/money',
+    label: (t) => t('invoice.setting.title'),
+    icon: <Banknote aria-hidden />,
+    group: 'settings',
+    action: 'business.edit',
+    module: 'invoices',
   },
   {
     href: '/app/settings/modules',

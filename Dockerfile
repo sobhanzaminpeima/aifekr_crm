@@ -34,6 +34,8 @@ COPY --from=build /app/.next ./.next
 COPY --from=build /app/dist ./dist
 # The chat for websites of customers sends these two along. tests/unit/image.test.ts
 COPY --from=build /app/src/styles/tokens.css /app/src/styles/widget.css ./src/styles/
+# The papers for customers carry their font with them.
+COPY --from=build /app/src/styles/fonts/vazirmatn-regular.ttf ./src/styles/fonts/
 USER node
 
 # Give a container at least 35 seconds to stop, for example `docker stop --time 35`: on SIGTERM the

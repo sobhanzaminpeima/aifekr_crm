@@ -7,6 +7,13 @@ export const security = {
     order_paid: 'پول سفارش {number} در «{business}» رسید. آن را آماده کنید.',
     order_problem:
       'سفارش {number} در «{business}» به رسیدگی نیاز دارد: پولی رسیده که با سفارش جور نیست یا کالایش تمام شده است.',
+    invoice_paid: 'پول فاکتور {number} در «{business}» رسید.',
+    invoice_problem:
+      'فاکتور {number} در «{business}» به رسیدگی نیاز دارد: چکش برگشته، بیش از مبلغش پول رسیده، یا وضعیت پرداختش روشن نیست.',
+    payment_account_changed:
+      'درگاه پرداخت «{business}» عوض یا قطع شد. اگر کار شما نبوده، همین حالا تنظیمات «پول و فاکتور» را ببینید.',
+    money_day:
+      'امور مالی «{business}»: دیروز {got} رسید. سررسید گذشته: {overdue}. فاکتورهای نزدیک سررسید: {due}، چک‌ها: {cheques}.',
     buyer_waits: 'یک خریدار در «{business}» منتظر جواب شماست.',
     new_device: 'از یک دستگاه تازه وارد حسابتان شدند: {device}. اگر شما نبودید، آن را خارج کنید.',
     password_changed: 'رمز حسابتان عوض شد.',

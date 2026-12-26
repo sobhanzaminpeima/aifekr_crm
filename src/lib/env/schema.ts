@@ -96,6 +96,14 @@ export const envSchema = z
     // The modules of the CRM for the businesses of the pilot, see src/lib/developer.ts.
     CRM_PILOT: z.enum(['on'], { error: 'must be on or empty' }).optional(),
 
+    // How customers of a business can pay online: every business with its own merchant id of Zarinpal,
+    // and never with one of ours. `sandbox` moves no money. See src/lib/payment/zarinpal.ts.
+    CRM_ZARINPAL: z
+      .enum(['off', 'sandbox', 'live'], { error: 'must be off, sandbox or live' })
+      .optional(),
+    // The tax system of Iran. Only a double exists: no real one before the owner has said yes.
+    CRM_TAX_SYSTEM: z.enum(['off', 'fake'], { error: 'must be off or fake' }).optional(),
+
     // The second way for alerts of the platform: an address outside this server, and the secret that
     // signs each message. See src/lib/platform/operations/watch.ts.
     CRM_ALERT_URL: url(['http:', 'https:'])

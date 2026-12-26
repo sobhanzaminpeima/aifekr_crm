@@ -13,7 +13,7 @@ export default async function TestBank({ params }: { params: Promise<PayAddress>
   const address = await params;
   const payment = await readPayment(address);
   if (!payment || onlineProvider(runFor(address.businessId))?.name !== TEST_PROVIDER) notFound();
-  if (payment.status !== 'started' || payment.reference === null)
+  if (payment.status !== 'started' || payment.lastVisit !== 'open')
     redirect(`/pay/${address.businessId}/${address.token}`);
   const t = translator(payment.locale);
   return (

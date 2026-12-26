@@ -27,6 +27,13 @@ export type Alerts = {
   order_paid: { business: string; number: string };
   /** Money came in and the goods are gone, or the amount is wrong. A person has to act. */
   order_problem: { business: string; number: string };
+  invoice_paid: { business: string; number: string };
+  /** More came in than the invoice costs, another amount, or nobody knows. A person has to look. */
+  invoice_problem: { business: string; number: string };
+  /** To all owners: the money of online payments goes somewhere else now, or nowhere. */
+  payment_account_changed: { business: string };
+  /** Every morning with something to do: what customers owe, and what comes due. */
+  money_day: { business: string; got: string; overdue: string; due: string; cheques: string };
   /** A buyer has left the shop in the chat and waits for a person. */
   buyer_waits: { business: string };
   new_device: { device: string };

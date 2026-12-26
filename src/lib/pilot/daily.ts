@@ -3,6 +3,7 @@ import { databaseNow, type Database } from '@/lib/db';
 import { dropImportLines } from '@/lib/crm/import-service';
 import type { Transactions } from '@/lib/files/customer';
 import type { Store } from '@/lib/files/storage';
+import { moneyDay } from '@/lib/invoices/assistant';
 import { enqueue } from '@/lib/outbox';
 import { dropProductLines } from '@/lib/shop/import';
 import { dayIn, wallClock } from '@/lib/time';
@@ -52,6 +53,7 @@ export async function planDaily(
 /** Everything of one business and one day. It can run again: each part knows what is done. */
 export async function runDaily(run: Transactions, store: Store, signal: AbortSignal) {
   await run(journeys);
+  await run(moneyDay);
   await run(dropImportLines);
   await run(dropProductLines);
   await dailyCopy(run, store, signal);

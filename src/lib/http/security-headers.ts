@@ -1,3 +1,5 @@
+import { ZARINPAL_HOSTS } from '../payment/hosts';
+
 /**
  * The security headers of every answer. src/proxy.ts puts them on, so there is one place for pages,
  * API answers, files, errors and unknown addresses.
@@ -8,7 +10,10 @@
  * `frame-ancestors`, a form that goes on to a bank needs its address in `form-action`, and the file
  * of the chat widget needs `Cross-Origin-Resource-Policy: cross-origin`.
  */
-export type Area = 'page' | 'api' | 'file';
+export type Area = 'page' | 'pay' | 'api' | 'file';
+
+/** Where the pages under /pay may send somebody, and no other page. */
+const BANKS = ZARINPAL_HOSTS;
 
 type Situation = {
   /** Random and new for every page. Only scripts and style elements with it may run. */
@@ -20,6 +25,7 @@ type Situation = {
 
 export const areaOf = (path: string): Area => {
   if (path === '/api' || path.startsWith('/api/')) return 'api';
+  if (path.startsWith('/pay/')) return 'pay';
   return path.startsWith('/_next/') ? 'file' : 'page';
 };
 
@@ -36,7 +42,7 @@ const join = (directives: Record<string, string | false>) =>
  */
 const COMBOBOX_STYLE = "'sha256-qEKUM5Nf3NMojcHSmLZ+c8ntxh6x/5XWh7iOAHlGAkI='";
 
-function pagePolicy({ nonce, https, development }: Situation): string {
+function pagePolicy({ nonce, https, development }: Situation, goesTo: readonly string[]): string {
   return join({
     'default-src': "'none'",
     // strict-dynamic: a script with the nonce may load the other files of Next.js. Browsers without
@@ -55,7 +61,8 @@ function pagePolicy({ nonce, https, development }: Situation): string {
     'frame-src': "'none'",
     'frame-ancestors': "'none'",
     'base-uri': "'none'",
-    'form-action': "'self'",
+    // The button "pay" is a form, and its answer leads to the bank.
+    'form-action': ["'self'", ...goesTo].join(' '),
     'upgrade-insecure-requests': https && '',
   });
 }
@@ -67,7 +74,10 @@ const TWO_YEARS = 2 * 365 * 24 * 60 * 60;
 
 export function securityHeaders(area: Area, situation: Situation): Record<string, string> {
   return {
-    'Content-Security-Policy': area === 'page' ? pagePolicy(situation) : CLOSED_POLICY,
+    'Content-Security-Policy':
+      area === 'page' || area === 'pay'
+        ? pagePolicy(situation, area === 'pay' ? BANKS : [])
+        : CLOSED_POLICY,
     'X-Content-Type-Options': 'nosniff',
     // For old browsers that do not know frame-ancestors.
     'X-Frame-Options': 'DENY',

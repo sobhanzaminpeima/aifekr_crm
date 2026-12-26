@@ -409,7 +409,13 @@ export const shop = {
     recordPayment: 'ثبت پول دریافتی',
     amount: 'مبلغ',
     method: 'روش',
-    methods: { cash: 'نقد', card: 'کارت', transfer: 'کارت‌به‌کارت یا حواله', online: 'آنلاین' },
+    methods: {
+      cash: 'نقد',
+      card: 'کارت',
+      transfer: 'کارت‌به‌کارت یا حواله',
+      online: 'آنلاین',
+      cheque: 'چک',
+    },
     receipt: 'شماره‌ی پیگیری بانک',
     paymentStatus: {
       started: 'شروع شده، پرداخت نشده',
@@ -435,6 +441,7 @@ export const shop = {
     cancelDone: 'سفارش لغو شد.',
     copy: 'سفارش تازه با همین کالاها',
     copied: 'پیش‌نویس تازه با قیمت‌های امروز ساخته شد.',
+    invoice: 'فاکتور',
     print: 'چاپ برگه‌ی سفارش',
     slip: 'برگه‌ی سفارش',
     slipNote: 'این برگه فاکتور رسمی مالیاتی نیست.',
@@ -443,6 +450,7 @@ export const shop = {
     history: 'تاریخچه',
     events: {
       created: 'ساخته شد',
+      link: 'لینک پرداخت ساخته شد',
       edited: 'ویرایش شد',
       placed: 'ثبت شد و کالاها کنار گذاشته شد',
       confirmed: 'تأیید شد و از انبار کم شد',

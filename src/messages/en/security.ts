@@ -8,6 +8,13 @@ export const security = {
     order_paid: 'Order {number} at “{business}” is paid. Prepare it.',
     order_problem:
       'Order {number} at “{business}” needs you: money came in that does not fit the order, or the goods are gone.',
+    invoice_paid: 'The money for invoice {number} in “{business}” has arrived.',
+    invoice_problem:
+      'Invoice {number} in “{business}” needs a look: its cheque bounced, too much money came, or its payment is unclear.',
+    payment_account_changed:
+      'The payment gateway of “{business}” was changed or removed. If it was not you, look at the money settings now.',
+    money_day:
+      'Money of “{business}”: {got} came in yesterday. Overdue: {overdue}. Invoices due soon: {due}, cheques: {cheques}.',
     buyer_waits: 'A buyer at “{business}” waits for your answer.',
     new_device: 'A new device signed in to your account: {device}. If it was not you, sign it out.',
     password_changed: 'The password of your account was changed.',

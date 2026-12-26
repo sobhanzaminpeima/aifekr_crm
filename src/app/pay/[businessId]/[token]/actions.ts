@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { FormResult } from '@/components/ui/form';
 import { parseEnv } from '@/lib/env';
 import { AppError } from '@/lib/errors';
+import type { MessageKey } from '@/lib/i18n/translate';
 import { translator } from '@/lib/i18n/translator';
 import { onlineProvider } from '@/lib/payment';
 import { answerTest, TEST_PROVIDER } from '@/lib/payment/test-provider';
@@ -11,6 +12,15 @@ import { mayAsk, readPayment, runFor, type PayAddress } from '@/lib/shop/pay-pag
 import { beginPayment } from '@/lib/shop/payments';
 
 const pageOf = ({ businessId, token }: PayAddress) => `/pay/${businessId}/${token}`;
+
+/** What the buyer can do something about, or at least has to know. Nothing about the account. */
+const SAID: Record<string, MessageKey> = {
+  'payment.no_account': 'invoice.payPage.noAccount',
+  'payment.account_refused': 'invoice.payPage.noAccount',
+  'payment.unreachable': 'invoice.payPage.unreachable',
+  'payment.amount': 'invoice.payPage.noAccount',
+  'payment.too_large': 'invoice.payPage.tooLarge',
+};
 
 /** Leads the buyer to the bank. */
 export async function pay(address: PayAddress): Promise<FormResult> {
@@ -27,6 +37,8 @@ export async function pay(address: PayAddress): Promise<FormResult> {
     url = await beginPayment(run, provider, address.token, page);
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
+    const said = SAID[error.code];
+    if (said) return { message: t(said) };
     // Too late, paid already, or the shop is closed. The page itself says which.
     redirect(pageOf(address));
   }

@@ -14,10 +14,14 @@ import { allows } from '@/lib/access';
 import { isForPilot } from '@/lib/developer';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
+import { payWay } from '@/lib/payment';
 import { formatMoney } from '@/lib/money';
 import { EXPIRED, orderById } from '@/lib/shop/orders';
 import { dayIn, formatDay, formatTime } from '@/lib/time';
 import { zoneFor } from '../../deals/work';
+import { createOrderLink, fromOrder } from '../../invoices/actions';
+import { PayLink } from '../../invoices/pay-link';
+import { PaperTexts } from '../../invoices/texts';
 import { Head } from '../../products/parts';
 import { Blocked } from '../../settings/blocked';
 import { look } from '../../settings/work';
@@ -37,6 +41,7 @@ const EVENTS = [
   'payment_failed',
   'refunded',
   'returned',
+  'link',
 ] as const;
 const PAYMENT = ['started', 'verified', 'failed', 'expired'] as const;
 const PAYMENT_TONES: Record<(typeof PAYMENT)[number], BadgeTone> = {
@@ -67,7 +72,7 @@ export default async function OrderPage({
   const id = z.uuid().safeParse((await params).id).data;
   if (!id) notFound();
   const { done } = await searchParams;
-  const { why, found } = await look(async (scope, { access }) => {
+  const { why, found } = await look(async (scope, { access, modules }) => {
     try {
       return {
         business: scope.businessId,
@@ -75,6 +80,9 @@ export default async function OrderPage({
         zone: await zoneFor(scope),
         customers: allows(access, 'customer.view'),
         chats: allows(access, 'conversation.view'),
+        canPay: (await payWay(scope)) !== null,
+        link: allows(access, 'payment.link'),
+        bill: allows(access, 'invoice.edit') && modules.has('invoices'),
       };
     } catch (error) {
       if (error instanceof AppError && error.code === 'not_found') return null;
@@ -123,6 +131,11 @@ export default async function OrderPage({
         back={{ href: '/app/orders', label: t('shop.orders.title') }}
         done={isDone(done) ? t(DONE[done]) : null}
       >
+        {found.bill && ['confirmed', 'sent', 'delivered'].includes(status) && (
+          <Form action={fromOrder.bind(null, business, order.id)} className="gap-1">
+            <SubmitButton variant="secondary">{t('shop.orders.invoice')}</SubmitButton>
+          </Form>
+        )}
         <ButtonLink href={`/app/orders/${order.id}/print`}>{t('shop.orders.print')}</ButtonLink>
       </Head>
       <div className="-mt-5 grid gap-1">
@@ -236,6 +249,22 @@ export default async function OrderPage({
                 <SubmitButton>{t('shop.orders.recordPayment')}</SubmitButton>
               </div>
             </Form>
+          </details>
+        )}
+        {found.link && found.canPay && open > 0n && !isOver && status !== 'draft' && (
+          <details>
+            <summary className={summary}>{t('invoice.link.title')}</summary>
+            <div className="py-3">
+              <PaperTexts>
+                <PayLink
+                  id={order.id}
+                  version={order.version}
+                  currency={currency}
+                  whole
+                  create={createOrderLink.bind(null, business)}
+                />
+              </PaperTexts>
+            </div>
           </details>
         )}
         {may.edit && status === 'waiting' && next('confirm', t('shop.orders.confirmHint'))}
@@ -381,7 +410,9 @@ export default async function OrderPage({
           <ul className="divide-y divide-border border-y border-border">
             {order.payments.map((payment) => {
               const state = z.enum(PAYMENT).parse(payment.status);
-              const method = z.enum(['cash', 'card', 'transfer', 'online']).parse(payment.method);
+              const method = z
+                .enum(['cash', 'card', 'transfer', 'online', 'cheque'])
+                .parse(payment.method);
               return (
                 <li key={payment.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
                   <span className="min-w-32">{money(payment.amount)}</span>

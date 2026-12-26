@@ -1,6 +1,11 @@
 import { modulesOn } from '@/lib/business/modules';
+import { todayOf } from '@/lib/invoices/common';
+import { invoices } from '@/lib/invoices/invoices';
+import { quotes } from '@/lib/invoices/quotes';
 import { orders } from '@/lib/shop/orders';
+import { InvoiceList } from '../../invoices/parts';
 import { OrderList } from '../../orders/list';
+import { QuoteList } from '../../quotes/state';
 import { recordSheet } from '@/lib/crm/custom';
 import { contacts } from '@/lib/crm/contacts';
 import { RecordSheet } from '../records/sheet';
@@ -55,14 +60,26 @@ export default async function Customer({
         where: { id: scope.businessId },
         select: { region: true },
       });
+      const modules = await modulesOn(scope);
       return {
+        calendar: (await todayOf(scope)).calendar,
         zone: zoneOfRegion(business.region),
         work: await linkedWork(scope, id),
+        invoices:
+          allows(member.access, 'invoice.view') && modules.has('invoices')
+            ? await invoices(scope, { contactId: id, take: 10 })
+            : [],
+        quotes:
+          allows(member.access, 'quote.view') && modules.has('invoices')
+            ? await quotes(scope, { contactId: id, take: 10 })
+            : [],
         orders:
-          allows(member.access, 'order.view') && (await modulesOn(scope)).has('shop')
+          allows(member.access, 'order.view') && modules.has('shop')
             ? await orders(scope, { contactId: id, take: 10 })
             : [],
         newDeal: allows(member.access, 'deal.edit') && allows(member.access, 'deal.view'),
+        newQuote: allows(member.access, 'quote.edit') && modules.has('invoices'),
+        newInvoice: allows(member.access, 'invoice.edit') && modules.has('invoices'),
         newTask: allows(member.access, 'task.edit') && allows(member.access, 'task.view'),
         sheet,
         people: sheet.types.some((k) => k.fields.some((f) => f.type === 'relation'))
@@ -133,7 +150,31 @@ export default async function Customer({
         {found.newTask && (
           <ButtonLink href={'/app/tasks?customer=' + id}>{t('crm.newTask')}</ButtonLink>
         )}
+        {found.newQuote && (
+          <ButtonLink href={'/app/quotes/new?customer=' + id}>{t('invoice.quote.make')}</ButtonLink>
+        )}
+        {found.newInvoice && (
+          <ButtonLink href={'/app/invoices/new?customer=' + id}>{t('invoice.make')}</ButtonLink>
+        )}
       </div>
+      {found.quotes.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-lg">{t('invoice.quote.title')}</h2>
+          <QuoteList rows={found.quotes} t={t} calendar={found.calendar} withName={false} />
+        </section>
+      )}
+      {found.invoices.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="text-lg">{t('invoice.title')}</h2>
+          <InvoiceList
+            rows={found.invoices}
+            t={t}
+            calendar={found.calendar}
+            zone={found.zone}
+            withName={false}
+          />
+        </section>
+      )}
       {found.orders.length > 0 && (
         <section className="grid gap-3">
           <h2 className="text-lg">{t('shop.orders.ofCustomer')}</h2>
