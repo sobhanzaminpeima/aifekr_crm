@@ -1,0 +1,110 @@
+'use server';
+
+import { randomUUID } from 'node:crypto';
+import { notFound, redirect, unstable_rethrow } from 'next/navigation';
+import type { FormResult } from '@/components/ui/form';
+import { answerOwnTest, OWN_TEST } from '@/lib/billing/bank';
+import { checkVisit, goToBank, reportTransfer } from '@/lib/billing/pay';
+import {
+  buyItem,
+  cancelPlan,
+  choosePlan,
+  keepPlan,
+  LEAVE_REASONS,
+  pausePlan,
+  refundPlan,
+  startTrial,
+  swapSeat,
+} from '@/lib/billing/plan';
+import { dispute } from '@/lib/billing/wallet';
+import { getT } from '@/lib/i18n/server';
+import { memberWork, problemText, reader } from '../../products/work';
+import { bankPage, invoicePage, PLAN, runOfMember, visitPage } from './work';
+
+const act = (business: string, work: Parameters<typeof memberWork>[1]) =>
+  memberWork(business, work);
+
+export async function order(business: string, priceId: string) {
+  return act(business, async (s) => {
+    const made = await choosePlan(s, priceId);
+    return made.kind === 'invoice' ? invoicePage(made.id) : `${PLAN}?done=changed`;
+  });
+}
+export async function buy(business: string, itemId: string) {
+  return act(business, async (s) => invoicePage((await buyItem(s, itemId)).id));
+}
+export async function tryPlan(business: string, planId: string) {
+  return act(business, async (s) => void (await startTrial(s, planId)));
+}
+export async function keep(business: string) {
+  return act(business, (s) => keepPlan(s));
+}
+export async function cancel(business: string, data: FormData) {
+  const read = reader(data);
+  return act(business, async (s) => {
+    await cancelPlan(s, {
+      reason: LEAVE_REASONS.find((one) => one === read.text('reason')),
+      text: read.text('text'),
+    });
+    return `${PLAN}?done=cancelled`;
+  });
+}
+export async function pause(business: string, data: FormData) {
+  const read = reader(data);
+  return act(business, async (s) => {
+    await pausePlan(s, Number(read.text('months')));
+    return `${PLAN}?done=paused`;
+  });
+}
+export async function moneyBack(business: string, invoiceId: string) {
+  return act(business, (s) => refundPlan(s, invoiceId));
+}
+export async function swap(business: string, data: FormData) {
+  const read = reader(data);
+  return act(business, async (s) => {
+    await swapSeat(s, read.text('out'), read.text('in'));
+    return `${PLAN}?done=seat`;
+  });
+}
+export async function transfer(business: string, invoiceId: string, data: FormData) {
+  const read = reader(data);
+  return act(business, (s) =>
+    reportTransfer(s, { invoiceId, code: read.text('code'), note: read.text('note') }),
+  );
+}
+export async function object(business: string, creditId: string, data: FormData) {
+  const read = reader(data);
+  return act(business, (s) => dispute(s, { creditId, reason: read.text('reason') }));
+}
+
+/** To the page of the bank. What the bank is asked happens outside of any transaction. */
+export async function payOnline(business: string, invoiceId: string): Promise<FormResult> {
+  const { run, member, bank } = await runOfMember();
+  const t = await getT();
+  if (member.businessId !== business) return { message: t('ui.noPermission.title') };
+  if (!bank) return { message: t('billing.pay.off') };
+  const id = randomUUID();
+  let url: string;
+  try {
+    url = await goToBank(run, bank, { invoiceId, id, title: t('app.name') }, bankPage);
+  } catch (error) {
+    unstable_rethrow(error);
+    const message = problemText(error, t);
+    if (!message) throw error;
+    return { message };
+  }
+  redirect(url);
+}
+export async function askBank(business: string, id: string): Promise<FormResult> {
+  const { run, member, bank } = await runOfMember();
+  if (member.businessId !== business || !bank) notFound();
+  await checkVisit(run, bank, id);
+  redirect(visitPage(id));
+}
+/** The two buttons of the test bank. They exist only where the test bank does. */
+export async function pressTest(id: string, answer: 'paid' | 'cancelled') {
+  const { run, bank } = await runOfMember();
+  if (bank?.name !== OWN_TEST) notFound();
+  await run((s) => answerOwnTest(s, id, answer === 'paid' ? 'paid' : 'cancelled'));
+  redirect(visitPage(id));
+}

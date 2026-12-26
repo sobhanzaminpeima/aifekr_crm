@@ -6,6 +6,8 @@ import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
+import { problemText } from '@/app/app/products/work';
+
 import { readForm } from '@/lib/http/read-form';
 import { toggleWatch } from '@/lib/crm/team';
 import { addNote } from '@/lib/crm/history';
@@ -102,6 +104,8 @@ export async function saveCustomer(
     if (e.code === 'contact.conflict') return { message: t('crm.conflict') };
     if (['form.malformed', 'contact.invalid_name', 'contact.invalid_phone'].includes(e.code))
       return { message: t('crm.invalid') };
+    const known = problemText(e, t);
+    if (known) return { message: known };
     throw e;
   }
   redirect(path);

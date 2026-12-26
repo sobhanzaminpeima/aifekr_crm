@@ -6,6 +6,8 @@ import { requireMember } from '@/lib/accounts/server';
 import { isForPilot } from '@/lib/developer';
 import { withTenant, databaseNow } from '@/lib/db';
 import { getT } from '@/lib/i18n/server';
+import { problemText } from '@/app/app/products/work';
+
 import { AppError } from '@/lib/errors';
 import { authorize } from '@/lib/access';
 import { dayIn } from '@/lib/time';
@@ -153,6 +155,7 @@ export async function intake(
   } catch (e) {
     if (e instanceof z.ZodError) return { message: t('crm.uploadFail') };
     if (!(e instanceof AppError)) throw e;
+    if (e.code.startsWith('plan.')) return { message: problemText(e, t) ?? t('crm.uploadFail') };
     return {
       message: t(
         e.code === 'access.denied'

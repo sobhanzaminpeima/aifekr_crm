@@ -2,6 +2,7 @@ import { refresh } from 'next/cache';
 import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import type { FormResult } from '@/components/ui/form';
+import { withNext } from '@/lib/accounts/redirect';
 import { requireMember } from '@/lib/accounts/server';
 import { withTenant, type TenantScope } from '@/lib/db';
 import { isForPilot } from '@/lib/developer';
@@ -85,6 +86,9 @@ export function problemText(error: unknown, t: Translate): string | null {
   const money = area === 'invoice' ? reason : `${area}_${reason}`;
   if (Object.hasOwn(messagesOf.fa.invoice.problems, money))
     return t(`invoice.problems.${money}` as MessageKey);
+  const known: Record<string, object> = messagesOf.fa.trouble;
+  if (Object.hasOwn(known, area!) && Object.hasOwn(known[area!]!, reason))
+    return t(`trouble.${error.code}` as MessageKey);
   if (error.code === 'crm.invalid') return t('shop.problems.invalid');
   return area === 'import' ? t('shop.problems.file') : null;
 }
@@ -97,6 +101,18 @@ type Work = (scope: TenantScope, t: Translate) => Promise<string | FormResult | 
  */
 export async function shopWork(business: string, work: Work): Promise<FormResult> {
   if (!isForPilot()) notFound();
+  return memberWork(business, work);
+}
+
+/**
+ * The same for what has nothing to do with the pilot, such as the subscription. `provePage`: where to
+ * come back to after showing who it is, for work that needs that.
+ */
+export async function memberWork(
+  business: string,
+  work: Work,
+  provePage?: string,
+): Promise<FormResult> {
   const member = await requireMember();
   const t = await getT();
   if (member.businessId !== business) return { message: t('ui.noPermission.title') };
@@ -108,6 +124,8 @@ export async function shopWork(business: string, work: Work): Promise<FormResult
     );
   } catch (error) {
     unstable_rethrow(error);
+    if (provePage && error instanceof AppError && error.code === 'proof.needed')
+      redirect(withNext('/app/account/prove', provePage));
     if (error instanceof FieldProblem)
       return { errors: { [error.field]: error.text?.(t) ?? t(error.key) } };
     const message = problemText(error, t);

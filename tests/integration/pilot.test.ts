@@ -20,6 +20,8 @@ import {
   readExport,
   requestExport,
 } from '@/lib/pilot/archive';
+import { requireClosedOwner } from '@/lib/pilot/closed';
+import { requireOwner } from '@/lib/pilot/owners';
 import { planDaily, runDaily } from '@/lib/pilot/daily';
 import { cancelErasure, requestErasure } from '@/lib/pilot/erasure';
 import { journeys } from '@/lib/pilot/journeys';
@@ -286,6 +288,37 @@ describe('the export', () => {
     expect(await kindsOf(a.boss)).toEqual(
       expect.arrayContaining(['export_requested', 'export_ready']),
     );
+  });
+});
+
+describe('a business that is suspended', () => {
+  it('still gives its data to an owner, and to nobody else', async () => {
+    const [a, b] = [await shop(), await shop()];
+    const seller = await newMember(owner, a.businessId, { role: 'seller', branches: [a.branchId] });
+    await a.run((s) => createContact(s, { branchId: a.branchId, name: 'مشتری نمونه' }));
+    // As long as the business is open, this way in stays shut.
+    await expect(a.run((s) => requireClosedOwner(s, a.proof))).rejects.toThrow('access.denied');
+    await asOwner(a.businessId, () =>
+      owner.query(`update "Business" set "status" = 'suspended' where "id" = $1`, [a.businessId]),
+    );
+    // Nothing of the program itself is open to the owner now.
+    await expect(a.run((s) => requireOwner(s, a.proof))).rejects.toThrow('access.denied');
+    await a.run(async (s) => {
+      await requireClosedOwner(s, a.proof);
+      await requestExport(s);
+    });
+    const proofOf = (userId: string) =>
+      requireProof({ sessionId: 's', userId, name: null, businessId: null, provedNow: true });
+    await expect(a.as(seller)((s) => requireClosedOwner(s, proofOf(seller)))).rejects.toThrow(
+      'access.denied',
+    );
+    await expect(a.as(b.boss)((s) => requireClosedOwner(s, b.proof))).rejects.toThrow(
+      'access.denied',
+    );
+    const row = await makeExport(a.system, store, a.boss);
+    const files = unzipSync(await readExport(a.run, store, row.id));
+    expect(Buffer.from(files['data.json']!).toString()).toContain('مشتری نمونه');
+    await expect(readExport(b.run, store, row.id)).rejects.toThrow('not_found');
   });
 });
 

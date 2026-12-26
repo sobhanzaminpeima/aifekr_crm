@@ -10,6 +10,8 @@ import { withTenant } from '@/lib/db';
 import { connectChannel } from '@/lib/channels/receipts';
 import { reply, resend } from '@/lib/channels/delivery';
 import { getT } from '@/lib/i18n/server';
+import { problemText } from '@/app/app/products/work';
+
 export async function submitInbox(
   businessId: string,
   mode:
@@ -94,6 +96,8 @@ export async function submitInbox(
     );
   } catch (e) {
     if (e instanceof AppError && e.code === 'crm.conflict') return { message: t('crm.conflict') };
+    if (e instanceof AppError && e.code.startsWith('plan.'))
+      return { message: problemText(e, t) ?? t('crm.chatError') };
     if (e instanceof z.ZodError || e instanceof AppError) return { message: t('crm.chatError') };
     throw e;
   }

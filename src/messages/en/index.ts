@@ -7,6 +7,8 @@ import { ui } from './ui';
 export { crm } from './crm';
 export { help } from './help';
 export { invoice } from './invoice';
+export { billing } from './billing';
+export { trouble } from './trouble';
 export { outreach } from './outreach';
 export { pilot } from './pilot';
 export { platformOperations } from './platform-operations';

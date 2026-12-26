@@ -6,6 +6,8 @@ import { requireMember } from '@/lib/accounts/server';
 import { withTenant } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
+import { problemText } from '@/app/app/products/work';
+
 import { readForm } from '@/lib/http/read-form';
 import { toLatinDigits } from '@/lib/text/digits';
 import { calendarOf, instantOf, readDay } from '@/lib/time';
@@ -112,6 +114,8 @@ export async function saveWork(
     if (e.code === 'crm.loss_reason') return { errors: { reason: t('crm.lossRequired') } };
     if (['form.malformed', 'crm.invalid'].includes(e.code))
       return { message: t('crm.workInvalid') };
+    const known = problemText(e, t);
+    if (known) return { message: known };
     throw e;
   }
   redirect(target);

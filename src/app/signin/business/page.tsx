@@ -7,6 +7,7 @@ import { insidePath } from '@/lib/accounts/redirect';
 import { requireSignedIn } from '@/lib/accounts/server';
 import { supportContact } from '@/lib/announcements/contact';
 import { database, withTenant } from '@/lib/db';
+import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { BusinessList } from './business-list';
 import { SignOutButton } from '../sign-out-button';
@@ -47,6 +48,16 @@ export default async function BusinessPage({ searchParams }: Props) {
           }))}
         />
       )}
+      {isForPilot() &&
+        businesses
+          .filter(({ isOpen, role }) => !isOpen && role === 'owner')
+          .map(({ id, name }) => (
+            <div key={id}>
+              <FrameLink href={`/app/account/data/${id}`}>
+                {t('billing.data.link', { name })}
+              </FrameLink>
+            </div>
+          ))}
       {contact && <SupportContact t={t} contact={contact} />}
       <div className="flex flex-wrap gap-3">
         {invitations.length > 0 && (

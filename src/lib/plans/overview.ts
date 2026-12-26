@@ -7,7 +7,7 @@ import { currentPlan } from './current';
 import { limitOf } from './limits';
 
 type Period = 'month' | 'year';
-type PriceRow = { planId: string; period: Period; amount: bigint; currency: string };
+type PriceRow = { id: string; planId: string; period: Period; amount: bigint; currency: string };
 
 function moneyOf({ amount, currency }: Pick<PriceRow, 'amount' | 'currency'>): Money {
   if (!isCurrency(currency)) throw new AppError('plan.unknown_currency');
@@ -31,12 +31,14 @@ export async function planOverview(scope: TenantScope) {
   // By the clock of the database, which also wrote the times.
   const prices = await tx.$queryRaw<PriceRow[]>`
     select distinct on ("planId", "period")
-      "planId"::text, "period"::text, "amount", "currency"
+      "id"::text, "planId"::text, "period"::text, "amount", "currency"
     from "PlanPrice"
     where "region"::text = ${region} and "validFrom" <= clock_timestamp()
     order by "planId", "period", "validFrom" desc, "id" desc`;
+  const rowOf = (id: string, period: Period) =>
+    prices.find((price) => price.planId === id && price.period === period);
   const priceOf = (id: string, period: Period) => {
-    const row = prices.find((price) => price.planId === id && price.period === period);
+    const row = rowOf(id, period);
     return row ? moneyOf(row) : null;
   };
   const subscription = await tx.subscription.findUnique({
@@ -60,8 +62,12 @@ export async function planOverview(scope: TenantScope) {
       nameFa: plan.nameFa,
       nameEn: plan.nameEn,
       isCurrent: plan.id === planId,
+      isRetired: plan.retiredAt !== null,
       month: priceOf(plan.id, 'month'),
       year: priceOf(plan.id, 'year'),
+      /** What somebody chooses is a price, so that nobody pays another one than the one that was shown. */
+      priceIds: { month: rowOf(plan.id, 'month')?.id, year: rowOf(plan.id, 'year')?.id },
+      limits: Object.fromEntries(plan.limits.map(({ name, value }) => [name, value])),
       // null: without a limit. A plan without the row allows nobody, as in limitOf().
       users: (plan.limits.find(({ name }) => name === 'users') ?? { value: 0 }).value,
       modules: plan.modules.map(({ module }) => module),
