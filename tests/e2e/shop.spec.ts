@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
 import { connectChannel } from '../../src/lib/channels/receipts';
@@ -228,3 +229,26 @@ for (const theme of ['light', 'dark'])
       await expect(cells.nth(0)).toHaveValue('۱');
       await expect(cells.nth(3)).toHaveValue('۴');
     });
+
+test('the sample file can be read back, and says what it would do', async ({ page, context }) => {
+  const check = await prepare(page, context, 360, 'light');
+  const main = page.getByRole('main');
+  await page.goto('/app/products/import');
+  const coming = page.waitForEvent('download');
+  await main.getByRole('link', { name: 'دریافت فایل نمونه' }).click();
+  const file = await (await coming).path();
+  await main.locator('input[type="file"]').setInputFiles({
+    name: 'products.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: readFileSync(file),
+  });
+  await main.getByRole('button', { name: 'خواندن فایل' }).click();
+  await expect(main.getByText('هر ستون چیست؟').first()).toBeVisible();
+  await check('import-columns');
+  await main.getByRole('button', { name: 'دیدن نتیجه پیش از ورود' }).click();
+  await expect(page).toHaveURL(/import\?id=/);
+  await expect(main.getByText('SAMPLE-1')).toBeVisible();
+  await check('import-preview');
+  await main.getByRole('button', { name: 'ورود به فروشگاه' }).click();
+  await expect(main.getByRole('link', { name: 'تازه کردن' })).toBeVisible();
+});

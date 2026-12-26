@@ -256,15 +256,19 @@ it('accepts only authenticated private Telegram updates for their own connection
   );
   expect(await deliverNext(db, businessId, thread!, {})).toBe(false);
   const calls: object[] = [];
-  expect(
-    await deliverNext(db, businessId, thread!, {
-      telegram: async (key, method, data) => {
-        if (key !== token) throw Error('wrong credential');
-        calls.push({ method, data });
-        return { ok: true, result: { message_id: 55 } };
-      },
-    }),
-  ).toBe(true);
+  // The clock of a database in a virtual machine can step back a little, so what was queued just now
+  // may be due a moment later. The worker comes again as well.
+  await expect
+    .poll(() =>
+      deliverNext(db, businessId, thread!, {
+        telegram: async (key, method, data) => {
+          if (key !== token) throw Error('wrong credential');
+          calls.push({ method, data });
+          return { ok: true, result: { message_id: 55 } };
+        },
+      }),
+    )
+    .toBe(true);
   expect(calls).toEqual([{ method: 'sendMessage', data: { chat_id: '19', text: 'response' } }]);
   expect((await as(boss, (s) => readThread(s, thread!))).messages.at(-1)?.status).toBe('sent');
 });

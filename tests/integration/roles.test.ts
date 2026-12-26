@@ -386,6 +386,7 @@ it('crm_platform reaches only its tables and account information, never what a b
     'ContactIdentity SELECT',
     'Deal SELECT',
     'DealHistory SELECT',
+    'Discount SELECT',
     'ErasureRequest SELECT',
     'ErasureRequest.approvedAt UPDATE',
     'ErasureRequest.approvedById UPDATE',
@@ -427,6 +428,11 @@ it('crm_platform reaches only its tables and account information, never what a b
     'OperationIncident.resolvedAt UPDATE',
     'OperationReport INSERT',
     'OperationReport SELECT',
+    'Order SELECT',
+    'OrderEvent SELECT',
+    'OrderLine SELECT',
+    'OrderReturn SELECT',
+    'OrderReturnLine SELECT',
     'Pipeline SELECT',
     'PipelineStage SELECT',
     'Plan INSERT',
@@ -510,6 +516,10 @@ it('crm_platform reaches only its tables and account information, never what a b
     'PlatformStep.attempts UPDATE',
     'PlatformStep.endedAt UPDATE',
     'PlatformStep.staffId UPDATE',
+    'Product SELECT',
+    'ProductCategory SELECT',
+    'ProductOption SELECT',
+    'ProductVariant SELECT',
     'PublicHoliday DELETE',
     'PublicHoliday INSERT',
     'PublicHoliday SELECT',
@@ -517,6 +527,10 @@ it('crm_platform reaches only its tables and account information, never what a b
     'PublicHoliday.nameEn UPDATE',
     'PublicHoliday.nameFa UPDATE',
     'PublicHoliday.updatedAt UPDATE',
+    'ShopSetting SELECT',
+    'StockHold SELECT',
+    'StockItem SELECT',
+    'StockMovement SELECT',
     'Subscription SELECT',
     'Subscription.endsAt UPDATE',
     'Subscription.planId UPDATE',
@@ -532,6 +546,8 @@ it('crm_platform reaches only its tables and account information, never what a b
     'SupportAccess SELECT',
     'SupportLog SELECT',
     'Task SELECT',
+    'TaxRate SELECT',
+    'Warehouse SELECT',
   ]);
   await rolledBack(platform, async () => {
     for (const table of [
@@ -558,6 +574,13 @@ it('crm_platform reaches only its tables and account information, never what a b
       'UserDevice',
       'Alert',
       'PhoneChange',
+      'Payment',
+      'Refund',
+      'Cart',
+      'CartLine',
+      'ProductImport',
+      'ProductImportRow',
+      'ProductImage',
     ]) {
       expect(await attempt(platform, `select from "${table}"`)).toEqual({ code: '42501' });
     }
@@ -587,6 +610,9 @@ it('crm_platform reaches only its tables and account information, never what a b
     ]) {
       expect(await attempt(platform, `select ${call}`)).toEqual({ code: '42501' });
     }
+    // The rows open only during a visit that the owner of the business has permitted.
+    for (const table of ['Order', 'Product', 'StockItem'])
+      expect(await attempt(platform, `select from "${table}"`), table).toEqual({ rows: 0 });
   });
 });
 
