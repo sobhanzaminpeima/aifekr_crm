@@ -36,6 +36,7 @@ export type {
 } from './generated/enums';
 export type {
   AccountsScope,
+  PublicClient,
   Actor,
   Database,
   EventRef,

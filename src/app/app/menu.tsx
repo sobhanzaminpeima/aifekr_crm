@@ -1,14 +1,17 @@
 import { isForPilot } from '@/lib/developer';
 import {
   CalendarCheck,
+  ChartColumn,
   Columns3,
   FileSignature,
   FileText,
   House,
+  ListChecks,
   Package,
   ReceiptText,
   ShoppingBag,
   UsersRound,
+  Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { NavGroup } from '@/components/shell/navigation';
@@ -30,6 +33,8 @@ export type MenuEntry = {
   action: Action;
   /** Is this module off, the entry is not there. */
   module?: ModuleName;
+  /** The page is only there in the pilot. True for everything in the group "main". */
+  isPilot?: boolean;
 };
 
 /** Each area has its own list beside its pages, in the order of the menu. */
@@ -95,6 +100,28 @@ const ENTRIES: readonly MenuEntry[] = [
     action: 'contract.view',
     module: 'invoices',
   },
+  {
+    href: '/app/agents',
+    group: 'main',
+    label: (t) => t('agents.title'),
+    icon: <ListChecks aria-hidden />,
+    action: 'agent.view',
+  },
+  {
+    href: '/app/reports',
+    group: 'main',
+    label: (t) => t('reports.title'),
+    icon: <ChartColumn aria-hidden />,
+    // Everybody sees some report. The page offers only what each one may see.
+    action: 'customer.view',
+  },
+  {
+    href: '/app/automations',
+    group: 'main',
+    label: (t) => t('automation.title'),
+    icon: <Workflow aria-hidden />,
+    action: 'automation.edit',
+  },
   ...STAFF_MENU,
   ...SETTINGS_MENU,
   ...SUPPORT_MENU,
@@ -108,7 +135,10 @@ export function menuOf(
   entries = ENTRIES,
 ): NavGroup[] {
   const seen = entries.filter(
-    ({ action, module }) => allows(access, action) && (!module || modules.has(module)),
+    ({ action, module, group, isPilot }) =>
+      allows(access, action) &&
+      (!module || modules.has(module)) &&
+      ((group !== 'main' && !isPilot) || isForPilot()),
   );
   const groups = GROUPS.map((group) => ({
     label: t(`ui.nav.${group}`),
@@ -121,7 +151,7 @@ export function menuOf(
       items: [
         { href: '/app', label: t('ui.nav.today'), icon: <House aria-hidden /> },
         ...seen
-          .filter((entry) => entry.group === 'main' && isForPilot())
+          .filter((entry) => entry.group === 'main')
           .map(({ href, label, icon }) => ({ href, label: label(t), icon })),
       ],
     },

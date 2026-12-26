@@ -237,7 +237,7 @@ for (const theme of ['light', 'dark']) {
     }) => {
       await choose(context, baseURL, { theme });
       await page.setViewportSize(viewport);
-      for (const path of ['/', '/showcase', '/showcase/broken', '/no-such-page']) {
+      for (const path of ['/', '/pricing', '/showcase', '/showcase/broken', '/no-such-page']) {
         await page.goto(path);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

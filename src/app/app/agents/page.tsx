@@ -7,6 +7,8 @@ import { newToken } from '@/lib/accounts/token';
 import { getT } from '@/lib/i18n/server';
 import { allows, authorize } from '@/lib/access';
 import { dayIn, formatDay, formatTime } from '@/lib/time';
+import type { Translate } from '@/lib/i18n/translate';
+import { formatMoney, money, parseMoney, type MoneyResult } from '@/lib/money';
 import { formatNumber } from '@/lib/text/digits';
 import { contacts } from '@/lib/crm/contacts';
 import { agents, requests, tools } from '@/lib/agents/actions';
@@ -33,6 +35,8 @@ async function withOrders(s: TenantScope, rows: Awaited<ReturnType<typeof reques
   return all;
 }
 
+const amountText = (read: MoneyResult, t: Translate) =>
+  read.ok ? formatMoney(read.money, t) : t('agents.unknownState');
 const tabs = ['title', 'knowledge', 'control', 'runs', 'lead', 'setup'] as const;
 export default async function Agents({
   searchParams,
@@ -53,6 +57,7 @@ export default async function Agents({
       report: tab === 'lead' && access.role === 'owner' ? await briefing(s) : null,
       setup: tab === 'setup' && access.role === 'owner' && manage ? await setupView(s) : null,
       owner: access.role === 'owner',
+      sales: allows(access, 'deal.view'),
       manage,
       kb,
       businessId,
@@ -134,6 +139,13 @@ export default async function Agents({
               {t(`agents.${k}`)}
             </TextLink>
           ))}
+        {found.sales && <TextLink href="/app/agents/leads">{t('helpers.leads.title')}</TextLink>}
+        {found.owner && (
+          <>
+            <TextLink href="/app/agents/advice">{t('helpers.advice.title')}</TextLink>
+            <TextLink href="/app/agents/settings">{t('helpers.settings.title')}</TextLink>
+          </>
+        )}
       </nav>
       {tab === 'lead' && found.report && (
         <section className="grid gap-4">
@@ -279,9 +291,11 @@ export default async function Agents({
                 {p.tool === 'task' && <p>{time(new Date(p.dueAt))}</p>}
                 {p.tool === 'deal' && (
                   <p>
-                    {p.amount} {p.currency} · {p.pipelineId}
+                    {/* As somebody types it: toman in Iran. */}
+                    {amountText(parseMoney(p.amount, p.currency), t)}
                   </p>
                 )}
+                {p.tool === 'quote' && <p>{formatMoney(money(BigInt(p.amount), p.currency), t)}</p>}
                 {row.order && (
                   <div className="grid gap-1">
                     {row.order.lines.map((line) => (

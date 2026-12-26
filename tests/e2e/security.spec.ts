@@ -3,7 +3,7 @@ import { messagesOf } from '../../src/messages';
 import { DESKTOP, PHONE } from './support';
 
 const { showcase, ui, home } = messagesOf.fa;
-const PAGES = ['/', '/showcase', '/showcase/broken', '/no-such-page'];
+const PAGES = ['/', '/pricing', '/showcase', '/showcase/broken', '/no-such-page'];
 
 /** Everything that the policy of the page has refused, also inside a page that is gone by now. */
 function refusedBy(page: Page): string[] {
@@ -111,7 +111,7 @@ test('the policy refuses nothing that the pages need, with every popup open', as
   await expect(page.getByText(overlays.problemText)).toBeVisible();
 
   await page.setViewportSize(PHONE);
-  await page.goto('/');
+  await page.goto('/showcase');
   await page.getByRole('button', { name: ui.nav.more }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(refused).toEqual([]);

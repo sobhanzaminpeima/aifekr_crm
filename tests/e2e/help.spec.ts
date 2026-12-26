@@ -45,7 +45,7 @@ test('the help and the legal drafts read well on a phone and a desktop', async (
   page,
   context,
 }) => {
-  const pages = ['help', 'help/start', 'help/telegram', 'help/staff', 'help/approvals'];
+  const pages = ['help', 'help/start', 'help/telegram', 'help/staff', 'help/approvals', 'help/api'];
   for (const path of [...pages, 'privacy', 'terms', 'status', 'signin'])
     for (const theme of ['light', 'dark'])
       for (const width of [360, 1440]) {

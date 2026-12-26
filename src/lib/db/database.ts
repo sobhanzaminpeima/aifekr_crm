@@ -96,6 +96,8 @@ export type AccountsClient = Pick<
   Prisma.TransactionClient,
   (typeof SIGN_IN_TABLES)[number] | 'platformAuditLog' | '$queryRaw'
 >;
+export type PublicClient = Pick<Prisma.TransactionClient, 'plan' | 'saleItem' | '$queryRaw'>;
+
 export type AccountsScope = Readonly<{
   tx: AccountsClient;
   /** Finds the person with this number, or adds one. Only after the code was right. */
@@ -218,6 +220,15 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
       return inContext({ tenantId: '', userId: uuid.parse(userId) }, async (tx) => {
         await tx.$executeRaw`set transaction read only`;
         return fn({ membership: tx.membership });
+      });
+    },
+
+    /** For the public pages: what we sell and what we promise. No business and no person. */
+    async withPublic<T>(fn: (client: PublicClient) => Promise<T>): Promise<T> {
+      return inContext({ tenantId: '', userId: '' }, async (tx) => {
+        await tx.$executeRaw`set transaction read only`;
+        const { plan, saleItem } = tx;
+        return fn({ plan, saleItem, $queryRaw: tx.$queryRaw.bind(tx) });
       });
     },
 

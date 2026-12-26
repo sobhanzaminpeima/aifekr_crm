@@ -1,10 +1,13 @@
 export { agents } from './agents';
+export { automation } from './automation';
 import type * as fa from '../fa';
 import type { Shape } from '../shape';
 
 import { ui } from './ui';
 
+export { connect } from './connect';
 export { crm } from './crm';
+export { helpers } from './helpers';
 export { help } from './help';
 export { invoice } from './invoice';
 export { billing } from './billing';
@@ -18,10 +21,12 @@ export { platformBusiness } from './platform-business';
 export { platformMoney } from './platform-money';
 export { platformPeople } from './platform-people';
 export { platformSupport } from './platform-support';
+export { reports } from './reports';
 export { security } from './security';
 export { shopBot } from './shop';
 export { shop } from './shop-pages';
 export { showcase } from './showcase';
+export { site } from './site';
 export { staff } from './staff';
 export { support } from './support';
 export { person, roles, signin } from './signin';
@@ -33,8 +38,11 @@ export const app = {
 } as const satisfies Shape<typeof fa.app>;
 
 export const home = {
-  heading: 'We are still building this',
-  text: 'You cannot add customers or orders yet. Each part appears in the menu when it is ready.',
+  heading: 'A digital sales team for your business',
+  text: 'Assistants prepare the answers, the follow-ups, the orders and the invoices. You only decide.',
+  soon: 'The parts for daily work are not open yet',
+  soonText:
+    'Your account and your business are ready. Each part appears in the menu when it opens.',
 } as const satisfies Shape<typeof fa.home>;
 
 export const notFound = {

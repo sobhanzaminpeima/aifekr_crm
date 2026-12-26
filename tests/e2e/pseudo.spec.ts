@@ -26,7 +26,10 @@ function look(known: string[]) {
     const text = node.textContent!.trim();
     if (!text || element.closest('script, style, noscript, template')) continue;
     // A time and a code or phone number are data.
-    if (!element.closest('time, bdi') && strange(text)) problems.push(`hard-coded: ${text}`);
+    // A text around a bold name has its two marks in two pieces, so then its whole line is read.
+    const isPiece = /[⟦⟧]/.test(text) && !strange(element.textContent!);
+    if (!element.closest('time, bdi') && strange(text) && !isPiece)
+      problems.push(`hard-coded: ${text}`);
     if (!visible(element) || element.closest('option')) continue;
     const range = document.createRange();
     range.selectNodeContents(node);

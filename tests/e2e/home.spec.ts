@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { messagesOf } from '../../src/messages';
-import { choose, DESKTOP, expectNoSideScroll, PHONE } from './support';
+import { choose, DESKTOP, expectAccessible, expectNoSideScroll, PHONE } from './support';
 
 const { fa, en } = messagesOf;
 
@@ -43,13 +43,12 @@ test('home is Persian, right-to-left, asks no outside host and uses our own font
 for (const [name, viewport] of Object.entries({ PHONE, DESKTOP })) {
   test(`the shell fits and every link of it works: ${name}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await page.goto('/');
+    await page.goto('/showcase');
     await expectNoSideScroll(page);
     await expect(page.getByRole('navigation', { name: fa.ui.nav.main })).toHaveCount(1);
-    await expect(page.getByRole('link', { name: fa.ui.nav.today })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(
+      page.getByRole('navigation').getByRole('link', { name: fa.ui.nav.today }),
+    ).toHaveAttribute('aria-current', 'page');
     const links = await page
       .getByRole('link')
       .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
@@ -100,25 +99,62 @@ test('light stays the default on a device that prefers dark', async ({ page }) =
 
 test('the language can be changed on a phone and turns the page around', async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto('/');
+  await page.goto('/showcase');
   await page.getByRole('button', { name: fa.ui.nav.more }).click();
   await page.getByRole('dialog').getByText(fa.ui.language.en).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.showcase.title);
+  await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(en.home.heading);
+  await page.getByText(en.ui.language.fa).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(fa.home.heading);
 });
 
 test('the side menu collapses and stays collapsed', async ({ page }) => {
   await page.setViewportSize(DESKTOP);
-  await page.goto('/');
+  await page.goto('/showcase');
   await page.getByRole('button', { name: fa.ui.nav.collapse }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: fa.ui.nav.expand })).toHaveAttribute(
     'aria-expanded',
     'false',
   );
-  await expect(page.getByRole('link', { name: fa.ui.nav.today })).toBeVisible();
+  await expect(
+    page.getByRole('navigation').getByRole('link', { name: fa.ui.nav.today }),
+  ).toBeVisible();
+});
+
+test('a visitor tries the sample, finds the prices and can sign up', async ({ page }) => {
+  for (const viewport of [PHONE, DESKTOP]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    const links = await page
+      .getByRole('link')
+      .evaluateAll((all) => all.map((link) => (link as HTMLAnchorElement).href));
+    expect(links.length).toBeGreaterThan(5);
+    for (const link of new Set(links)) expect((await page.request.get(link)).status()).toBe(200);
+
+    await page.getByRole('button', { name: fa.site.sample.yes, exact: true }).click();
+    await expect(page.getByText(fa.site.sample.done)).toBeVisible();
+    await expectAccessible(page);
+
+    await page.getByRole('link', { name: fa.site.nav.pricing }).first().click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(fa.site.pricing.title);
+    await expect(page.locator('main').getByText('تومان').first()).toBeVisible();
+    await expectNoSideScroll(page);
+    await expectAccessible(page);
+    await page.getByRole('link', { name: fa.site.pricing.international }).click();
+    const elsewhere = page.getByRole('link', { name: fa.site.pricing.international });
+    await expect(elsewhere).toHaveAttribute('aria-current', 'page');
+    // No price of one region stands in the list of the other.
+    await expect(page.locator('main').getByText(/[۰-۹] تومان/)).toHaveCount(0);
+    await page.goto('/');
+    await page.getByRole('link', { name: fa.site.start }).first().click();
+    await expect(page).toHaveURL('/signin');
+  }
 });
 
 test('an unknown address gives a Persian page with status 404', async ({

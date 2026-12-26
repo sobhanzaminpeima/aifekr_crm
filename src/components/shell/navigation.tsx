@@ -15,10 +15,7 @@ export type NavGroup = { label?: string; items: readonly NavItem[] };
 /** Places in the bar of a phone, besides «بیشتر». */
 export const IN_BAR = 4;
 
-/**
- * The places of the business area. An item is added here together with its page, never before it, so
- * every link works. DESIGN section 3 has the final list and its groups.
- */
+/** The one place of the showcase. The menu of a real business is in src/app/app/menu.tsx. */
 export const businessNavigation = (t: UiTranslate): readonly NavGroup[] => [
-  { items: [{ href: '/', label: t('ui.nav.today'), icon: <House aria-hidden /> }] },
+  { items: [{ href: '/showcase', label: t('ui.nav.today'), icon: <House aria-hidden /> }] },
 ];

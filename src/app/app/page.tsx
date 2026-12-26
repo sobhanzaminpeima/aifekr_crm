@@ -17,8 +17,8 @@ export default async function BusinessHomePage() {
     await requireMember();
     return (
       <div className="grid max-w-prose gap-3">
-        <h1 className="text-xl">{t('home.heading')}</h1>
-        <p className="text-secondary">{t('home.text')}</p>
+        <h1 className="text-xl">{t('home.soon')}</h1>
+        <p className="text-secondary">{t('home.soonText')}</p>
       </div>
     );
   }

@@ -1,7 +1,10 @@
 export { agents } from './agents';
+export { automation } from './automation';
 import { ui } from './ui';
 
+export { connect } from './connect';
 export { crm } from './crm';
+export { helpers } from './helpers';
 export { help } from './help';
 export { invoice } from './invoice';
 export { billing } from './billing';
@@ -15,10 +18,12 @@ export { platformBusiness } from './platform-business';
 export { platformMoney } from './platform-money';
 export { platformPeople } from './platform-people';
 export { platformSupport } from './platform-support';
+export { reports } from './reports';
 export { security } from './security';
 export { shopBot } from './shop';
 export { shop } from './shop-pages';
 export { showcase } from './showcase';
+export { site } from './site';
 export { staff } from './staff';
 export { support } from './support';
 export { person, roles, signin } from './signin';
@@ -30,8 +35,11 @@ export const app = {
 } as const;
 
 export const home = {
-  heading: 'این برنامه در حال ساخت است',
-  text: 'هنوز نمی‌توانید مشتری یا سفارش ثبت کنید. هر بخش بعد از آماده شدن، همین‌جا به منو اضافه می‌شود.',
+  heading: 'تیم دیجیتال فروش برای کسب‌وکار شما',
+  text: 'جواب مشتری، پیگیری، سفارش و فاکتور را دستیارها آماده می‌کنند. شما فقط تصمیم می‌گیرید.',
+  /** In /app of an installation where the parts for daily work are not open. */
+  soon: 'هنوز بخش‌های کار روزانه باز نشده‌اند',
+  soonText: 'حساب و کسب‌وکار شما آماده است. هر بخش که باز شود، همین‌جا به منو اضافه می‌شود.',
 } as const;
 
 export const notFound = {

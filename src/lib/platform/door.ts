@@ -28,6 +28,7 @@ export const PAGES: readonly string[] = [
   'invite',
   'pay',
   'preview',
+  'pricing',
   'privacy',
   'showcase',
   'signin',
