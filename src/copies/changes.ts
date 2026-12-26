@@ -8,12 +8,22 @@ import type { Store } from '@/lib/files/storage';
 import { needBase } from './base';
 import { nameOf } from './keep';
 import { ask, type Copies } from './settings';
-import { runProgram, seal } from './streams';
+import { seal } from './streams';
 
 // Every change of the database is in its log (WAL). This part receives the log as it is written and
 // takes each finished piece away, so a restore can go to any moment between two whole copies.
 
 const SLOT = 'crm_copies';
+/** 'none', 'new' for one that keeps nothing yet, or what the server says, such as 'reserved' or 'lost'. */
+export const slotState = (name: string) =>
+  `select coalesce((select coalesce(wal_status, 'new') from pg_replication_slots
+    where slot_name = '${name}'), 'none')`;
+/** It keeps every change from this moment on. pg_receivewal would begin only with its first connection. */
+export const makeSlot = (name: string) =>
+  `select slot_name from pg_create_physical_replication_slot('${name}', true)`;
+export const dropSlot = (name: string) => `select pg_drop_replication_slot('${name}')`;
+export const isSlotActive = (name: string) =>
+  `select coalesce((select active from pg_replication_slots where slot_name = '${name}'), false)`;
 /** A finished piece, or the small file that says how two time lines hang together. */
 const FINISHED = /^(?:[0-9A-F]{24}|[0-9A-F]{8}\.history)$/;
 
@@ -57,7 +67,6 @@ export function createChanges(copies: Copies, folder: string) {
   let waiting: Tick[] = [];
   let arrivedAt = Date.now();
 
-  const slot = ['--slot', SLOT];
   const stop = () => child?.kill('SIGINT');
   const isFull = async () => (await readdir(folder).catch(() => [])).length >= MAX_WAITING;
 
@@ -68,23 +77,22 @@ export function createChanges(copies: Copies, folder: string) {
    */
   async function prepare(): Promise<void> {
     await mkdir(folder, { recursive: true });
-    const state = await ask(
-      pg,
-      `select wal_status from pg_replication_slots where slot_name = '${SLOT}'`,
-    );
-    if (state !== '' && state !== 'lost') return;
+    const state = await ask(pg, slotState(SLOT));
+    if (!['none', 'new', 'lost'].includes(state)) return;
     // First the note, so that nobody forgets it when this ends in the middle.
     await needBase(vault);
     // The program goes on behind the last piece in the folder, and the server has not got that any more.
     await carry();
     for (const name of await readdir(folder)) await unlink(join(folder, name));
     waiting = [];
-    if (state === 'lost') {
+    if (state === 'lost')
       log.error('the database has given up the changes that were not fetched in time');
-      await runProgram('pg_receivewal', ['--drop-slot', ...slot], { env: pg });
-    }
-    await runProgram('pg_receivewal', ['--create-slot', ...slot], { env: pg });
+    if (state !== 'none') await ask(pg, dropSlot(SLOT));
+    await ask(pg, makeSlot(SLOT));
   }
+
+  /** The server sends its changes here at this moment. */
+  const isReceiving = async () => (await ask(pg, isSlotActive(SLOT))) === 't';
 
   async function receive(signal: AbortSignal) {
     for (let pause = 1000; !signal.aborted; pause = Math.min(pause * 2, 60_000)) {
@@ -95,7 +103,7 @@ export function createChanges(copies: Copies, folder: string) {
           await sleep(5000, undefined, { signal }).catch(() => undefined);
           continue;
         }
-        child = spawn('pg_receivewal', ['--directory', folder, '--no-loop', ...slot], {
+        child = spawn('pg_receivewal', ['--directory', folder, '--no-loop', '--slot', SLOT], {
           env: { PATH: process.env.PATH, NODE_ENV: 'production', ...pg },
           stdio: ['ignore', 'ignore', 'pipe'],
         });
@@ -155,5 +163,5 @@ export function createChanges(copies: Copies, folder: string) {
     if (!ok) log.error('the changes do not arrive in the storage of the copies');
   }
 
-  return { prepare, receive, carry, tick, stop };
+  return { prepare, receive, isReceiving, carry, tick, stop };
 }

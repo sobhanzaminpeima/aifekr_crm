@@ -133,7 +133,11 @@ async function run(copies: Copies, room: string, signal: AbortSignal) {
   signal.addEventListener('abort', changes.stop, { once: true });
   await checkServer(copies);
   await changes.prepare();
-  await isReady();
+  /** Only when the changes really arrive, so that a release notices when they do not. */
+  const showReady = async () => {
+    while (!(await changes.isReceiving())) await sleep(1000, undefined, { signal });
+    await isReady();
+  };
   /** Ends the program when another server has taken over. Then the check at the start refuses. */
   const watchServer = () =>
     checkServer(copies).catch((err: unknown) => {
@@ -154,6 +158,9 @@ async function run(copies: Copies, room: string, signal: AbortSignal) {
   };
   await Promise.all([
     changes.receive(signal),
+    showReady().catch((err: unknown) => {
+      if (!signal.aborted) throw err;
+    }),
     every(5000, signal, log, changes.carry),
     every(5 * MINUTE, signal, log, changes.tick),
     every(MINUTE, signal, log, watchServer),
