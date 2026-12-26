@@ -115,7 +115,8 @@ jobs:
           persist-credentials: false
       - run: docker build --target worker --tag aifekr-crm:worker .
       - run: docker build --target app --tag aifekr-crm:app .
-      # Both targets hold the same files, so one scan is enough.
+      - run: docker build --target copies --tag aifekr-crm:copies .
+      # The first two hold the same files, so one scan is enough for them. The third has more programs.
       - name: Known weaknesses in the image
         env:
           URL: https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz
@@ -125,3 +126,4 @@ jobs:
           echo "$SHA256  $RUNNER_TEMP/tool.tgz" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/tool.tgz" -C "$RUNNER_TEMP" grype
           "$RUNNER_TEMP/grype" aifekr-crm:app --only-fixed --fail-on high
+          "$RUNNER_TEMP/grype" aifekr-crm:copies --only-fixed --fail-on high

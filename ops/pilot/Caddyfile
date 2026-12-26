@@ -1,0 +1,57 @@
+{
+	admin off
+	skip_install_trust
+	persist_config off
+	servers {
+		{$CRM_PROXY_OPTION}
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 2m
+		}
+	}
+}
+
+# Only for the health check of this container.
+http://127.0.0.1:2000 {
+	respond "ok"
+}
+
+# The certificate comes by itself: from Let's Encrypt for a public name, from an authority of its own
+# for localhost.
+{$CRM_APP_URL} {
+	# The application has its own, smaller limits.
+	request_body {
+		max_size 2MB
+	}
+
+	header {
+		-Server
+		-Via
+		defer
+	}
+
+	reverse_proxy web1:3000 web2:3000 {
+		lb_policy least_conn
+		# While one is replaced: a request that no website has begun to answer goes to the other.
+		lb_try_duration 8s
+		lb_try_interval 100ms
+		fail_duration 5s
+		health_uri /api/health/live
+		health_interval 2s
+		health_timeout 3s
+	}
+
+	# No query, no cookies and no other headers: links with one-time tokens stay out of the log.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*" ""
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}

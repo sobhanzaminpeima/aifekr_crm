@@ -1,0 +1,238 @@
+# The whole platform on one server: HTTPS, two websites, the worker, the data, and the copies.
+# docs/RUNBOOK.md explains every step. The settings come from a file outside this folder, made by
+# setup.mjs. Only the proxy is open to the outside.
+name: ${CRM_PROJECT:-aifekr-pilot}
+
+x-limits: &limits
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  pids_limit: 256
+  logging: { driver: json-file, options: { max-size: 10m, max-file: '5' } }
+
+x-application: &application
+  CRM_APP_URL: ${CRM_APP_URL:?}
+  CRM_DATABASE_URL: postgresql://crm_app:${CRM_APP_PASSWORD:?}@postgres:5432/aifekr_crm
+  CRM_REDIS_URL: redis://:${CRM_REDIS_PASSWORD:?}@redis:6379
+  CRM_S3_ENDPOINT: ${CRM_S3_ENDPOINT:-http://storage:7070}
+  CRM_S3_REGION: ${CRM_S3_REGION:?}
+  CRM_S3_ACCESS_KEY: ${CRM_S3_ACCESS_KEY:?}
+  CRM_S3_SECRET_KEY: ${CRM_S3_SECRET_KEY:?}
+  CRM_MASTER_KEY: ${CRM_MASTER_KEY:?}
+  CRM_MASTER_KEYS_READONLY: ${CRM_MASTER_KEYS_READONLY:-}
+  CRM_ADMIN: ${CRM_ADMIN:-on}
+  CRM_ADMIN_DATABASE_URL: postgresql://crm_platform:${CRM_PLATFORM_PASSWORD:?}@postgres:5432/aifekr_crm
+  CRM_ADMIN_ADDRESSES: ${CRM_ADMIN_ADDRESSES:?}
+  CRM_PILOT: ${CRM_PILOT:-on}
+  CRM_ALERT_URL: ${CRM_ALERT_URL:-}
+  CRM_ALERT_SECRET: ${CRM_ALERT_SECRET:-}
+  CRM_SMS: ${CRM_SMS:-}
+  CRM_PROXY_HOPS: ${CRM_PROXY_HOPS:-1}
+  # More room for short-lived objects: a page makes many, and a quarter of the time went into
+  # collecting them.
+  NODE_OPTIONS: --max-old-space-size=320 --max-semi-space-size=48
+
+x-web: &web
+  <<: *limits
+  image: crm-app:${CRM_VERSION:?}
+  environment: *application
+  command: ['node', 'tools/next.mjs', 'start', '-H', '0.0.0.0', '-p', '3000']
+  tmpfs: ['/tmp', '/app/.next/cache']
+  # `outside`: the check of leaked passwords and the connected shops and channels.
+  networks: [front, data, outside]
+  stop_grace_period: 35s
+  mem_limit: 512m
+
+x-copies: &copies
+  <<: *limits
+  image: crm-copies:${CRM_VERSION:?}
+  tmpfs: ['/tmp']
+  networks: [data, vault, outside]
+  mem_limit: 384m
+
+x-copies-settings: &copies-settings
+  CRM_COPIES_DATABASE_URL: postgresql://crm_backup:${CRM_BACKUP_PASSWORD:?}@postgres:5432/aifekr_crm
+  CRM_COPIES_S3_ENDPOINT: ${CRM_COPIES_S3_ENDPOINT:?}
+  CRM_COPIES_S3_REGION: ${CRM_COPIES_S3_REGION:?}
+  CRM_COPIES_S3_BUCKET: ${CRM_COPIES_S3_BUCKET:?}
+  CRM_COPIES_S3_ACCESS_KEY: ${CRM_COPIES_S3_ACCESS_KEY:?}
+  CRM_COPIES_S3_SECRET_KEY: ${CRM_COPIES_S3_SECRET_KEY:?}
+  CRM_COPIES_RECIPIENT: ${CRM_COPIES_RECIPIENT:?}
+  CRM_COPIES_SCOPE: ${CRM_COPIES_SCOPE:-test}
+  CRM_S3_ENDPOINT: ${CRM_S3_ENDPOINT:-http://storage:7070}
+  CRM_S3_REGION: ${CRM_S3_REGION:?}
+  CRM_S3_ACCESS_KEY: ${CRM_S3_ACCESS_KEY:?}
+  CRM_S3_SECRET_KEY: ${CRM_S3_SECRET_KEY:?}
+
+services:
+  proxy:
+    <<: *limits
+    image: caddy:2.11.9-alpine
+    environment:
+      CRM_APP_URL: ${CRM_APP_URL:?}
+      # With another proxy in front, such as a protection against floods: the option trusted_proxies
+      # of Caddy with its networks, and CRM_PROXY_HOPS=2.
+      CRM_PROXY_OPTION: ${CRM_PROXY_OPTION:-}
+    ports:
+      - ${CRM_HTTPS_LISTEN:-443}:${CRM_HTTPS_PORT:-443}
+      - ${CRM_HTTP_LISTEN:-80}:80
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'proxy:/data', 'proxy-config:/config']
+    cap_add: [NET_BIND_SERVICE]
+    networks: [front, outside]
+    mem_limit: 128m
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2000/']
+      interval: 10s
+
+  # Two of the same, so that one can be replaced or fall over while the other answers.
+  web1: { <<: *web }
+  web2: { <<: *web }
+
+  worker:
+    <<: *limits
+    image: crm-worker:${CRM_VERSION:?}
+    environment: *application
+    command: ['node', 'dist/worker.js']
+    tmpfs: ['/tmp']
+    networks: [data, outside]
+    stop_grace_period: 40s
+    mem_limit: 512m
+
+  postgres:
+    <<: *limits
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_PASSWORD: ${CRM_POSTGRES_PASSWORD:?}
+      # Another folder after a restore, see docs/RUNBOOK.md.
+      PGDATA: ${CRM_PGDATA:-/var/lib/postgresql/18/docker}
+    command:
+      - postgres
+      - --shared_buffers=${CRM_PG_BUFFERS:-96MB}
+      - --max_connections=100
+      - --hba_file=/etc/crm/pg_hba.conf
+      # A piece of the log is closed after one minute at the latest, so the copies lag little behind.
+      - --archive_timeout=60
+      # When the copies stand still, the log must not fill the disk. Then a new whole copy is due.
+      - --max_slot_wal_keep_size=${CRM_PG_SLOT_LIMIT:-4GB}
+      - --log_min_duration_statement=1000
+      # Without this a slow statement would write the values of a customer into the log.
+      - --log_parameter_max_length=0
+      - --log_parameter_max_length_on_error=0
+    volumes: ['postgres:/var/lib/postgresql', './pg_hba.conf:/etc/crm/pg_hba.conf:ro']
+    tmpfs: ['/tmp', '/var/run/postgresql']
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    shm_size: 128m
+    networks: [data]
+    stop_grace_period: 60s
+    mem_limit: ${CRM_PG_MEMORY:-512m}
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  redis:
+    <<: *limits
+    image: redis:8.8.6-alpine
+    environment: { REDISCLI_AUTH: '${CRM_REDIS_PASSWORD:?}' }
+    # noeviction: a job queue must never lose keys silently.
+    command: >
+      sh -c 'exec redis-server --requirepass "$$REDISCLI_AUTH" --appendonly yes --dir /data
+      --maxmemory 96mb --maxmemory-policy noeviction'
+    volumes: ['redis:/data']
+    user: redis
+    networks: [data]
+    mem_limit: 160m
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli ping | grep -q PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # The files of the businesses. A provider's storage can take its place with CRM_S3_ENDPOINT.
+  storage:
+    <<: *limits
+    image: versity/versitygw:v1.12.0
+    environment:
+      ROOT_ACCESS_KEY: ${CRM_S3_ACCESS_KEY:?}
+      ROOT_SECRET_KEY: ${CRM_S3_SECRET_KEY:?}
+      VGW_REGION: ${CRM_S3_REGION:?}
+      VGW_PORT: ':7070'
+      VGW_HEALTH: /health
+    command: posix /data
+    volumes: ['storage:/data']
+    tmpfs: ['/tmp']
+    networks: [data]
+    mem_limit: 256m
+    healthcheck: &storage-health
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Copies everything into another storage without an end. It can write copies and not open them.
+  copies:
+    <<: *copies
+    environment: *copies-settings
+    command: ['node', 'dist/copies.js', 'run']
+    volumes: ['changes:/copies']
+    stop_grace_period: 60s
+
+  # Restores the newest copy every week in a place of its own. Only this part has the key.
+  checker:
+    <<: *copies
+    environment:
+      <<: *copies-settings
+      CRM_COPIES_KEY_FILE: /run/secrets/copies-key
+      CRM_MASTER_KEY: ${CRM_MASTER_KEY:?}
+      CRM_MASTER_KEYS_READONLY: ${CRM_MASTER_KEYS_READONLY:-}
+    command: ['node', 'dist/copies.js', 'test']
+    volumes: ['checks:/copies']
+    secrets: [copies-key]
+    stop_grace_period: 30s
+    mem_limit: 512m
+
+  # Not a service: lays out the database of an empty server from the copies. `release.mjs … restore`.
+  restorer:
+    <<: *copies
+    profiles: [tools]
+    environment:
+      <<: *copies-settings
+      CRM_COPIES_KEY_FILE: /run/secrets/copies-key
+      TMPDIR: /tmp
+    # The user of the database, because the files will be its own.
+    user: '70:70'
+    volumes: ['postgres:/var/lib/postgresql']
+    secrets: [copies-key]
+
+  # Not a service: `docker compose run --rm tools <command>` changes the database of this version.
+  tools:
+    profiles: [tools]
+    image: crm-build:${CRM_VERSION:?}
+    environment:
+      <<: *application
+      CRM_DATABASE_ADMIN_URL: postgresql://postgres:${CRM_POSTGRES_PASSWORD:?}@postgres:5432/postgres
+      CRM_DATABASE_OWNER_URL: postgresql://crm_owner:${CRM_OWNER_PASSWORD:?}@postgres:5432/aifekr_crm
+      CRM_DATABASE_PLATFORM_URL: postgresql://crm_platform:${CRM_PLATFORM_PASSWORD:?}@postgres:5432/aifekr_crm
+      CRM_COPIES_DATABASE_URL: postgresql://crm_backup:${CRM_BACKUP_PASSWORD:?}@postgres:5432/aifekr_crm
+    networks: [data]
+
+secrets:
+  copies-key: { file: '${CRM_COPIES_KEY_PATH:?}' }
+
+networks:
+  # `internal`: no way to the outside and none from there.
+  front: { internal: true }
+  data: { internal: true }
+  vault: { internal: true }
+  outside:
+
+volumes:
+  proxy:
+  proxy-config:
+  postgres:
+  redis:
+  storage:
+  changes:
+  checks:

@@ -1,0 +1,40 @@
+# Only for a rehearsal on a developer's computer, on top of compose.yaml. The codes of the sign-in go
+# into the log, the storage of the copies stands on the same computer, and the second way of the alerts
+# ends in a program that only writes them down. Never on a server.
+x-local: &local
+  CRM_SMS: log
+  CRM_ALLOW_EXAMPLE_KEY: 'yes'
+  # The program that makes the load plays a proxy in front, so that each visitor has an address.
+  CRM_PROXY_HOPS: '2'
+
+services:
+  proxy:
+    environment: { CRM_PROXY_OPTION: 'trusted_proxies static private_ranges' }
+  web1: { environment: *local }
+  web2: { environment: *local }
+  worker: { environment: *local }
+
+  vault:
+    image: versity/versitygw:v1.12.0
+    environment:
+      ROOT_ACCESS_KEY: ${CRM_COPIES_S3_ACCESS_KEY:?}
+      ROOT_SECRET_KEY: ${CRM_COPIES_S3_SECRET_KEY:?}
+      VGW_REGION: ${CRM_COPIES_S3_REGION:?}
+      VGW_PORT: ':7070'
+      VGW_HEALTH: /health
+    command: posix /data
+    volumes: ['vault:/data']
+    networks: [vault]
+    mem_limit: 256m
+
+  # An address on "this computer" is this container for the worker, so the receiver shares its network.
+  receiver:
+    image: node:24.24.0-alpine
+    network_mode: service:worker
+    environment: { CRM_ALERT_SECRET: '${CRM_ALERT_SECRET:?}' }
+    command: ['node', '/receiver.mjs']
+    volumes: ['./receiver.mjs:/receiver.mjs:ro']
+    mem_limit: 64m
+
+volumes:
+  vault:

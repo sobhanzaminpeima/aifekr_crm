@@ -79,7 +79,7 @@ export default defineConfig([
   {
     // Business data is reached only through withTenant() of "@/lib/db".
     files: ['**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}'],
-    ignores: ['src/lib/db/**', 'tests/**', 'tools/**', '*.config.*'],
+    ignores: ['src/lib/db/**', 'tests/**', 'tools/**', 'ops/**', '*.config.*'],
     rules: {
       'no-restricted-imports': [
         'error',
