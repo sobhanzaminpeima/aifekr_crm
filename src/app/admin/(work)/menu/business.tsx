@@ -11,6 +11,7 @@ import {
   ListChecks,
   Megaphone,
   MessagesSquare,
+  Newspaper,
   Scale,
   Settings,
   UserRound,
@@ -116,6 +117,13 @@ export const BUSINESS_MENU: readonly AdminEntry[] = [
     icon: <HeartPulse aria-hidden />,
     group: 'customers',
     action: 'retention.view',
+  },
+  {
+    href: '/admin/adviser',
+    label: (t) => t('platformAdviser.brief'),
+    icon: <Newspaper aria-hidden />,
+    group: 'platform',
+    action: 'adviser.view',
   },
   {
     href: '/admin/erasures',

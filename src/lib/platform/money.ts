@@ -215,6 +215,8 @@ export async function readMoney(scope: PlatformScope) {
             : 'needed';
       return { ...row, step };
     }),
+    /** Of all businesses, also of those that the list does not show. */
+    aiCost: costs.reduce((total, { cost }) => total + cost, 0n),
     costs: costs
       .map((row) => {
         // The assistants are paid in rials, see docs/DECISIONS.md. Another currency has no margin.
