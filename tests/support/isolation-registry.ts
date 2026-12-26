@@ -81,6 +81,29 @@ export const SUPPORT: Record<string, string> = {
   Deal: 'open',
   DealHistory: 'open',
   Task: 'open',
+  ProductCategory: 'open',
+  TaxRate: 'open',
+  Product: 'open',
+  ProductOption: 'open',
+  ProductVariant: 'open',
+  Discount: 'open',
+  Warehouse: 'open',
+  StockItem: 'open',
+  StockMovement: 'open',
+  StockHold: 'open',
+  ShopSetting: 'open',
+  Order: 'open',
+  OrderLine: 'open',
+  OrderEvent: 'open',
+  OrderReturn: 'open',
+  OrderReturnLine: 'open',
+  ProductImage: 'Files stay locked. No support downloads.',
+  Cart: 'Belongs to a private conversation.',
+  CartLine: 'Belongs to a private conversation.',
+  Payment: 'Payment references and links.',
+  Refund: 'What a person gave back to a buyer.',
+  ProductImport: 'Private upload history and column mappings belong to the operator.',
+  ProductImportRow: 'An import can contain rejected private data, hidden from support.',
   ChannelConnection: 'Private inbox data.',
   ChannelReceipt: 'Private inbox data.',
   Conversation: 'Private inbox data.',
@@ -402,6 +425,111 @@ export const FIXTURES: Record<string, Fixture> = {
     c.query(
       `insert into "Task" ("businessId","branchId","contactId","ownerId","title","dueAt") values ($1,$1,$1,$2,'Test',now())`,
       [b, u],
+    ),
+  ProductCategory: (c, b) =>
+    c.query(`insert into "ProductCategory" ("businessId",id,name) values ($1,$1,'Test')`, [b]),
+  TaxRate: (c, b) =>
+    c.query(`insert into "TaxRate" ("businessId",id,name,rate) values ($1,$1,'Test',1000)`, [b]),
+  Product: (c, b) =>
+    c.query(
+      `insert into "Product" ("businessId",id,name,"searchName",currency) values ($1,$1,'Test','test','IRR')`,
+      [b],
+    ),
+  ProductOption: (c, b) =>
+    c.query(
+      `insert into "ProductOption" ("businessId",id,"productId",position,name,"values") values ($1,$1,$1,0,'Test','{a}')`,
+      [b],
+    ),
+  ProductVariant: (c, b) =>
+    c.query(
+      `insert into "ProductVariant" ("businessId",id,"productId",key,sku,price) values ($1,$1,$1,'a','T-1',1000)`,
+      [b],
+    ),
+  ProductImage: (c, b, u) =>
+    c.query(
+      `insert into "ProductImage" ("businessId",id,"productId","actorId",name,size,digest) values ($1,$1,$1,$2,'test.png',20,repeat('a',64))`,
+      [b, u],
+    ),
+  Discount: (c, b) =>
+    c.query(
+      `insert into "Discount" ("businessId",id,title,kind,value,currency) values ($1,$1,'Test','amount',1000,'IRR')`,
+      [b],
+    ),
+  Warehouse: (c, b) =>
+    c.query(`insert into "Warehouse" ("businessId",id,"branchId",name) values ($1,$1,$1,'Test')`, [
+      b,
+    ]),
+  StockItem: (c, b) =>
+    c.query(
+      `insert into "StockItem" ("businessId",id,"warehouseId","variantId") values ($1,$1,$1,$1)`,
+      [b],
+    ),
+  StockMovement: (c, b) =>
+    c.query(
+      `insert into "StockMovement" ("businessId",id,"warehouseId","variantId",kind,quantity,"unitCost","onHand","averageCost",key,"actorType","actorId") values ($1,$1,$1,$1,'receive',1,1,1,1,'test','system','test')`,
+      [b],
+    ),
+  StockHold: (c, b) =>
+    c.query(
+      `insert into "StockHold" ("businessId",id,"warehouseId","variantId","lineId",quantity) values ($1,$1,$1,$1,$1,1)`,
+      [b],
+    ),
+  ShopSetting: (c, b) =>
+    c.query(`insert into "ShopSetting" ("businessId",currency) values ($1,'IRR')`, [b]),
+  Cart: (c, b) =>
+    c.query(
+      `insert into "Cart" ("businessId",id,"conversationId",channel,currency) values ($1,$1,$1,'telegram','IRR')`,
+      [b],
+    ),
+  CartLine: (c, b) =>
+    c.query(
+      `insert into "CartLine" ("businessId",id,"cartId","variantId",quantity,"seenPrice") values ($1,$1,$1,$1,1,1)`,
+      [b],
+    ),
+  Order: (c, b, u) =>
+    c.query(
+      `insert into "Order" ("businessId",id,"branchId","ownerId",number,"trackingCode",channel,status,currency,subtotal,"discountTotal","taxTotal",shipping,total) values ($1,$1,$1,$2,1001,'TEST','manual','draft','IRR',1000,0,0,0,1000)`,
+      [b, u],
+    ),
+  OrderLine: (c, b) =>
+    c.query(
+      `insert into "OrderLine" ("businessId",id,"orderId","variantId",position,title,sku,quantity,"unitPrice",discount,"taxRate","taxIncluded",tax,total) values ($1,$1,$1,$1,0,'Test','T-1',1,1000,0,0,false,0,1000)`,
+      [b],
+    ),
+  OrderEvent: (c, b) =>
+    c.query(
+      `insert into "OrderEvent" ("businessId",id,"orderId",kind,"actorType","actorId") values ($1,$1,$1,'created','system','test')`,
+      [b],
+    ),
+  OrderReturn: (c, b) =>
+    c.query(
+      `insert into "OrderReturn" ("businessId",id,"orderId",key,reason,amount,restocked,"actorType","actorId") values ($1,$1,$1,'k','test',0,true,'system','test')`,
+      [b],
+    ),
+  OrderReturnLine: (c, b) =>
+    c.query(
+      `insert into "OrderReturnLine" ("businessId",id,"returnId","lineId",quantity,amount) values ($1,$1,$1,$1,1,0)`,
+      [b],
+    ),
+  Payment: (c, b) =>
+    c.query(
+      `insert into "Payment" ("businessId",id,"orderId",provider,method,status,amount,currency,"actorType","actorId") values ($1,$1,$1,'test','online','started',1000,'IRR','system','test')`,
+      [b],
+    ),
+  Refund: (c, b) =>
+    c.query(
+      `insert into "Refund" ("businessId",id,"orderId",key,amount,currency,method,note,"actorType","actorId") values ($1,$1,$1,'k',1,'IRR','cash','test','system','test')`,
+      [b],
+    ),
+  ProductImport: (c, b, u) =>
+    c.query(
+      `insert into "ProductImport" ("businessId",id,"actorId",mapping,headers,total) values ($1,$1,$2,'{}','{}',1)`,
+      [b, u],
+    ),
+  ProductImportRow: (c, b) =>
+    c.query(
+      `insert into "ProductImportRow" ("businessId","importId",row,data,original,problems) values ($1,$1,1,'{}','[]','[]')`,
+      [b],
     ),
   ContactIdentity: (client, businessId) =>
     client.query(

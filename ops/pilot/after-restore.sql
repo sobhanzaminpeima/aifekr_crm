@@ -18,6 +18,10 @@ UPDATE "OutboxEvent" SET "status" = 'pending', "attempts" = 0, "updatedAt" = now
 -- "Not known whether it arrived", with a button to send again.
 UPDATE "InboxMessage" SET "status" = 'unknown', "version" = "version" + 1, "updatedAt" = now()
   WHERE "direction" = 'out' AND "status" IN ('queued', 'sending');
+-- The buyer may have paid after the copy. Such an order must not end by itself and free its pieces:
+-- it stays until a person has looked at the payment provider.
+UPDATE "Order" SET "holdUntil" = NULL, "version" = "version" + 1, "updatedAt" = now()
+  WHERE "status" = 'waiting' AND "holdUntil" IS NOT NULL;
 -- The rule of the table wants a name. It is the one who began it.
 UPDATE "MassAction" SET "status" = 'stopped', "stoppedById" = "createdById", "endedAt" = now(),
     "updatedAt" = now()

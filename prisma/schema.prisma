@@ -24,43 +24,66 @@ enum BusinessStatus {
 
 /// The tenant. Its own id takes the place of businessId.
 model Business {
-  signals            BusinessSignal[]
-  copies             BusinessCopy[]
-  staffBotLinks      StaffBotLink[]
-  knowledgeEntrys    KnowledgeEntry[]
-  agentCredits       AgentCredit[]
-  agentRuns          AgentRun[]
-  agentRequests      AgentRequest[]
-  agentPolicys       AgentPolicy[]
-  channelConsents    ChannelConsent[]
-  inboxMessages      InboxMessage[]
-  conversations      Conversation[]
-  channelReceipts    ChannelReceipt[]
-  channelConnections ChannelConnection[]
-  recordKinds        RecordKind[]
-  customerEntries    CustomerEntry[]
-  entryViews         EntryView[]
-  customerFiles      CustomerFile[]
-  customerWatches    ContactWatch[]
-  customerImportRows ContactImportRow[]
-  customerImports    ContactImport[]
-  pipelineRows       Pipeline[]
-  pipelineStageRows  PipelineStage[]
-  dealRows           Deal[]
-  dealHistoryRows    DealHistory[]
-  taskRows           Task[]
-  contactActivities  ContactActivity[]
-  contacts           Contact[]
-  contactIdentities  ContactIdentity[]
-  id                 String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name               String
+  productCategoryRows  ProductCategory[]
+  taxRateRows          TaxRate[]
+  productRows          Product[]
+  productOptionRows    ProductOption[]
+  productVariantRows   ProductVariant[]
+  productImageRows     ProductImage[]
+  discountRows         Discount[]
+  warehouseRows        Warehouse[]
+  stockItemRows        StockItem[]
+  stockMovementRows    StockMovement[]
+  stockHoldRows        StockHold[]
+  shopSettingRows      ShopSetting[]
+  cartRows             Cart[]
+  cartLineRows         CartLine[]
+  orderRows            Order[]
+  orderLineRows        OrderLine[]
+  orderEventRows       OrderEvent[]
+  orderReturnRows      OrderReturn[]
+  orderReturnLineRows  OrderReturnLine[]
+  paymentRows          Payment[]
+  refundRows           Refund[]
+  productImportRows    ProductImport[]
+  productImportRowRows ProductImportRow[]
+  signals              BusinessSignal[]
+  copies               BusinessCopy[]
+  staffBotLinks        StaffBotLink[]
+  knowledgeEntrys      KnowledgeEntry[]
+  agentCredits         AgentCredit[]
+  agentRuns            AgentRun[]
+  agentRequests        AgentRequest[]
+  agentPolicys         AgentPolicy[]
+  channelConsents      ChannelConsent[]
+  inboxMessages        InboxMessage[]
+  conversations        Conversation[]
+  channelReceipts      ChannelReceipt[]
+  channelConnections   ChannelConnection[]
+  recordKinds          RecordKind[]
+  customerEntries      CustomerEntry[]
+  entryViews           EntryView[]
+  customerFiles        CustomerFile[]
+  customerWatches      ContactWatch[]
+  customerImportRows   ContactImportRow[]
+  customerImports      ContactImport[]
+  pipelineRows         Pipeline[]
+  pipelineStageRows    PipelineStage[]
+  dealRows             Deal[]
+  dealHistoryRows      DealHistory[]
+  taskRows             Task[]
+  contactActivities    ContactActivity[]
+  contacts             Contact[]
+  contactIdentities    ContactIdentity[]
+  id                   String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name                 String
   /// Fixed at creation. A trigger refuses a change.
-  region             Region
+  region               Region
   /// A name from src/lib/business/industries.ts. Empty for businesses from before the question.
-  industry           String?
-  status             BusinessStatus      @default(active)
-  createdAt          DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
+  industry             String?
+  status               BusinessStatus      @default(active)
+  createdAt            DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime            @default(now()) @updatedAt @db.Timestamptz(3)
 
   memberships     Membership[]
   auditLogs       AuditLog[]
@@ -145,6 +168,9 @@ enum RecordScope {
 /// branch manager has chosen branches, a seller has own records. A trigger keeps one active owner.
 /// Rows are added only by create_business() and accept_invitation().
 model Membership {
+  productImages      ProductImage[]
+  orders             Order[]
+  productImports     ProductImport[]
   staffBotLinks      StaffBotLink[]
   agentRuns          AgentRun[]
   agentRequests      AgentRequest[]
@@ -188,6 +214,8 @@ model Membership {
 }
 
 model Branch {
+  warehouses         Warehouse[]
+  orders             Order[]
   inboxVersion       Int                 @default(1)
   inboxHours         Json?
   conversations      Conversation[]
@@ -1298,6 +1326,7 @@ enum ContactKind {
 }
 
 model Contact {
+  orders             Order[]
   conversations      Conversation[]
   customerEntries    CustomerEntry[]
   customerFiles      CustomerFile[]
@@ -1659,6 +1688,8 @@ model ChannelConnection {
   tokenBox   String?
   origins    String[]         @default([])
   enabled    Boolean          @default(true)
+  /// This bot sells: the Telegram shop answers in it.
+  shopOn     Boolean          @default(false)
   branchId   String           @db.Uuid
   ownerId    String           @db.Uuid
   branch     Branch           @relation(fields: [businessId, branchId], references: [businessId, id], onUpdate: Restrict, onDelete: Restrict)
@@ -1689,6 +1720,8 @@ model ChannelReceipt {
 }
 
 model Conversation {
+  carts      Cart[]
+  orders     Order[]
   id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
   businessId String    @db.Uuid
   version    Int       @default(1)
@@ -1991,4 +2024,596 @@ model ErasureRequest {
   counts       Json?
 
   @@index([businessId, createdAt])
+}
+
+/// Groups of the shop, at most two deep.
+model ProductCategory {
+  products   Product[]
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  name     String
+  parentId String?           @db.Uuid
+  position Int               @default(0)
+  parent   ProductCategory?  @relation("CategoryTree", fields: [businessId, parentId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  children ProductCategory[] @relation("CategoryTree")
+
+  @@unique([businessId, id])
+  @@index([businessId, parentId, position])
+}
+
+/// "rate" is in hundredths of a percent: 1000 is 10%. "included": the price already holds the tax.
+model TaxRate {
+  products   Product[]
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  name     String
+  rate     Int
+  included Boolean @default(false)
+
+  @@unique([businessId, id])
+}
+
+/// status: draft, active or archived. An archived product stays for its orders.
+model Product {
+  options    ProductOption[]
+  variants   ProductVariant[]
+  images     ProductImage[]
+  id         String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String           @db.Uuid
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+  business   Business         @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int              @default(1)
+  updatedAt  DateTime         @default(now()) @updatedAt @db.Timestamptz(3)
+
+  name        String
+  searchName  String
+  description String           @default("")
+  status      String           @default("draft")
+  currency    String
+  trackStock  Boolean          @default(true)
+  categoryId  String?          @db.Uuid
+  category    ProductCategory? @relation(fields: [businessId, categoryId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  taxRateId   String?          @db.Uuid
+  taxRate     TaxRate?         @relation(fields: [businessId, taxRateId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@index([businessId, status, id])
+  @@index([businessId, categoryId, status, id])
+  @@index([businessId, taxRateId])
+}
+
+/// "values" in the order of the options of the product.
+model ProductOption {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  position  Int
+  name      String
+  values    String[]
+
+  @@unique([businessId, id])
+  @@unique([businessId, productId, position])
+}
+
+/// "key" is "values" for comparing, so one combination is there once. A variant is switched off, not deleted.
+model ProductVariant {
+  stock      StockItem[]
+  movements  StockMovement[]
+  holds      StockHold[]
+  cartLines  CartLine[]
+  orderLines OrderLine[]
+  importRows ProductImportRow[]
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String             @db.Uuid
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  business   Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int                @default(1)
+  updatedAt  DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+
+  productId String   @db.Uuid
+  product   Product  @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  position  Int      @default(0)
+  values    String[] @default([])
+  key       String
+  sku       String
+  barcode   String?
+  price     BigInt
+  compareAt BigInt?
+  cost      BigInt?
+  enabled   Boolean  @default(true)
+
+  @@unique([businessId, id])
+  @@unique([businessId, productId, key])
+  @@unique([businessId, sku])
+  @@unique([businessId, barcode])
+}
+
+/// Stays locked until a scanner has said that it is clean, like CustomerFile.
+model ProductImage {
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  productId String     @db.Uuid
+  product   Product    @relation(fields: [businessId, productId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  actorId   String     @db.Uuid
+  actor     Membership @relation(fields: [businessId, actorId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  size      Int
+  digest    String
+  received  Int        @default(0)
+  status    String     @default("uploading")
+  position  Int        @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, productId, digest])
+  @@index([businessId, actorId])
+}
+
+/// "value" is hundredths of a percent, or an amount. Without a code it counts by itself.
+model Discount {
+  orders     Order[]
+  id         String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String    @db.Uuid
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int       @default(1)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime? @db.Timestamptz(3)
+
+  title    String
+  code     String?
+  kind     String
+  value    BigInt
+  currency String
+  most     BigInt?
+  minOrder BigInt?
+  startsAt DateTime? @db.Timestamptz(3)
+  endsAt   DateTime? @db.Timestamptz(3)
+  uses     Int?
+  used     Int       @default(0)
+  enabled  Boolean   @default(true)
+
+  @@unique([businessId, id])
+  @@unique([businessId, code])
+}
+
+model Warehouse {
+  items      StockItem[]
+  movements  StockMovement[]
+  holds      StockHold[]
+  id         String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String          @db.Uuid
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  business   Business        @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int             @default(1)
+  updatedAt  DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?       @db.Timestamptz(3)
+
+  branchId  String  @db.Uuid
+  branch    Branch  @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  name      String
+  isDefault Boolean @default(false)
+
+  @@unique([businessId, id])
+  @@index([businessId, branchId])
+}
+
+/// What is there now, always equal to the last line of StockMovement. "held": promised to open orders.
+model StockItem {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  warehouseId String         @db.Uuid
+  warehouse   Warehouse      @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  onHand      Int            @default(0)
+  held        Int            @default(0)
+  averageCost BigInt         @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, warehouseId, variantId])
+  @@index([businessId, variantId])
+}
+
+/// Append-only. "key" lets every cause count once.
+model StockMovement {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  warehouseId String         @db.Uuid
+  warehouse   Warehouse      @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId     String?        @db.Uuid
+  order       Order?         @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind        String
+  quantity    Int
+  unitCost    BigInt
+  onHand      Int
+  averageCost BigInt
+  key         String
+  note        String?
+  actorType   ActorType
+  actorId     String
+
+  @@unique([businessId, id])
+  @@unique([businessId, key])
+  @@index([businessId, variantId, id])
+  @@index([businessId, warehouseId, id])
+  @@index([businessId, orderId])
+}
+
+/// state: held, taken (sold) or released.
+model StockHold {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  warehouseId String         @db.Uuid
+  warehouse   Warehouse      @relation(fields: [businessId, warehouseId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineId      String         @db.Uuid
+  line        OrderLine      @relation(fields: [businessId, lineId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  quantity    Int
+  state       String         @default("held")
+
+  @@unique([businessId, id])
+  @@unique([businessId, lineId, warehouseId])
+  @@index([businessId, variantId, state])
+  @@index([businessId, warehouseId])
+}
+
+/// One row for each business. "handLimit": the discount that a seller may give, in hundredths of a percent.
+model ShopSetting {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  currency         String
+  nextNumber       Int     @default(1001)
+  holdMinutes      Int     @default(30)
+  shippingFee      BigInt  @default(0)
+  freeShippingFrom BigInt?
+  handLimit        Int     @default(1000)
+  lowStock         Int     @default(3)
+  greeting         String  @default("")
+
+  @@unique([businessId])
+}
+
+/// "openKey" is the conversation or the person while the cart is open, so there is one at a time.
+model Cart {
+  lines      CartLine[]
+  id         String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String     @db.Uuid
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  business   Business   @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int        @default(1)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+
+  conversationId String?       @db.Uuid
+  conversation   Conversation? @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  orderId        String?       @db.Uuid
+  order          Order?        @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  openKey        String?
+  channel        String
+  currency       String
+  step           String        @default("menu")
+  draft          Json          @default("{}")
+  code           String?
+  shownTotal     BigInt?
+
+  @@unique([businessId, id])
+  @@unique([businessId, openKey])
+  @@index([businessId, conversationId])
+  @@index([businessId, orderId])
+}
+
+/// "seenPrice": the price that the buyer saw last.
+model CartLine {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  cartId    String         @db.Uuid
+  cart      Cart           @relation(fields: [businessId, cartId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  variantId String         @db.Uuid
+  variant   ProductVariant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  quantity  Int
+  seenPrice BigInt
+
+  @@unique([businessId, id])
+  @@unique([businessId, cartId, variantId])
+  @@index([businessId, variantId])
+}
+
+/// status: draft, waiting (for the payment), confirmed, sent, delivered or cancelled.
+model Order {
+  movements  StockMovement[]
+  carts      Cart[]
+  lines      OrderLine[]
+  events     OrderEvent[]
+  returns    OrderReturn[]
+  payments   Payment[]
+  refunds    Refund[]
+  id         String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String          @db.Uuid
+  createdAt  DateTime        @default(now()) @db.Timestamptz(3)
+  business   Business        @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int             @default(1)
+  updatedAt  DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  branchId       String        @db.Uuid
+  branch         Branch        @relation(fields: [businessId, branchId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  ownerId        String        @db.Uuid
+  owner          Membership    @relation(fields: [businessId, ownerId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  contactId      String?       @db.Uuid
+  contact        Contact?      @relation(fields: [businessId, contactId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  conversationId String?       @db.Uuid
+  conversation   Conversation? @relation(fields: [businessId, conversationId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  discountId     String?       @db.Uuid
+  discount       Discount?     @relation(fields: [businessId, discountId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  number         Int
+  trackingCode   String
+  channel        String
+  status         String
+  currency       String
+  name           String        @default("")
+  phone          String?
+  address        String        @default("")
+  postalCode     String?
+  note           String        @default("")
+  rule           Json?
+  subtotal       BigInt
+  discountTotal  BigInt
+  taxTotal       BigInt
+  shipping       BigInt
+  total          BigInt
+  paid           BigInt        @default(0)
+  refunded       BigInt        @default(0)
+  holdUntil      DateTime?     @db.Timestamptz(3)
+  confirmedAt    DateTime?     @db.Timestamptz(3)
+  sentAt         DateTime?     @db.Timestamptz(3)
+  deliveredAt    DateTime?     @db.Timestamptz(3)
+  cancelledAt    DateTime?     @db.Timestamptz(3)
+  cancelReason   String?
+  shipmentCode   String?
+
+  @@unique([businessId, id])
+  @@unique([businessId, number])
+  @@unique([businessId, trackingCode])
+  @@index([businessId, status, number])
+  @@index([businessId, ownerId, number])
+  @@index([businessId, branchId, number])
+  @@index([businessId, contactId, number])
+  @@index([businessId, conversationId, number])
+  @@index([businessId, discountId])
+  @@index([businessId, confirmedAt])
+}
+
+/// Names, price and cost as they were. "unitCost" is filled when the stock leaves.
+model OrderLine {
+  holds      StockHold[]
+  returns    OrderReturnLine[]
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String            @db.Uuid
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int               @default(1)
+  updatedAt  DateTime          @default(now()) @updatedAt @db.Timestamptz(3)
+
+  orderId     String         @db.Uuid
+  order       Order          @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  position    Int
+  title       String
+  sku         String
+  quantity    Int
+  unitPrice   BigInt
+  discount    BigInt
+  taxRate     Int
+  taxIncluded Boolean
+  tax         BigInt
+  total       BigInt
+  unitCost    BigInt?
+  returned    Int            @default(0)
+
+  @@unique([businessId, id])
+  @@unique([businessId, orderId, position])
+  @@index([businessId, variantId])
+}
+
+/// Append-only: what happened with an order, for its page and for the buyer.
+model OrderEvent {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  orderId   String    @db.Uuid
+  order     Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  kind      String
+  data      Json      @default("{}")
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@index([businessId, orderId, id])
+}
+
+/// Append-only. "amount": what the returned pieces were worth in the order.
+model OrderReturn {
+  lines      OrderReturnLine[]
+  id         String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String            @db.Uuid
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  business   Business          @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  orderId   String    @db.Uuid
+  order     Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  key       String
+  reason    String
+  amount    BigInt
+  restocked Boolean
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@unique([businessId, orderId, key])
+}
+
+model OrderReturnLine {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  returnId String      @db.Uuid
+  return   OrderReturn @relation(fields: [businessId, returnId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  lineId   String      @db.Uuid
+  line     OrderLine   @relation(fields: [businessId, lineId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  quantity Int
+  amount   BigInt
+
+  @@unique([businessId, id])
+  @@unique([businessId, returnId, lineId])
+  @@index([businessId, lineId])
+}
+
+/// status: started, verified or failed. "testState" is only for the test provider.
+model Payment {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int      @default(1)
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  orderId    String    @db.Uuid
+  order      Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  provider   String
+  method     String
+  status     String
+  amount     BigInt
+  currency   String
+  reference  String?
+  receipt    String?
+  tokenHash  String?
+  testState  String?
+  expiresAt  DateTime? @db.Timestamptz(3)
+  verifiedAt DateTime? @db.Timestamptz(3)
+  note       String?
+  actorType  ActorType
+  actorId    String
+
+  @@unique([businessId, id])
+  @@unique([businessId, provider, reference])
+  @@index([businessId, orderId, id])
+}
+
+/// Append-only: money that a person has given back. The program moves no money.
+model Refund {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  orderId   String    @db.Uuid
+  order     Order     @relation(fields: [businessId, orderId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  key       String
+  amount    BigInt
+  currency  String
+  method    String
+  note      String
+  actorType ActorType
+  actorId   String
+
+  @@unique([businessId, id])
+  @@unique([businessId, orderId, key])
+}
+
+model ProductImport {
+  rows       ProductImportRow[]
+  id         String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String             @db.Uuid
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  business   Business           @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  version    Int                @default(1)
+  updatedAt  DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+
+  actorId String     @db.Uuid
+  actor   Membership @relation(fields: [businessId, actorId], references: [businessId, userId], onDelete: Restrict, onUpdate: Restrict)
+  status  String     @default("preview")
+  mapping Json
+  headers String[]
+  total   Int
+  added   Int        @default(0)
+  changed Int        @default(0)
+  skipped Int        @default(0)
+
+  @@unique([businessId, id])
+  @@index([businessId, actorId, createdAt])
+}
+
+model ProductImportRow {
+  id         String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  businessId String   @db.Uuid
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  importId  String          @db.Uuid
+  batch     ProductImport   @relation(fields: [businessId, importId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+  row       Int
+  data      Json
+  problems  Json
+  original  Json
+  state     String          @default("ready")
+  variantId String?         @db.Uuid
+  variant   ProductVariant? @relation(fields: [businessId, variantId], references: [businessId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([businessId, id])
+  @@unique([businessId, importId, row])
+  @@index([businessId, importId, state, row])
+  @@index([businessId, variantId])
 }

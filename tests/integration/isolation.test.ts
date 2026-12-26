@@ -54,6 +54,14 @@ beforeAll(async () => {
       'RecordKind',
       'ChannelConnection',
       'Conversation',
+      'Product',
+      'ProductVariant',
+      'Warehouse',
+      'Order',
+      'OrderLine',
+      'OrderReturn',
+      'Cart',
+      'ProductImport',
     ];
     const isLate = ({ name }: TenantTable) =>
       first.includes(name) ? first.indexOf(name) : first.length;
