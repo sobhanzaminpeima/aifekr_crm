@@ -7,7 +7,8 @@ import { openPartnerDatabase, type PartnerDatabase } from '@/lib/db';
 import { messagesOf } from '@/messages';
 import { connect, urls } from '../support/database';
 import { newMember } from '../support/members';
-import { asPlatform, newClient, newReseller } from '../support/reseller';
+import { asPlatform, newClient, newReseller, type TestReseller } from '../support/reseller';
+import { choose, expectAccessible, expectNoSideScroll } from './support';
 
 // The domain of a reseller, asked as a browser asks it: with another name in the header "host". On it
 // nothing of ours and nothing of another reseller may be seen, whoever is signed in.
@@ -19,6 +20,7 @@ const OUR_NAME = /AI ?فکر|AI ?Fekr/i;
 let server: ChildProcess;
 let owner: Client;
 let partners: PartnerDatabase;
+let sunny: TestReseller;
 let theirs: { businessId: string; boss: string };
 let ours: { businessId: string; boss: string };
 
@@ -49,7 +51,7 @@ const ask = (
     sent.end();
   });
 
-async function session(userId: string, businessId: string) {
+async function session(userId: string, businessId: string | null) {
   const token = newToken();
   const { rows } = await owner.query(
     `insert into "Session" ("userId", "currentBusinessId", "expiresAt", "provedAt", "provedWith")
@@ -66,7 +68,8 @@ async function session(userId: string, businessId: string) {
 test.beforeAll(async () => {
   owner = await connect('owner');
   partners = openPartnerDatabase(urls.partner);
-  const [sunny, other] = [await newReseller(owner, partners), await newReseller(owner, partners)];
+  sunny = await newReseller(owner, partners);
+  const other = await newReseller(owner, partners);
   const brand = (id: string, name: string, domain: string, isProved: boolean) =>
     asPlatform(owner, () =>
       owner.query(
@@ -170,4 +173,86 @@ test('takes a form only from itself, and gets a certificate only when it is prov
   expect(await certificate('crm.sunny-site.ir')).toBe(200);
   expect(await certificate('waits.sunny-site.ir')).toBe(404);
   expect(await certificate('nobody.ir')).toBe(404);
+});
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440])
+    test(`the panel of a reseller at ${width} in ${theme}`, async ({ page, context }) => {
+      test.setTimeout(90_000);
+      const { userId, memberId } = sunny.people.owner;
+      const signIn = (await session(userId, null)).split('=') as [string, string];
+      const put = (name: string, value: string, path: string) =>
+        context.addCookies([
+          { name, value, path, domain: 'localhost', secure: true, httpOnly: true, sameSite: 'Lax' },
+        ]);
+      await put(signIn[0], signIn[1], '/');
+      await choose(context, APP, { theme });
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+
+      // Signed in, but not in the panel: only the way in.
+      await page.goto(`${APP}/partner`);
+      await expect(page).toHaveURL(/\/partner\/enter$/);
+      await expectAccessible(page);
+
+      const token = newToken();
+      await asPlatform(owner, () =>
+        owner.query(
+          `insert into "PartnerSession" ("memberId", "sessionId", "tokenHash", "expiresAt")
+           select $1, "sessionId", $2, now() + interval '1 hour' from "SessionToken" where "tokenHash" = $3`,
+          [memberId, hashToken(token), hashToken(signIn[1])],
+        ),
+      );
+      await put('__Secure-crm-partner', token, '/partner');
+      for (const path of [
+        '',
+        '/businesses/new',
+        `/businesses/${theirs.businessId}`,
+        '/money',
+        '/messages',
+        '/messages/new',
+        '/messages/many',
+        '/brand',
+        '/people',
+        '/terms',
+      ]) {
+        const answer = await page.goto(`${APP}/partner${path}`);
+        expect([path, answer?.status()]).toEqual([path, 200]);
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+        await expectNoSideScroll(page);
+        await expectAccessible(page);
+      }
+      // A business of ours cannot be told from one that does not exist.
+      const missing = messagesOf.fa.partner.problems.not_found;
+      const seen: string[] = [];
+      for (const id of [ours.businessId, crypto.randomUUID()]) {
+        await page.goto(`${APP}/partner/businesses/${id}`);
+        const main = page.getByRole('main');
+        await expect(main).toContainText(missing);
+        seen.push(await main.innerText());
+      }
+      expect(seen[0]).toBe(seen[1]);
+    });
+
+test('maintenance closes /app, /partner and the API, and leaves /admin and the messages open', async () => {
+  const cookie = await session(ours.boss, ours.businessId);
+  const host = `localhost:${PORT}`;
+  const set = (isOn: boolean) =>
+    owner.query(
+      `insert into "PlatformSetting" (name, value, "updatedById", "updatedAt")
+       values ('maintenance', $1, gen_random_uuid(), now())
+       on conflict (name) do update set value = excluded.value`,
+      [{ isOn, until: null }],
+    );
+  try {
+    await set(true);
+    expect((await ask('/app', { cookie, host })).to).toBe('/status');
+    expect((await ask('/app/customers/export', { cookie, host })).to).toContain('/status');
+    expect((await ask('/partner', { cookie, host })).to).toBe('/status');
+    expect((await ask('/api/v1/customers', { host })).status).toBe(503);
+    expect((await ask('/status', { host })).text).toContain(messagesOf.fa.agents.maintenance);
+    expect((await ask('/admin/signin', { host })).status).toBe(200);
+  } finally {
+    await set(false);
+  }
+  expect((await ask('/app', { cookie, host })).status).toBe(200);
 });
