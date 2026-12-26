@@ -7,7 +7,7 @@ import { staffAlertText } from '@/app/admin/(work)/me/alerts/text';
 import { isForDevelopers, isForPilot } from '@/lib/developer';
 import { createTranslate, type MessageKey } from '@/lib/i18n/translate';
 import { healthOf } from '@/lib/pilot/journeys';
-import { writeSheets } from '@/lib/pilot/sheets';
+import { createBook } from '@/lib/pilot/sheets';
 import { stateOf } from '@/lib/platform/operations/backups';
 import { INCIDENTS, problemsOf, signatureOf, type Seen } from '@/lib/platform/operations/watch';
 import { messagesOf } from '@/messages';
@@ -77,7 +77,7 @@ describe('what a person must know', () => {
       [{ backup: { ok: false, createdAt: now, reason: null } }, 'backup_failed'],
       [{ backup: { ok: false, createdAt: now, reason: 'small' } }, 'backup_small'],
       [{ wal: good(31 * 60_000) }, 'wal_late'],
-      [{ files: { ok: false, createdAt: now, reason: null } }, 'files_failed'],
+      [{ files: good(4 * HOUR) }, 'files_failed'],
       [{ drill: good(9 * DAY) }, 'drill_late'],
       [{ drill: { ok: false, createdAt: now, reason: null } }, 'drill_failed'],
     ];
@@ -86,8 +86,13 @@ describe('what a person must know', () => {
   });
   it('also when there was never a backup, once the watch has begun', () => {
     const never = { backup: null, wal: null, files: null, drill: null };
-    expect(keys(never)).toEqual(['backup_late', 'drill_late']);
-    expect(keys({ ...never, watchedSince: ago(HOUR) })).toEqual([]);
+    expect(keys(never)).toEqual(['backup_late', 'wal_late', 'files_failed', 'drill_late']);
+    expect(keys({ ...never, watchedSince: ago(20 * 60_000) })).toEqual([]);
+  });
+  it('is a copy that failed, however new its report is', () => {
+    const failed = { ok: false, createdAt: now, reason: null };
+    expect(keys({ files: failed })).toEqual(['files_failed']);
+    expect(keys({ wal: failed })).toEqual(['wal_late']);
   });
   it('has a text for each, and a general one for a name of a newer version', () => {
     const general = staffAlertText(t, 'of_a_newer_version', {});
@@ -138,14 +143,25 @@ describe('the sheets of an export', () => {
     const rows = [
       { id: 1, text: '=HYPERLINK("x")', other: '<&>"\u0001', none: null, on: true, list: ['a'] },
     ];
-    const book = writeSheets([
-      { name: 'one', rows },
-      { name: 'empty', rows: [] },
-    ]);
+    const pieces: Uint8Array[] = [];
+    const made = createBook((piece) => pieces.push(piece));
+    const one = made.sheet('one');
+    // Page by page, and a sheet can wait while another one is written.
+    const empty = made.sheet('empty');
+    one.add(rows);
+    one.add([{ ...rows[0]!, id: 2 }]);
+    one.add([]);
+    empty.add([]);
+    empty.end();
+    one.end();
+    await made.end();
+    const book = Buffer.concat(pieces);
     const files = unzipSync(book);
     const xml = new TextDecoder().decode(files['xl/worksheets/sheet1.xml']);
     expect(xml).not.toContain('<f>');
-    const [head, line] = await readSheet(Buffer.from(book), 'one');
+    const [head, line, second, ...more] = await readSheet(book, 'one');
+    expect(second![0]).toBe(2);
+    expect(more).toEqual([]);
     expect(head).toEqual(['id', 'text', 'other', 'none', 'on', 'list']);
     expect(line).toContain('=HYPERLINK("x")');
   });

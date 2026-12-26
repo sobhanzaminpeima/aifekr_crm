@@ -4,7 +4,7 @@ import { authorize } from '@/lib/access';
 import { onlyAllowed, limitTo } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import { customerForWork } from '@/lib/crm/sales';
-import type { TenantScope } from '@/lib/db';
+import type { Need, TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { startWork } from '@/lib/staff/work';
 import { cleanLine } from '@/lib/text/normalize';
@@ -14,7 +14,7 @@ import type { Store } from './storage';
 export const CHUNK = 512 * 1024;
 const maxBytes = 20 * 1024 * 1024;
 export const digestOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-export type Transactions = <T>(run: (s: TenantScope) => Promise<T>) => Promise<T>;
+export type Transactions = <T>(run: (s: TenantScope) => Promise<T>, need?: Need) => Promise<T>;
 export type Scanner = (bytes: Uint8Array) => Promise<'clean' | 'blocked'>;
 const meta = z.strictObject({
   contactId: z.uuid(),

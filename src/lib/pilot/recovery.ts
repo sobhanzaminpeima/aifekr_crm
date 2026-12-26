@@ -216,7 +216,7 @@ export async function recover(s: TenantScope, proof: Proof, box: string, approva
 
 /** From a copy in the private storage of this business. */
 async function fromStore(run: Transactions, store: Store, id: string): Promise<Customers> {
-  const { tables } = await readCopy(run, store, id);
+  const tables = await readCopy(run, store, id, ['contact', 'contactIdentity']);
   const own = new Map<string, unknown[]>();
   for (const row of tables.contactIdentity ?? []) {
     const list = own.get(String(row.contactId)) ?? [];
@@ -250,10 +250,14 @@ export async function recoverCopy(
   await mayRestore(run, proof);
   const copy = await fromStore(run, store, id);
   const before = await makeCopy(run, store, 'before_restore');
-  const restored = await run(async (s) => {
-    await requireOwner(s, proof);
-    await authorize(s, 'customer.delete');
-    return apply(s, copy, approval);
-  });
+  // All of them or nobody, also when it takes longer than other work may.
+  const restored = await run(
+    async (s) => {
+      await requireOwner(s, proof);
+      await authorize(s, 'customer.delete');
+      return apply(s, copy, approval);
+    },
+    { isLong: true },
+  );
   return { before: before.id, restored };
 }

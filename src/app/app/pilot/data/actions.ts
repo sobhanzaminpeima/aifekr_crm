@@ -38,7 +38,8 @@ async function act(business: string, work: Work, isHeavy = true): Promise<FormRe
     const proof = requireProof(person);
     if (isHeavy) await spend(person.userId, 'backup');
     await work(
-      (fn) => withTenant({ businessId, actor: { type: 'user', id: person.userId } }, fn),
+      (fn, need) =>
+        withTenant({ businessId, actor: { type: 'user', id: person.userId } }, fn, need),
       proof,
     );
   } catch (error) {

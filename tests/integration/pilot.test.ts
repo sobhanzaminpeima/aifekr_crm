@@ -64,8 +64,8 @@ async function shop() {
   const boss = await newMember(owner, businessId, { role: 'owner' });
   const as =
     (id: string): Transactions =>
-    (fn) =>
-      db.withTenant({ businessId, actor: { type: 'user', id } }, fn);
+    (fn, need) =>
+      db.withTenant({ businessId, actor: { type: 'user', id } }, fn, need);
   const run = as(boss);
   const system: Transactions = (fn) =>
     db.withTenant({ businessId, actor: { type: 'system', id: 'worker' } }, fn);
@@ -189,7 +189,7 @@ describe('the copy of a business', () => {
       expect(after[key], key).toBe(before[key]);
     expect(await everything(b.run)).toEqual(neighbour);
     // The state from before is itself a copy that can be read.
-    expect((await readCopy(a.run, store, done.before)).tables.contact).toHaveLength(2);
+    expect((await readCopy(a.run, store, done.before, ['contact'])).contact).toHaveLength(2);
     // The same approval does not work twice.
     await expect(recoverCopy(a.run, store, a.proof, copy.id, plan.digest)).rejects.toThrow(
       'crm.conflict',
@@ -199,7 +199,7 @@ describe('the copy of a business', () => {
   it('opens for nobody else, and not when a byte is damaged', async () => {
     const [a, b] = [await shop(), await shop()];
     const { id } = await makeCopy(a.system, store, 'daily');
-    await expect(readCopy(b.run, store, id)).rejects.toThrow('not_found');
+    await expect(readCopy(b.run, store, id, ['contact'])).rejects.toThrow('not_found');
     await expect(previewCopy(a.run, store, b.proof, id)).rejects.toThrow('proof.needed');
     const manager = await newMember(owner, a.businessId, { role: 'manager' });
     const own = requireProof({
@@ -214,7 +214,7 @@ describe('the copy of a business', () => {
     const bytes = await store.read(key);
     bytes[bytes.length - 5]! ^= 1;
     await store.write(key, bytes);
-    await expect(readCopy(a.run, store, id)).rejects.toThrow('copy.damaged');
+    await expect(readCopy(a.run, store, id, ['contact'])).rejects.toThrow('copy.damaged');
   });
 
   it('is made once a day by the plan, and goes when its time is over', async () => {
@@ -233,7 +233,7 @@ describe('the copy of a business', () => {
     );
     expect(await dropExpired(basic.system, store)).toBe(1);
     await expect(store.read(`${basic.businessId}/copies/${row!.id}`)).rejects.toThrow();
-    await expect(readCopy(basic.run, store, row!.id)).rejects.toThrow('not_found');
+    await expect(readCopy(basic.run, store, row!.id, ['contact'])).rejects.toThrow('not_found');
   });
 
   it('holds many customers, more than a file for the browser', async () => {
@@ -504,7 +504,8 @@ describe('the deletion for good', () => {
     );
     await a.run((s) => requestErasure(s, a.proof, name));
     const { id } = await a.run((s) => s.tx.erasureRequest.findFirstOrThrow());
-    const erase = (forGood: boolean) => eraseBusiness(owner, store, id, forGood);
+    const erase = (forGood: boolean, askedAgain = false) =>
+      eraseBusiness(owner, store, id, forGood, askedAgain);
     await expect(erase(true)).rejects.toThrow('The request is waiting');
 
     const staffId = await newStaff(owner, { role: 'owner' });
@@ -523,14 +524,20 @@ describe('the deletion for good', () => {
     await expect(erase(true)).rejects.toThrow('The waiting time is not over');
     await asOwner(a.businessId, async () => {
       await owner.query('alter table "ErasureRequest" disable trigger user');
-      await owner.query(`update "ErasureRequest" set "readyAt" = now() where "id" = $1`, [id]);
+      await owner.query(
+        `update "ErasureRequest" set "readyAt" = now(), "counts" = '{"restored": true}' where "id" = $1`,
+        [id],
+      );
       await owner.query('alter table "ErasureRequest" enable trigger user');
     });
+    // The mark of a restore: the owner may have taken the wish back since.
+    await expect(erase(true)).rejects.toThrow('from before a restore');
+    expect((await everything(a.run)).contacts).toHaveLength(2);
 
-    const plan = await erase(false);
+    const plan = await erase(false, true);
     expect(plan).toMatchObject({ businessId: a.businessId, files: 1, counts: { Contact: 2 } });
     expect((await everything(a.run)).contacts).toHaveLength(2);
-    await erase(true);
+    await erase(true, true);
     expect((await everything(a.run)).contacts).toEqual([]);
     expect(await a.run((s) => s.tx.business.count())).toBe(0);
     expect(await store.list(`${a.businessId}/`)).toEqual([]);

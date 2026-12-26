@@ -1,4 +1,4 @@
-import { strToU8, zipSync, type Zippable } from 'fflate';
+import { strToU8, Zip, ZipDeflate } from 'fflate';
 
 // A small writer for Excel files. Every cell is plain text or a number and never a formula, so
 // nothing that a customer wrote can run.
@@ -28,48 +28,90 @@ function cell(value: unknown): string {
   return `<c t="inlineStr"><is><t xml:space="preserve">${escape(text)}</t></is></c>`;
 }
 
-export type Sheet = { name: string; rows: readonly Record<string, unknown>[] };
+type Row = Record<string, unknown>;
 
-export function writeSheets(sheets: readonly Sheet[]): Uint8Array {
-  const files: Zippable = {};
-  const add = (path: string, xml: string) => (files[path] = strToU8(HEAD + xml));
-  sheets.forEach(({ rows }, index) => {
-    const names = [...new Set(rows.flatMap((row) => Object.keys(row)))];
-    const lines = [names, ...rows.slice(0, MAX_ROWS).map((row) => names.map((key) => row[key]))];
-    const body = lines.map((line) => `<row>${line.map(cell).join('')}</row>`).join('');
-    add(
-      `xl/worksheets/sheet${index + 1}.xml`,
-      `<worksheet xmlns="${MAIN}"><sheetData>${body}</sheetData></worksheet>`,
-    );
+/** A ZIP that gives its pieces as they come. After `zip.end()` the last ones come only with `whole`. */
+export function openZip(out: (piece: Uint8Array) => void) {
+  const zip = new Zip();
+  const whole = new Promise<void>((resolve, reject) => {
+    zip.ondata = (error, piece, isLast) => {
+      if (error) return reject(error);
+      out(piece);
+      if (isLast) resolve();
+    };
   });
-  const list = sheets.map(({ name }, i) => ({ name: escape(name).slice(0, 31), id: i + 1 }));
-  add(
-    'xl/workbook.xml',
-    `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${list
-      .map(({ name, id }) => `<sheet name="${name}" sheetId="${id}" r:id="rId${id}"/>`)
-      .join('')}</sheets></workbook>`,
-  );
-  add(
-    'xl/_rels/workbook.xml.rels',
-    `<Relationships xmlns="${PACKAGE}/relationships">${list
-      .map(
-        ({ id }) =>
-          `<Relationship Id="rId${id}" Type="${REL}/worksheet" Target="worksheets/sheet${id}.xml"/>`,
-      )
-      .join('')}</Relationships>`,
-  );
-  add(
-    '_rels/.rels',
-    `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-  );
-  add(
-    '[Content_Types].xml',
-    `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/>${list
-      .map(
-        ({ id }) =>
-          `<Override PartName="/xl/worksheets/sheet${id}.xml" ContentType="${TYPE}.worksheet+xml"/>`,
-      )
-      .join('')}</Types>`,
-  );
-  return zipSync(files);
+  return { zip, whole };
+}
+
+/**
+ * Writes a book piece by piece, so that a large business never stands in the memory as a whole. All
+ * rows of one sheet have the same columns, the ones of the first row.
+ */
+export function createBook(out: (piece: Uint8Array) => void) {
+  const { zip, whole } = openZip(out);
+  const names: string[] = [];
+  const open = (path: string, xml: string, last = false) => {
+    const file = new ZipDeflate(path);
+    zip.add(file);
+    file.push(strToU8(HEAD + xml), last);
+    return file;
+  };
+  return {
+    sheet(name: string) {
+      const path = `xl/worksheets/sheet${names.push(name)}.xml`;
+      const file = open(path, `<worksheet xmlns="${MAIN}"><sheetData>`);
+      let columns: string[] | undefined;
+      let count = 0;
+      const add = (lines: unknown[][]) =>
+        file.push(strToU8(lines.map((line) => `<row>${line.map(cell).join('')}</row>`).join('')));
+      return {
+        add(rows: readonly Row[]) {
+          if (!columns && rows[0]) add([(columns = Object.keys(rows[0]))]);
+          const kept = rows.slice(0, MAX_ROWS - count);
+          count += kept.length;
+          add(kept.map((row) => columns!.map((key) => row[key])));
+        },
+        end() {
+          file.push(strToU8('</sheetData></worksheet>'), true);
+        },
+      };
+    },
+    end(): Promise<void> {
+      const list = names.map((name, i) => ({ name: escape(name).slice(0, 31), id: i + 1 }));
+      open(
+        'xl/workbook.xml',
+        `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${list
+          .map(({ name, id }) => `<sheet name="${name}" sheetId="${id}" r:id="rId${id}"/>`)
+          .join('')}</sheets></workbook>`,
+        true,
+      );
+      open(
+        'xl/_rels/workbook.xml.rels',
+        `<Relationships xmlns="${PACKAGE}/relationships">${list
+          .map(
+            ({ id }) =>
+              `<Relationship Id="rId${id}" Type="${REL}/worksheet" Target="worksheets/sheet${id}.xml"/>`,
+          )
+          .join('')}</Relationships>`,
+        true,
+      );
+      open(
+        '_rels/.rels',
+        `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+        true,
+      );
+      open(
+        '[Content_Types].xml',
+        `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/>${list
+          .map(
+            ({ id }) =>
+              `<Override PartName="/xl/worksheets/sheet${id}.xml" ContentType="${TYPE}.worksheet+xml"/>`,
+          )
+          .join('')}</Types>`,
+        true,
+      );
+      zip.end();
+      return whole;
+    },
+  };
 }

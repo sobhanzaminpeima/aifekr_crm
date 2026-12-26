@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { gunzipSync, strToU8, zipSync, type Zippable } from 'fflate';
-import { gzipSync } from 'node:zlib';
+import { once } from 'node:events';
+import { createInterface } from 'node:readline';
+import { Readable } from 'node:stream';
+import { createGunzip, createGzip } from 'node:zlib';
+import { strToU8, ZipDeflate, ZipPassThrough } from 'fflate';
 import { z } from 'zod';
 import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
@@ -12,7 +15,7 @@ import type { Store } from '@/lib/files/storage';
 import { enqueue } from '@/lib/outbox';
 import { currentPlan } from '@/lib/plans/current';
 import { ownersOf } from './owners';
-import { writeSheets } from './sheets';
+import { createBook, openZip } from './sheets';
 import { COPIED } from './tables';
 
 const PAGE = 1000;
@@ -28,8 +31,11 @@ export const COPY_DAYS: Readonly<Record<string, number>> = {
   professional: 30,
   enterprise: 30,
 };
-/** Files of customers in one export. What is above it stays in the program and is listed. */
-const MAX_FILES_BYTES = 200 * 1024 * 1024;
+/**
+ * Files of customers in one export. What is above it stays in the program and is listed. The memory of
+ * a worker must hold them several times, so this is not large.
+ */
+const MAX_FILES_BYTES = 25 * 1024 * 1024;
 
 export type CopyKind = 'daily' | 'before_restore' | 'export';
 type Row = Record<string, unknown>;
@@ -39,57 +45,64 @@ type Reader = { findMany: (args: object) => Promise<Row[]> };
 export const EXPORT_TOPIC = 'pilot.export';
 export const exportInput = z.strictObject({ userId: z.uuid() });
 
-const contents = z.object({
-  format: z.literal('aifekr-crm.copy.v1'),
+// A copy is lines of JSON: first this one, then pages of the tables. So neither making nor reading one
+// needs a whole business in the memory, which all businesses share.
+const heading = z.object({
+  format: z.literal('aifekr-crm.copy.v2'),
   businessId: z.uuid(),
   takenAt: z.iso.datetime(),
-  tables: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))),
 });
-export type Contents = z.output<typeof contents>;
+type Page = { table: string; rows: Row[] };
+const pageSchema = z.object({
+  table: z.string(),
+  rows: z.array(z.record(z.string(), z.unknown())),
+});
 
 const keyOf = (businessId: string, id: string) => `${businessId}/copies/${id}`;
 const purposeOf = (id: string, kind: string) => `pilot.copy.v1:${kind}:${id}`;
 
 /**
- * Reads everything of one business, page by page, so that no transaction is long. Rows that change
- * meanwhile can be from slightly different moments; the restore compares versions for that reason.
+ * Reads everything of one business, page by page, so that no transaction is long and no copy large in
+ * the memory. Every table has at least one page, which may be empty. Rows that change meanwhile can be
+ * from slightly different moments; the restore compares versions for that reason.
  */
-async function readTables(run: Transactions, signal?: AbortSignal): Promise<Tables> {
-  const tables: Tables = {};
-  for (const [name, rule] of Object.entries(COPIED) as [keyof typeof COPIED, object][]) {
-    const { without = [], small } = rule as { without?: readonly string[]; small?: true };
-    const omit = Object.fromEntries(without.map((column) => [column, true]));
-    const read = (args: object) =>
-      run((s) => (s.tx[name] as unknown as Reader).findMany({ omit, ...args }));
-    const rows: Row[] = [];
-    if (small) rows.push(...(await read({})));
-    for (let last: string | undefined; !small;) {
-      signal?.throwIfAborted();
-      const page = await read({
-        ...(last && { where: { id: { gt: last } } }),
-        orderBy: { id: 'asc' },
-        take: PAGE,
-      });
-      rows.push(...page);
-      if (page.length < PAGE) break;
-      last = page.at(-1)!.id as string;
-    }
-    tables[name] = rows;
-  }
+async function* readPages(run: Transactions, signal?: AbortSignal): AsyncGenerator<Page> {
   // Names of the colleagues, so that the ids in the other tables can be read.
   const people = await run((s) =>
     s.tx.membership.findMany({ select: { userId: true, user: { select: { name: true } } } }),
   );
   const names = new Map(people.map(({ userId, user }) => [userId, user.name]));
-  for (const row of tables.membership ?? []) row.userName = names.get(row.userId as string) ?? null;
-  return tables;
+  for (const [table, rule] of Object.entries(COPIED) as [keyof typeof COPIED, object][]) {
+    const { without = [], small } = rule as { without?: readonly string[]; small?: true };
+    const omit = Object.fromEntries(without.map((column) => [column, true]));
+    const read = (args: object) =>
+      run((s) => (s.tx[table] as unknown as Reader).findMany({ omit, ...args }));
+    for (let last: string | undefined; ;) {
+      signal?.throwIfAborted();
+      const rows = small
+        ? await read({})
+        : await read({
+            ...(last && { where: { id: { gt: last } } }),
+            orderBy: { id: 'asc' },
+            take: PAGE,
+          });
+      if (table === 'membership')
+        for (const row of rows) row.userName = names.get(row.userId as string) ?? null;
+      yield { table, rows };
+      if (small || rows.length < PAGE) break;
+      last = rows.at(-1)!.id as string;
+    }
+  }
 }
 
 const toJson = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) => (typeof item === 'bigint' ? `${item}` : item));
 
-const countsOf = (tables: Tables) =>
-  Object.fromEntries(Object.entries(tables).map(([name, rows]) => [name, rows.length]));
+const headingOf = (run: Transactions) =>
+  run(async (s) => ({
+    businessId: s.businessId,
+    takenAt: (await databaseNow(s.tx)).toISOString(),
+  }));
 
 async function save(
   run: Transactions,
@@ -130,16 +143,6 @@ async function save(
   });
 }
 
-async function snapshot(run: Transactions, signal?: AbortSignal) {
-  const { businessId, takenAt } = await run(async (s) => ({
-    businessId: s.businessId,
-    takenAt: (await databaseNow(s.tx)).toISOString(),
-  }));
-  const tables = await readTables(run, signal);
-  const body: Contents = { format: 'aifekr-crm.copy.v1', businessId, takenAt, tables };
-  return { json: toJson(body), tables, counts: countsOf(tables) };
-}
-
 export async function makeCopy(
   run: Transactions,
   store: Store,
@@ -147,8 +150,21 @@ export async function makeCopy(
   keepMs = BEFORE_RESTORE_MS,
   signal?: AbortSignal,
 ) {
-  const { json, counts } = await snapshot(run, signal);
-  return save(run, store, kind, gzipSync(json), counts, keepMs);
+  const gzip = createGzip();
+  const pieces: Buffer[] = [];
+  gzip.on('data', (piece: Buffer) => pieces.push(piece));
+  const add = async (line: object) => {
+    if (!gzip.write(`${toJson(line)}\n`)) await once(gzip, 'drain');
+  };
+  const counts: Record<string, number> = {};
+  await add({ format: 'aifekr-crm.copy.v2', ...(await headingOf(run)) });
+  for await (const page of readPages(run, signal)) {
+    counts[page.table] = (counts[page.table] ?? 0) + page.rows.length;
+    await add(page);
+  }
+  gzip.end();
+  await once(gzip, 'end');
+  return save(run, store, kind, Buffer.concat(pieces), counts, keepMs);
 }
 
 /** The automatic copy, at most one within 20 hours. null: the plan has none, or it is there. */
@@ -206,12 +222,28 @@ async function openCopy(run: Transactions, store: Store, id: string, kinds: Copy
   return { row, body: new Uint8Array(Buffer.from(text, 'base64')) };
 }
 
-/** For a restore. The caller has checked who asks. */
-export async function readCopy(run: Transactions, store: Store, id: string): Promise<Contents> {
+/** Some tables of a copy, for a restore. The caller has checked who asks. */
+export async function readCopy(
+  run: Transactions,
+  store: Store,
+  id: string,
+  only: readonly (keyof typeof COPIED)[],
+): Promise<Tables> {
   const { row, body } = await openCopy(run, store, id, ['daily', 'before_restore']);
-  const copy = contents.parse(JSON.parse(Buffer.from(gunzipSync(body)).toString('utf8')));
-  if (copy.businessId !== row.businessId) throw new AppError('access.denied');
-  return copy;
+  const tables: Tables = Object.fromEntries(only.map((table) => [table, []]));
+  const lines = createInterface({ input: Readable.from([body]).pipe(createGunzip()) });
+  let isFirst = true;
+  for await (const line of lines) {
+    if (isFirst) {
+      if (heading.parse(JSON.parse(line)).businessId !== row.businessId)
+        throw new AppError('access.denied');
+      isFirst = false;
+    } else if (only.some((table) => line.startsWith(`{"table":"${table}",`))) {
+      const page = pageSchema.parse(JSON.parse(line));
+      tables[page.table]!.push(...page.rows);
+    }
+  }
+  return tables;
 }
 
 /** Asks for an export. The worker makes it; every owner hears of it at once. */
@@ -238,22 +270,43 @@ export async function makeExport(
   userId: string,
   signal?: AbortSignal,
 ) {
-  const { json, tables, counts } = await snapshot(run, signal);
-  const parts: Zippable = {
-    'data.json': strToU8(json),
-    'data.xlsx': [
-      writeSheets(
-        Object.entries(tables).map(([name, rows]) => ({
-          name,
-          rows: rows.map((row) => JSON.parse(toJson(row)) as Row),
-        })),
-      ),
-      { level: 0 },
-    ],
+  const pieces: Uint8Array[] = [];
+  const { zip, whole } = openZip((piece) => pieces.push(piece));
+  const open = <File extends ZipDeflate | ZipPassThrough>(file: File) => {
+    zip.add(file);
+    return file;
   };
+  // Both grow at the same time. The second one waits, already packed, for the end of the first.
+  const json = open(new ZipDeflate('data.json'));
+  const excel = open(new ZipPassThrough('data.xlsx'));
+  const book = createBook((piece) => excel.push(piece));
+
+  json.push(strToU8(`${toJson(await headingOf(run)).slice(0, -1)},"tables":{`));
+  const counts: Record<string, number> = {};
+  const files: Row[] = [];
+  let sheet: ReturnType<typeof book.sheet> | undefined;
+  for await (const { table, rows } of readPages(run, signal)) {
+    const isNew = !(table in counts);
+    if (isNew) {
+      if (sheet) json.push(strToU8('],'));
+      sheet?.end();
+      sheet = book.sheet(table);
+      json.push(strToU8(`"${table}":[`));
+    }
+    const text = rows.map(toJson);
+    if (rows.length > 0) json.push(strToU8((isNew ? '' : ',') + text.join(',')));
+    sheet!.add(text.map((row) => JSON.parse(row) as Row));
+    counts[table] = (counts[table] ?? 0) + rows.length;
+    if (table === 'customerFile') files.push(...rows);
+  }
+  sheet?.end();
+  await book.end();
+  excel.push(new Uint8Array(), true);
+  json.push(strToU8(']}}'), true);
+
   let total = 0;
   const missing: string[] = [];
-  for (const { id, businessId, status, size, digest, name } of tables.customerFile ?? []) {
+  for (const { id, businessId, status, size, digest, name } of files) {
     if (status !== 'clean') continue;
     signal?.throwIfAborted();
     if (total + Number(size) > MAX_FILES_BYTES) {
@@ -263,19 +316,22 @@ export async function makeExport(
     const bytes = await store.read(`${businessId}/${id}/approved`);
     if (digestOf(bytes) !== digest) missing.push(String(id));
     else {
-      parts[`files/${id}-${String(name).replace(/[/\\]/g, '_')}`] = [bytes, { level: 0 }];
+      const path = `files/${id}-${String(name).replace(/[/\\]/g, '_')}`;
+      open(new ZipPassThrough(path)).push(bytes, true);
       total += bytes.length;
     }
   }
-  parts['contents.json'] = strToU8(
-    toJson({ counts, filesNotIncluded: missing, filesWaitingForScan: waiting(tables) }),
+  const filesWaitingForScan = files.filter(({ status }) => status !== 'clean').length;
+  open(new ZipDeflate('contents.json')).push(
+    strToU8(toJson({ counts, filesNotIncluded: missing, filesWaitingForScan })),
+    true,
   );
-  const row = await save(run, store, 'export', zipSync(parts), counts, EXPORT_MS);
+  zip.end();
+  await whole;
+  const row = await save(run, store, 'export', Buffer.concat(pieces), counts, EXPORT_MS);
   await run((s) => raiseAlert(s, userId, 'export_ready', {}));
   return row;
 }
-const waiting = (tables: Tables) =>
-  (tables.customerFile ?? []).filter(({ status }) => status !== 'clean').length;
 
 /** The ZIP of an export. The caller has checked the owner and a fresh proof. */
 export async function readExport(run: Transactions, store: Store, id: string) {

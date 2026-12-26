@@ -44,6 +44,7 @@ export type {
   TenantClient,
   TenantContext,
   TenantScope,
+  Need,
   UserClient,
 } from './database';
 
@@ -67,7 +68,7 @@ export function platformDatabase(): Platform {
   return (shared.crmPlatform = openPlatform(url, 5));
 }
 
-export const withTenant: Database['withTenant'] = (ctx, fn) => database().withTenant(ctx, fn);
+export const withTenant: Database['withTenant'] = (...args) => database().withTenant(...args);
 export const withUser: Database['withUser'] = (userId, fn) => database().withUser(userId, fn);
 export const newId: Database['newId'] = () => database().newId();
 
