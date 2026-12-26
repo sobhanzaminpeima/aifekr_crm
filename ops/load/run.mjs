@@ -35,8 +35,11 @@ const [ASK, ENTER] = [action('askForCode'), action('enterCode')];
 
 // The codes of the sign-ins stand in the logs of the two websites. The numbers are masked there.
 const codes = new Map();
-const readers = ['web1', 'web2'].map((name) => {
-  const reader = spawn('docker', ['logs', '-f', '--since', '1s', `${project}-${name}-1`]);
+const readers = new Map();
+/** Again after a website has fallen: its log ends with it, and goes on when it is back. */
+function follow(name, since) {
+  const reader = spawn('docker', ['logs', '-f', '--since', since, `${project}-${name}-1`]);
+  readers.set(name, reader);
   let rest = '';
   reader.stdout.on('data', (piece) => {
     const lines = (rest + piece).split('\n');
@@ -47,8 +50,11 @@ const readers = ['web1', 'web2'].map((name) => {
       codes.set(to, signInCode);
     }
   });
-  return reader;
-});
+  reader.once('close', () => {
+    if (readers.has(name)) setTimeout(follow, 200, name, '2s');
+  });
+}
+for (const name of ['web1', 'web2']) follow(name, '1s');
 const masked = (phone) => `0${phone.slice(3, 6)}•••••${phone.slice(-2)}`;
 
 let result;
@@ -222,6 +228,8 @@ for (const text of wanted.length > 0 ? wanted : ['500x1000x60']) {
   console.log(JSON.stringify(summary, null, 1));
   await sleep(2000);
 }
-for (const reader of readers) reader.kill();
+const last = [...readers.values()];
+readers.clear();
+for (const reader of last) reader.kill();
 writeFileSync(join(resolve(home), `load-${Date.now()}.json`), JSON.stringify(report, null, 1));
 process.exit(0);

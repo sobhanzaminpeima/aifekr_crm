@@ -205,3 +205,24 @@ Each approval binds to a payload, target version, initiating member, expiry and 
 ## Stage 06 setup and reporting
 
 Seed the pipeline and custom form once in the owner's transaction, retaining a versioned snapshot. Clearing practice content has no effect on customer totals. Human corrections enter review. The morning job runs through the tenant outbox with a database-clock lower bound, owner recheck and a daily idempotency key. Synthetic evaluations are a regression aid only. The proposed threshold in docs/plans/06-evidence.md requires owner approval.
+
+## Stage 07 operation and pilot
+
+- 2026-12-26 · The platform is copied by a program of its own (`src/copies`) with the tools of PostgreSQL: a whole copy each night, and the stream of changes at all times. · A dump once a day loses up to a day; the aim is 15 minutes. · A managed database with its own copies takes its place; then only the weekly test stays.
+- 2026-12-26 · What leaves the server is sealed for a public key of age. The secret part is only with the program that tests, which copies nothing. · Whoever breaks into the part that writes copies cannot read them. · `CRM_COPIES_RECIPIENT`, `CRM_COPIES_KEY_FILE`.
+- 2026-12-26 · The role crm_backup may read the stream and no table. It reports through functions of the database. · Least rights; the stream itself holds everything, so its password is as secret as the data. · `prisma/migrations/20261226120000_copies`.
+- 2026-12-26 · A test counts only when it starts a server from the copy, compares the counts at an exact transaction, opens data keys, signs in and opens files. · A copy without a successful restore is no proof. · `src/copies/drill.ts`.
+- 2026-12-26 · A restore to a time follows the life of the server that the copy is from. · After a first restore to a wrong time, PostgreSQL would follow that one and silently bring less. · `goalOf` in `src/copies/restore.ts`; the release script prints the time of the last change.
+- 2026-12-26 · After a restore everything that waited is held back and everybody signs in again. · What was waiting at that moment was probably done afterwards. · `ops/pilot/after-restore.sql`; a new table with outgoing work must be added there.
+- 2026-12-26 · Every change of the tables also works with the version before. · Then going back means only starting the older image. · Destructive changes need two releases.
+- 2026-12-26 · The inbox asks a small question every four seconds and renews the page only when there is news. · Renewing the whole page for everybody took most of the processor in the load test. · `inboxStamp()`; replace with a push channel when there are many more people.
+- 2026-12-26 · Each website may use 320 MB for objects, with 48 MB for young ones. · Short-lived objects of rendering no longer moved to the old part, which halved the slowest answers. · `NODE_OPTIONS` in `ops/pilot/compose.yaml`.
+- 2026-12-26 · CRM_PILOT opens the CRM on a server. CRM_SHOWCASE stays for developers. · One switch for both also opened pages that fail on purpose. · `src/lib/developer.ts`.
+- 2026-12-26 · The browser tests can run against the production image: `CRM_E2E_IMAGE=crm-app:<version> npm run e2e`. · What is tested must be what runs. · `tools/local.mjs`, `tools/e2e.mjs`.
+- 2026-12-26 · A business may ask for deletion; it happens 30 days later, after our approval, by a tool outside the website. · No server of the application has the right to delete everything. · `tools/erase-business.ts`.
+- 2026-12-26 · A restored server writes nothing into the copies until a person says `take-over`. · A rehearsal, or an old server that comes back, would lead a later restore to the wrong life of the database. · `checkServer` in `src/copies/index.ts`.
+- 2026-12-26 · A restore writes down its steps, and no release starts the parts before the guard has run. · A failure in the middle must not lead to a server that does old work a second time. · `restore` in `ops/pilot/release.mjs`.
+- 2026-12-26 · Where changes are missing, a restore stops and says until when they are whole. · PostgreSQL would open the database there and say nothing. · `checkRow` in `src/copies/restore.ts`.
+- 2026-12-26 · Events that a restore held back are tried again one by one or closed, never with "try all". · Most of them were done before. · `tools/dead-events.ts`.
+- 2026-12-26 · A copy or export of a business is written and read page by page, and one export holds at most 25 MB of customer files. · The worker is shared: a business with 50,000 customers took more memory than it has. · `src/lib/pilot/archive.ts`; larger files need an export of their own.
+- 2026-12-26 · Only the restore of a customer list may take two minutes in one transaction. All other work keeps its 10 seconds. · All customers come back or nobody. · `isLong` in `src/lib/db/database.ts`.
