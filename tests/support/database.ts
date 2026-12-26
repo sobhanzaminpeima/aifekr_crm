@@ -68,7 +68,11 @@ export async function attempt(
 }
 
 /** Saves new businesses in the test database and returns their ids. */
-export async function newBusinesses(owner: Client, count: number): Promise<string[]> {
+export async function newBusinesses(
+  owner: Client,
+  count: number,
+  region: 'iran' | 'international' = 'international',
+): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const { rows } = await owner.query('select uuidv7()::text as id');
@@ -78,7 +82,7 @@ export async function newBusinesses(owner: Client, count: number): Promise<strin
     await owner.query('insert into "Business" ("id", "name", "region") values ($1, $2, $3)', [
       id,
       `Test ${i}`,
-      'international',
+      region,
     ]);
     await owner.query('commit');
     ids.push(id);

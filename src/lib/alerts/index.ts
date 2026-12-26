@@ -22,6 +22,13 @@ export type Alerts = {
   weekly_weak: { answered: string; unanswered: string; approved: string; deals: string };
   agent_handover: Nothing;
   inbox_received: { business: string };
+  /** An order came in, or its money. To whoever it belongs to. */
+  order_placed: { business: string; number: string };
+  order_paid: { business: string; number: string };
+  /** Money came in and the goods are gone, or the amount is wrong. A person has to act. */
+  order_problem: { business: string; number: string };
+  /** A buyer has left the shop in the chat and waits for a person. */
+  buyer_waits: { business: string };
   new_device: { device: string };
   password_changed: Nothing;
   password_removed: Nothing;

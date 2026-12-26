@@ -14,6 +14,7 @@ export { platformBusiness } from './platform-business';
 export { platformPeople } from './platform-people';
 export { platformSupport } from './platform-support';
 export { security } from './security';
+export { shopBot } from './shop';
 export { showcase } from './showcase';
 export { staff } from './staff';
 export { support } from './support';

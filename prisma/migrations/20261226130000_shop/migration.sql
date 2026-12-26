@@ -872,7 +872,7 @@ GRANT UPDATE ("updatedAt",version,position,quantity,"unitPrice",discount,"taxRat
   "unitCost",returned) ON "OrderLine" TO crm_app;
 -- Only the lines of a draft are taken away; every other order keeps its lines.
 GRANT DELETE ON "OrderLine" TO crm_app;
-GRANT UPDATE ("updatedAt",version,status,receipt,"testState","verifiedAt",note) ON "Payment" TO crm_app;
+GRANT UPDATE ("updatedAt",version,status,reference,receipt,"testState","verifiedAt",note) ON "Payment" TO crm_app;
 GRANT UPDATE ("updatedAt",version,status,added,changed,skipped) ON "ProductImport" TO crm_app;
 GRANT UPDATE (state,"variantId") ON "ProductImportRow" TO crm_app;
 GRANT UPDATE ("shopOn") ON "ChannelConnection" TO crm_app;

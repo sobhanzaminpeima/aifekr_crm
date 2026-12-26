@@ -27,7 +27,7 @@ export type ModuleName = keyof typeof MODULES;
  * The modules that already have pages. The others can be chosen, but the page of the modules says
  * that they are not ready. A stage that builds a module adds it here.
  */
-export const BUILT_MODULES: ReadonlySet<ModuleName> = new Set(['branches']);
+export const BUILT_MODULES: ReadonlySet<ModuleName> = new Set(['branches', 'shop']);
 export const isModule = (name: string): name is ModuleName => Object.hasOwn(MODULES, name);
 
 /** One row for each optional module: whether the plan has it, and whether it is on now. */

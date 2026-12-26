@@ -36,24 +36,36 @@ export const transferContacts: TransferKind = {
   },
 };
 
-export function transferWork(kind: 'deal' | 'task'): TransferKind {
+const WORK = {
+  deal: { name: 'deals', action: 'deal.view' },
+  task: { name: 'tasks', action: 'task.view' },
+  order: { name: 'orders', action: 'order.view' },
+} as const;
+
+export function transferWork(kind: keyof typeof WORK): TransferKind {
+  const { name, action } = WORK[kind];
   return {
-    name: kind === 'deal' ? 'deals' : 'tasks',
+    name,
     count: ({ tx }, ownerId) =>
       kind === 'deal'
         ? tx.deal.count({ where: { ownerId } })
-        : tx.task.count({ where: { ownerId } }),
+        : kind === 'task'
+          ? tx.task.count({ where: { ownerId } })
+          : tx.order.count({ where: { ownerId } }),
     async give(scope, from, to) {
       const { tx } = scope;
       const where = { ownerId: from };
+      const places = { where, distinct: ['branchId' as const], select: { branchId: true } };
       const rows =
         kind === 'deal'
-          ? await tx.deal.findMany({ where, distinct: ['branchId'], select: { branchId: true } })
-          : await tx.task.findMany({ where, distinct: ['branchId'], select: { branchId: true } });
+          ? await tx.deal.findMany(places)
+          : kind === 'task'
+            ? await tx.task.findMany(places)
+            : await tx.order.findMany(places);
       if (!rows.length) return 0;
       const receiver = grantOf(
         await accessOf({ ...scope, actor: { type: 'user', id: to } }),
-        kind === 'deal' ? 'deal.view' : 'task.view',
+        action,
       );
       const sender = await authorize(scope, 'staff.edit');
       if (
@@ -66,11 +78,13 @@ export function transferWork(kind: 'deal' | 'task'): TransferKind {
       )
         throw new AppError('staff.wrong_receiver');
       const data = { ownerId: to, version: { increment: 1 } };
-      return (
+      const { count } =
         kind === 'deal'
           ? await tx.deal.updateMany({ where, data })
-          : await tx.task.updateMany({ where, data })
-      ).count;
+          : kind === 'task'
+            ? await tx.task.updateMany({ where, data })
+            : await tx.order.updateMany({ where, data });
+      return count;
     },
   };
 }

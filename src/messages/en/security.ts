@@ -4,6 +4,11 @@ import type { Shape } from '../shape';
 export const security = {
   proofNeeded: 'For this, please show once more that it is you.',
   alerts: {
+    order_placed: 'Order {number} was placed at “{business}”.',
+    order_paid: 'Order {number} at “{business}” is paid. Prepare it.',
+    order_problem:
+      'Order {number} at “{business}” needs you: money came in that does not fit the order, or the goods are gone.',
+    buyer_waits: 'A buyer at “{business}” waits for your answer.',
     new_device: 'A new device signed in to your account: {device}. If it was not you, sign it out.',
     password_changed: 'The password of your account was changed.',
     password_removed: 'The password of your account was removed.',

@@ -3,6 +3,11 @@ export const security = {
   proofNeeded: 'برای این کار یک بار دیگر نشان دهید که خودتان هستید.',
   /** One for each kind in src/lib/alerts. */
   alerts: {
+    order_placed: 'سفارش {number} در «{business}» ثبت شد.',
+    order_paid: 'پول سفارش {number} در «{business}» رسید. آن را آماده کنید.',
+    order_problem:
+      'سفارش {number} در «{business}» به رسیدگی نیاز دارد: پولی رسیده که با سفارش جور نیست یا کالایش تمام شده است.',
+    buyer_waits: 'یک خریدار در «{business}» منتظر جواب شماست.',
     new_device: 'از یک دستگاه تازه وارد حسابتان شدند: {device}. اگر شما نبودید، آن را خارج کنید.',
     password_changed: 'رمز حسابتان عوض شد.',
     password_removed: 'رمز حسابتان حذف شد.',

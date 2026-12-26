@@ -3,6 +3,7 @@ import { IMPORT_TOPIC, importPage } from '@/lib/crm/import-service';
 import { REPORT, reportInput, morning } from '@/lib/team/lead';
 import { dailyEvent, exportEvent } from './daily';
 import { defineEvent, type EventHandler } from './define-event';
+import { expireEvent } from './shop';
 
 export { defineEvent, type EventHandler, type EventInput, type EventTools } from './define-event';
 
@@ -29,4 +30,5 @@ export const EVENTS: EventHandler[] = [
   }),
   dailyEvent,
   exportEvent,
+  expireEvent,
 ];

@@ -18,6 +18,7 @@ export const TRANSFER_KINDS: readonly TransferKind[] = [
   transferContacts,
   transferWork('deal'),
   transferWork('task'),
+  transferWork('order'),
   transferInbox('conversations'),
   transferInbox('channels'),
 ];

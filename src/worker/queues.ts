@@ -9,6 +9,8 @@
 export const QUEUES = {
   'login-codes': { places: 4, limitSeconds: 20 },
   messages: { places: 4, limitSeconds: 60 },
+  /** An order whose time is over keeps goods from the next buyer. */
+  orders: { places: 2, limitSeconds: 60 },
   agents: { places: 4, limitSeconds: 300 },
   campaigns: { places: 1, limitSeconds: 300 },
   reports: { places: 1, limitSeconds: 900 },

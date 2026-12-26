@@ -2,6 +2,7 @@ import type { Translate } from '@/lib/i18n/translate';
 import type { Locale } from '@/lib/i18n/locale';
 import { maskPhone } from '@/lib/phone';
 import { isolateLtr } from '@/lib/text/direction';
+import { formatMoney, isCurrency } from '@/lib/money';
 import { localDigits } from '@/lib/text/digits';
 import { dayIn, formatDay, formatTime, type Day } from '@/lib/time';
 import type { messagesOf } from '@/messages';
@@ -13,6 +14,7 @@ export type Log = 'business' | 'platform';
 export const AREAS = {
   customers: ['contact', 'inbox'],
   sales: ['deal', 'task'],
+  shop: ['shop', 'product', 'stock', 'discount', 'order'],
   staff: ['member', 'invitation', 'role', 'ownership'],
   business: ['business', 'branch', 'module', 'flag', 'closed_day'],
   support: ['support_access'],
@@ -96,12 +98,17 @@ const CODES = new Set([
   'period',
   'subscription',
   'means',
+  'channel',
+  'method',
+  'what',
 ]);
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const PHONE = /^\+\d{7,15}$/;
 const MASKED = /^\+?\d*•+\d+$/;
+/** As audited() of the shop writes an amount. */
+const AMOUNT = /^([A-Z]{3}) (-?\d{1,19})$/;
 
 export type Words = {
   /** In the two logs the same word can mean two roles. */
@@ -148,6 +155,8 @@ export function valueText(words: Words, field: string, value: unknown): string {
     const time = new Date(text);
     return `${formatDay(dayIn(time, zone), t.locale)} ${formatTime(time, t.locale, zone)}`;
   }
+  const [, currency = '', units = ''] = AMOUNT.exec(text) ?? [];
+  if (isCurrency(currency)) return formatMoney({ amount: BigInt(units), currency }, t);
   if (DAY.test(text)) return formatDay(text as Day, t.locale);
   if (field === 'actions') return textAt(messages.staff.actions, text) ?? isolateLtr(text);
   if (field === 'module' || field === 'modules') {
