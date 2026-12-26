@@ -91,3 +91,18 @@ export async function newUser(owner: Client): Promise<string> {
   const { rows } = await owner.query('insert into "User" default values returning "id"::text');
   return rows[0].id;
 }
+
+/**
+ * What the database believes about a table that was nearly empty when it looked last: each value is
+ * there once. Right after a large import this is so, and a bad statement then takes minutes.
+ */
+export async function outdateStatistics(owner: Client, columns: Record<string, string[]>) {
+  for (const [table, names] of Object.entries(columns))
+    for (const name of names)
+      await owner.query(
+        `select pg_restore_attribute_stats('schemaname', 'public', 'relname', $1::text,
+          'attname', $2::text, 'inherited', false, 'null_frac', 0::real, 'avg_width', 16,
+          'n_distinct', (-1)::real)`,
+        [table, name],
+      );
+}

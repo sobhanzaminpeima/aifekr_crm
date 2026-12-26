@@ -258,6 +258,7 @@ export async function importPage(worker: TenantScope, id: string) {
   return done;
 }
 
+const UNDO_PAGE = 1000;
 export async function undoImport(
   scope: TenantScope,
   id: string,
@@ -270,25 +271,37 @@ export async function undoImport(
   const { tx } = scope;
   const batch = await importById(scope, id);
   if (batch.status !== 'done' || batch.version !== version) throw new AppError('crm.conflict');
-  // No partial undo. Later edits, merge links, new notes and business work
-  // require reconciliation before an import can be removed.
-  const invalid = await tx.$queryRaw<{ blocked: boolean }[]>`select exists (
-  select 1 from "ContactImportRow" r join "Contact" c on c."businessId"=r."businessId" and c.id=r."contactId"
-  where r."importId"=${id}::uuid and r.state='added' and (
-   c.version<>1 or c."deletedAt" is not null or c."mergedIntoId" is not null or
-   exists(select from "Deal" d where d."contactId"=c.id) or
-   exists(select from "Task" t where t."contactId"=c.id) or
-   exists(select from "CustomerEntry" e where e."contactId"=c.id) or
-   exists(select from "CustomerFile" f where f."contactId"=c.id) or
-   exists(select from "Contact" p where p."companyId"=c.id) or
-   (select count(*) from "ContactActivity" a where a."contactId"=c.id)<>1+(case when r.data?'note' then 1 else 0 end)
-    +(case when coalesce(r.data->'details','{}'::jsonb)<>'{}'::jsonb then 1 else 0 end)
-  )) as blocked`;
-  if (invalid[0]?.blocked) throw new AppError('crm.conflict');
+  const added = await tx.$queryRaw<{ id: string; activities: number }[]>`
+    select "contactId"::text as id, 1 + (case when data?'note' then 1 else 0 end)
+      + (case when coalesce(data->'details','{}'::jsonb)<>'{}'::jsonb then 1 else 0 end) as activities
+    from "ContactImportRow" where "importId"=${id}::uuid and state='added' order by "row"`;
   const now = await databaseNow(tx);
-  const count =
-    await tx.$executeRaw`update "Contact" c set "deletedAt"=${now},"updatedAt"=${now},version=version+1
- from "ContactImportRow" r where c."businessId"=r."businessId" and c.id=r."contactId" and r."importId"=${id}::uuid and r.state='added' and c.version=1`;
+  let count = 0;
+  // Page by page, with the ids themselves. Right after an import the database does not know yet how
+  // many rows it has, and one join of the two tables then compared every row with every other one.
+  for (let at = 0; at < added.length; at += UNDO_PAGE) {
+    const page = added.slice(at, at + UNDO_PAGE);
+    const ids = page.map((row) => row.id);
+    // No partial undo. Later edits, merge links, new notes and business work
+    // require reconciliation before an import can be removed.
+    const [work] = await tx.$queryRaw<{ blocked: boolean }[]>`select
+      exists(select from "Deal" where "contactId"=any(${ids}::uuid[])) or
+      exists(select from "Task" where "contactId"=any(${ids}::uuid[])) or
+      exists(select from "CustomerEntry" where "contactId"=any(${ids}::uuid[])) or
+      exists(select from "CustomerFile" where "contactId"=any(${ids}::uuid[])) or
+      exists(select from "Contact" where "companyId"=any(${ids}::uuid[])) as blocked`;
+    const seen = await tx.contactActivity.groupBy({
+      by: ['contactId'],
+      where: { contactId: { in: ids } },
+      _count: true,
+    });
+    const activities = new Map(seen.map((row) => [row.contactId, row._count]));
+    if (work?.blocked || page.some((row) => activities.get(row.id) !== row.activities))
+      throw new AppError('crm.conflict');
+    count += await tx.$executeRaw`update "Contact"
+      set "deletedAt"=${now},"updatedAt"=${now},version=version+1
+      where id=any(${ids}::uuid[]) and version=1 and "deletedAt" is null and "mergedIntoId" is null`;
+  }
   if (count !== batch.added) throw new AppError('crm.conflict');
   await tx.$executeRaw`insert into "ContactActivity" ("businessId","contactId","actorId",action)
  select "businessId","contactId",${scope.actor.id}::text,'archive' from "ContactImportRow" where "importId"=${id}::uuid and state='added'`;

@@ -19,7 +19,7 @@ import {
   IMPORT_TOPIC,
 } from '@/lib/crm/import-service';
 import { EVENTS } from '@/worker/events';
-import { connect, newBusinesses, testDatabase } from '../support/database';
+import { connect, newBusinesses, outdateStatistics, testDatabase } from '../support/database';
 import { inBusiness, newBranch, newMember } from '../support/members';
 const db = testDatabase(3);
 let owner: Client;
@@ -80,8 +80,13 @@ it('previews and applies a 10,000-row import, skips duplicates, retries and rest
   const chunks: Uint8Array[] = [];
   for await (const chunk of writeErrorFile(failures.headers, failures.lines)) chunks.push(chunk);
   expect(Buffer.concat(chunks).toString()).toContain('email_invalid');
+  await outdateStatistics(owner, {
+    Contact: ['businessId'],
+    ContactImportRow: ['businessId', 'importId', 'contactId'],
+  });
   await own((s) => undoImport(s, id, done.version, true));
   expect((await own((s) => contacts(s))).map((r) => r.id)).toEqual([prior.id]);
+  await owner.query('analyze "Contact", "ContactImportRow"');
   expect((await own((s) => importById(s, id))).status).toBe('undone');
   await run();
   expect(await own((s) => s.tx.contact.count({ where: { deletedAt: null } }))).toBe(1);

@@ -134,13 +134,21 @@ async function apply(s: TenantScope, copy: Customers, approval: string) {
     throw new AppError('crm.conflict');
   const { tx, businessId, actor } = s;
   const ids = plan.restore.map((r) => r.id);
-  const versions = plan.restore.map((r) => r.version);
-  const count = await tx.$executeRaw`
-    update "Contact" c set "deletedAt" = null, "version" = c."version" + 1,
-      "updatedAt" = clock_timestamp()
-    from unnest(${ids}::uuid[], ${versions}::int[]) as r(id, version)
-    where c."businessId" = ${businessId}::uuid and c."id" = r.id and c."version" = r.version
-      and c."deletedAt" is not null and c."mergedIntoId" is null`;
+  const versions = new Set(plan.restore.map((r) => r.version));
+  let count = 0;
+  // Page by page, with the ids themselves: a join with a list can compare every row with every other
+  // one while the database does not know yet how many customers this business has.
+  for (const version of versions) {
+    const same = plan.restore.filter((r) => r.version === version).map((r) => r.id);
+    for (let at = 0; at < same.length; at += PART) {
+      const page = same.slice(at, at + PART);
+      count += await tx.$executeRaw`
+        update "Contact" set "deletedAt" = null, "version" = "version" + 1,
+          "updatedAt" = clock_timestamp()
+        where "businessId" = ${businessId}::uuid and "id" = any(${page}::uuid[])
+          and "version" = ${version} and "deletedAt" is not null and "mergedIntoId" is null`;
+    }
+  }
   if (count !== ids.length) throw new AppError('crm.conflict');
   const back = new Set(plan.add.map((c) => c.id));
   const there = new Set((await tx.contact.findMany({ select: { id: true } })).map((r) => r.id));
