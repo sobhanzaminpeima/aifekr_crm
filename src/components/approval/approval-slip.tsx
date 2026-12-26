@@ -47,7 +47,7 @@ export type SlipEdit = {
 export type ApprovalSlipProps = {
   agent: AgentInfo;
   when: ReactNode;
-  /** A few words for the result: «سبدهای نیمه‌کاره». */
+  /** A few words for the result, such as what it was about. */
   topic: string;
   ask: string;
   /** Who gets it or what it is about. */

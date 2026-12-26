@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Client } from 'pg';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
 import { createBusiness } from '../../src/lib/business/create';
+import { LIMITS } from '../../src/lib/plans/limits';
 import { messagesOf } from '../../src/messages';
 import { connect, newUser, testDatabase, urls } from '../support/database';
 import { inBusiness, newMember } from '../support/members';
@@ -248,7 +249,10 @@ const form = (fields: Record<string, string>) => {
 const why = { reason: 'حمله‌ی آزمایشی' };
 const empty = { startDay: '', startTime: '', endDay: '', endTime: '' };
 const words = { titleFa: 'خبر', titleEn: 'News', textFa: 'متن', textEn: 'Text' };
-const plan = { nameFa: 'ن', nameEn: 'n', position: '9', users: '1', modules: '' };
+const plan = {
+  ...{ nameFa: 'ن', nameEn: 'n', position: '9', modules: '' },
+  ...Object.fromEntries(LIMITS.map((name) => [name, '1'])),
+};
 /** Every action of /admin that belongs to a role: the file, the name, what it needs, what is sent. */
 const CASES: readonly [file: string, name: string, needs: string, args: () => unknown[]][] = [
   ['accounts', 'lookUp', 'account.view', () => [form({ phone: '+12025550199' })]],
@@ -340,6 +344,27 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
     'plan.edit',
     () => [SOMEBODY, form({ period: 'month', currency: 'IRR', amount: '1000', fromDay: '' })],
   ],
+  ['money', 'confirm', 'money.confirm', () => [SOMEBODY, form({ receipt: '12345' })]],
+  ['money', 'refuse', 'money.confirm', () => [SOMEBODY, form(why)]],
+  ['money', 'askRefund', 'money.refund_large', () => [SOMEBODY, form(why)]],
+  ['money', 'returned', 'money.refund', () => [SOMEBODY, form({ trace: '12345' })]],
+  ['money', 'decide', 'dispute.decide', () => [SOMEBODY, true, form(why)]],
+  [
+    'money',
+    'rules',
+    'money.rules',
+    // Wrong on purpose: the owner may do it, and nothing changes.
+    () => [form({ graceDays: '0', trialDays: '0', refundDays: '0', noticeDays: '0' })],
+  ],
+  [
+    'money',
+    'add',
+    'money.rules',
+    () => [
+      form({ kind: 'credit', nameFa: '', nameEn: '', units: '0', currency: 'IRR', amount: '0' }),
+    ],
+  ],
+  ['money', 'retire', 'money.rules', () => [SOMEBODY]],
   [
     'settings',
     'saveSms',
@@ -604,6 +629,9 @@ const PAGES: readonly [path: () => string, needs?: string][] = [
   [() => '/mass', 'mass.stop'],
   [() => '/mass/new', 'mass.run'],
   [() => `/mass/${ids.mass}`, 'mass.stop'],
+  [() => '/money', 'money.view'],
+  [() => '/money/sale', 'money.view'],
+  [() => '/disputes', 'dispute.view'],
   [() => '/plans', 'plan.view'],
   [() => '/plans/new', 'plan.edit'],
   [() => `/plans/${ids.plan}`, 'plan.view'],
