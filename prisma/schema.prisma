@@ -3712,7 +3712,7 @@ model ResellerEntry {
   periodStart   DateTime? @db.Timestamptz(3)
   periodEnd     DateTime? @db.Timestamptz(3)
   actorId       String
-  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(3)
   reseller      Reseller  @relation(fields: [resellerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([resellerId, key])
@@ -3912,6 +3912,9 @@ model CareTouch {
   credit      Int       @default(0)
   dueAt       DateTime  @default(now()) @db.Timestamptz(3)
   expiresAt   DateTime  @db.Timestamptz(3)
+  /// Owners who have it already: each hears it outside of the own quiet hours.
+  toldIds     String[]  @default([]) @db.Uuid
+  toldAt      DateTime? @db.Timestamptz(3)
   sentAt      DateTime? @db.Timestamptz(3)
   goalAt      DateTime? @db.Timestamptz(3)
   decidedById String?   @db.Uuid

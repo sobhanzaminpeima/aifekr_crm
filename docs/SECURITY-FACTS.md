@@ -37,6 +37,9 @@ The ending, the kind and the first bytes must agree. Names of files never become
 | Chat on a website | 20 messages a minute from one visitor, 120 from one address, 300 for one channel; 200 files a day for one business |
 | Public API | 120 requests a minute for one key, the daily number of the plan for the business, 30 wrong keys a minute from one address |
 | Follow-up messages | 1 to 3 a week for one customer over all chats, not in quiet hours, only after a person has said yes |
+| Care messages that are not needed | 2 a week for each business over all journeys, by the choice of each person, not in quiet hours |
+| Codes of coupons and recommendations | 30 an hour for each person |
+| Thanks between colleagues | 10 a day for each person |
 | Passkeys | 10 for each person |
 
 Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/platform/people/limits.ts`, `src/app/api/widget/chat/route.ts`. No limit of the sign-in locks anybody out for longer than an hour, so a stranger cannot keep a real person away.
@@ -49,6 +52,8 @@ Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/pla
 | New token | every hour, the old one counts 60 seconds more | at each sign-in |
 | Fresh proof for sensitive work | 10 minutes | 5 minutes |
 | Second factor | the person decides | always |
+
+**`/partner`** has a session of its own, 8 hours at most, opened only after a passkey or an authenticator. It ends with the session of `/app` that opened it.
 
 **Why 30 and 7 days:** a shop opens the program every morning on the same phone, and a code by SMS each day costs money and teaches people to pass codes on. A used token that comes again ends the session and warns the person; everything sensitive asks for a fresh proof; the list of devices has an end for each. **Parallel sessions** have no fixed number: people work on a phone, a till and a computer. Each new device is told to the person, and all can be ended at once. After a closed account, a new password, a new number or a removed factor the others end by themselves.
 

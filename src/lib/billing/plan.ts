@@ -131,7 +131,17 @@ export async function preview(s: TenantScope, priceId: string, code = '') {
   if (price.amount <= 0n) throw new AppError('billing.free_is_cancel');
   const paid = isPaid(sub) && sub.price && sub.price.amount > 0n ? (sub.price as Offer) : null;
   const isSame = paid !== null && sub.planPriceId === price.id;
-  const atOnce = !isSame && isAtOnce(paid, price);
+  // Time that a reseller was paid for has no value with us that could be given back. It stays, and the
+  // new plan begins after it.
+  const isFromReseller =
+    paid !== null &&
+    sub.endsAt !== null &&
+    sub.endsAt > now &&
+    (await s.tx.businessMove.count({ where: { state: 'done', fromId: { not: null } } })) > 0 &&
+    (await s.tx.platformInvoice.count({
+      where: { kind: 'plan', status: 'paid', endedAt: null, periodStart: { lte: now } },
+    })) === 0;
+  const atOnce = !isSame && !isFromReseller && isAtOnce(paid, price);
   if (code && !atOnce) throw new AppError('billing.coupon');
   const cut = code ? await cutOf(s, code, price.planId) : null;
   const amount = lower(price.amount, cut);

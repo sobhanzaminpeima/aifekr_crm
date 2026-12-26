@@ -42,6 +42,17 @@ const priceOf = async (code: string, period = 'month', region = 'iran') =>
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
 const key = () => crypto.randomUUID();
 /** The account, added up by a different path than the one of the program. */
+/** Moves what this reseller bought so far to nine days ago, after the time for giving it back. */
+const pastRefund = (resellerId: string) =>
+  asPlatform(owner, async () => {
+    const table = 'alter table "ResellerEntry"';
+    await owner.query(`${table} no force row level security, disable trigger append_only`);
+    await owner.query(
+      `update "ResellerEntry" set "createdAt" = "createdAt" - interval '9 days' where "resellerId" = $1`,
+      [resellerId],
+    );
+    await owner.query(`${table} force row level security, enable trigger append_only`);
+  });
 const ledger = async (resellerId: string) =>
   asPlatform(owner, async () => {
     await owner.query('alter table "ResellerEntry" no force row level security');
@@ -250,6 +261,8 @@ describe('the account of a reseller', () => {
       const now = await sub(businessId);
       expect(now).toMatchObject({ status: 'active', code: 'basic' });
       percents.push(now.discount);
+      // The first sale can no longer be given back: only then does it count for the next ones.
+      await pastRefund(one.id);
     }
     expect(percents).toEqual([30, 30, 35, 35]);
     const rows = await ledger(one.id);

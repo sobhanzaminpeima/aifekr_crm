@@ -76,6 +76,7 @@ const FIXED: Record<string, MessageKey> = {
 };
 /** The text for an expected problem, or null for one that nobody has expected. */
 export function problemText(error: unknown, t: Translate): string | null {
+  if (error instanceof AppError && error.code === 'limit.reached') return t('pilot.problems.limit');
   if (error instanceof z.ZodError) return t('shop.problems.invalid');
   if (!(error instanceof AppError)) return null;
   const fixed = FIXED[error.code];

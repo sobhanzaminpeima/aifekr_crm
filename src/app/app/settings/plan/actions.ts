@@ -18,6 +18,8 @@ import {
   startTrial,
   swapSeat,
 } from '@/lib/billing/plan';
+import { requireMember } from '@/lib/accounts/server';
+import { spend } from '@/lib/accounts/heavy';
 import { dispute } from '@/lib/billing/wallet';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
@@ -28,7 +30,19 @@ import { bankPage, invoicePage, PLAN, runOfMember, visitPage } from './work';
 const act = (business: string, work: Parameters<typeof memberWork>[1]) =>
   memberWork(business, work);
 
+/** Counts a code that somebody typed. The text of the refusal, or nothing. */
+async function tried(): Promise<{ message: string } | null> {
+  try {
+    await spend((await requireMember()).person.userId, 'code');
+    return null;
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    return { message: problemText(error, await getT())! };
+  }
+}
 export async function order(business: string, priceId: string, code: string) {
+  const refused = code ? await tried() : null;
+  if (refused) return refused;
   return act(business, async (s) => {
     const made = await choosePlan(s, priceId, String(code));
     return made.kind === 'invoice' ? invoicePage(made.id) : `${PLAN}?done=changed`;
@@ -37,6 +51,8 @@ export async function order(business: string, priceId: string, code: string) {
 /** Shows the page with the lower price. Nothing is used until the invoice is made. */
 export async function useCode(business: string, priceId: string, data: FormData) {
   const code = reader(data).text('code');
+  const refused = await tried();
+  if (refused) return refused;
   return act(business, async (s, t) => {
     await authorize(s, 'subscription.change');
     try {
@@ -55,6 +71,8 @@ export async function recommend(business: string) {
 }
 export async function claim(business: string, data: FormData) {
   const code = reader(data).text('code');
+  const refused = await tried();
+  if (refused) return refused;
   return act(business, (s) => claimCode(s, code));
 }
 export async function buy(business: string, itemId: string) {

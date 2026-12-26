@@ -59,7 +59,9 @@ export async function questions(scope: PlatformScope): Promise<Brief> {
            from "SubscriptionEvent" order by "businessId", "createdAt" desc, "id" desc) w
         on w."businessId" = h."businessId"
     where h."data"->>'colour' = 'red'
-    order by 3 desc, 1 limit ${SHOWN}`;
+    -- Each region has its own currency, so the largest of each come in turn.
+    order by row_number() over (partition by b."region" order by coalesce(w."monthly", 0) desc, h."businessId"), 1
+    limit ${SHOWN}`;
 
   const month = startOfDay(periodDays(day, 'month', 'jalali').from, ZONE);
   const thisMonth = await scope.costs(month, now);

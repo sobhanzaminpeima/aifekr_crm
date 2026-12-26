@@ -305,3 +305,30 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-26 · An idempotency key of the public API counts for 24 hours, and the guide says so.
 - 2026-12-26 · `/` is the public page and `/pricing` reads the present prices in a read-only transaction without a business. The tests of the shell moved to `/showcase`. The settings and the guide of the API exist only where the pilot is on.
 - 2026-12-26 · Open, for the owner: whoever lets a plan run out and buys it again later has had the days of grace for nothing. Kept, because these days are there for honest delays; the other way is to begin the new period at the end of the old one.
+
+## Stage 10b resellers, super admin, keeping customers
+
+- 2026-12-27 · The role `crm_partner` has no right on a table of a business. The database finds the reseller from the session, not the program. · A fault in a page cannot open the customers of somebody else. · Migration `20261227100000_resellers_and_care`.
+- 2026-12-27 · Our messages to many businesses are service messages only and go to our own customers. A reseller writes to its own customers, at once and in batches, without a schedule. · Marketing needs a consent that nobody has asked for yet.
+- 2026-12-27 · The margin of a customer of a reseller counts what the reseller owes; the income of the month counts its confirmed payments.
+- 2026-12-27 · An announcement is hidden from customers of resellers unless it says so, and then it does not name us.
+- 2026-12-27 · When the contract of a reseller has ended, its customers may come to us without asking. An owner may also invite a person of the reseller as a member. · The customer decides.
+- 2026-12-27 · Passkeys belong to our address and are not offered on the domain of a reseller. A new domain reaches the proxy within a minute. The question about certificates is open only inside the proxy.
+- 2026-12-27 · The product sends no email. Care messages appear only inside the product, and wait for quiet hours.
+- 2026-12-27 · Saved time is counted as 4 minutes for each finished conversation, and the page says so.
+- 2026-12-27 · Credit as a gift is only for the journey "bad experience", within its limit, after a yes with a fresh proof. The retention agent works by fixed rules, without a model.
+- 2026-12-27 · Reasons for leaving come from our list. "The reason is put right" is proposed by the daily work and needs a yes.
+- 2026-12-27 · Rate of renewal: of those who paid at the beginning of the month, how many pay at its end.
+- 2026-12-27 · The adviser compares the cost of 30 days with the monthly price in rials. It has no tool that writes.
+- 2026-12-27 · A coupon lowers only the first invoice of a plan, 1 to 90 %, and is never changed, only retired. Every refusal of a coupon or a recommendation gives the same answer. · Nobody can guess codes from the answers.
+- 2026-12-27 · Every active member sees the names of colleagues on `/app/team`, without numbers and without a ranking. At most ten thanks a day.
+- 2026-12-27 · We stop assistants by name, business, provider or all, in a setting apart from their versions. A stop takes no approval back; a lower highest level does. The platform can only lower a level. · `src/lib/agents/rules.ts`.
+- 2026-12-27 · Maintenance closes `/app`, `/partner` and the API at once and ends only when a person ends it. `/admin`, the status page and incoming messages stay open. · A forgotten switch is seen; work that opens by itself is not. · `src/lib/maintenance.ts`.
+- 2026-12-27 · Maintenance is checked in one place for everything a person does after signing in. The page of a payment, the chat of a website, Telegram and the work in the background go on, so that no money and no message is lost. Whoever must stop these too stops the program (`docs/RUNBOOK.md`).
+- 2026-12-27 · A customer may also come to us when its reseller did not renew its plan, for whatever reason, or when what the reseller sold has ended. A trial that is over stays with the reseller. · Nobody is held by the credit limit or the debt of somebody else.
+- 2026-12-27 · Only customers whose first sale can no longer be given back count for the volume discount of the next sale. · Otherwise sales that are given back would leave a high discount behind.
+- 2026-12-27 · After a move to us the time that the reseller had paid stays. It has no price with us, so nothing is given back for it, and another plan begins at its end. · For a customer in a hurry a person of ours can help.
+- 2026-12-27 · Whoever applied to be a reseller adds no staff before the yes. A no frees its people for another application.
+- 2026-12-27 · Each owner hears a care message outside of the own quiet hours. It counts once for the limit of the week.
+- 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
+- 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.

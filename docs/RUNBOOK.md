@@ -118,6 +118,9 @@ One business that lost data does not need this: its owner restores it from its o
 - **Delete a business for good** after its waiting time: `docker compose … run --rm tools npx tsx tools/erase-business.ts <id of the request>` shows the plan, and the same with `--for-good` carries it out. It refuses before the waiting time is over and without our approval. In a quiet hour, because no other business can write while it works. After a restore a request from before it also needs `--asked-again`: ask the owner first, unless the business had been deleted already.
 - **Updates:** weekly look at the alerts of Dependabot and the image scan. A critical weakness that can be reached from outside: within 48 hours; high: 7 days; medium: 30 days; low: with the next release.
 
+- **Close the program for a while:** `/admin` → «تنظیمات پلتفرم» → «بستن برای تعمیر». `/app`, `/partner` and the API and everything else after the sign-in close. `/admin`, payments, incoming messages and the work in the background go on; before work on the database stop the worker as well. It never opens by itself.
+- **A domain of a reseller:** the reseller types it in «برند من», puts the shown TXT line and an address record that leads to this server into its DNS, and presses the check. The proxy then fetches the certificate at the first visit. Without the proof there is no certificate. `/partner` itself needs `CRM_PARTNER_DATABASE_URL`; without it the panel answers 404.
+
 ## 9. Somebody cannot sign in
 - **A customer lost the phone, not the number:** a new SIM card for the same number is enough. With a second factor switched on they also need one of the recovery codes.
 - **A customer lost the number:** «ورود» → «به شماره‌ام دسترسی ندارم» with a recovery code and a new number. It waits 72 hours and warns the old number.

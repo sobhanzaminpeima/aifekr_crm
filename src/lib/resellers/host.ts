@@ -5,6 +5,8 @@ import type { Database } from '@/lib/db';
 /** Written by src/proxy.ts and by nobody else: what a visitor sends under this name is dropped. */
 export const PARTNER_HOST = 'x-partner-host';
 const KEPT_MS = 60_000;
+/** After an error, so that the domains of resellers do not look like ours for long. */
+const AGAIN_MS = 2_000;
 
 /** What exists on the domain of a reseller: the way in, the business area and the pages it needs. */
 const PAGES = ['app', 'help', 'invite', 'pay', 'privacy', 'signin', 'status', 'terms'];
@@ -32,14 +34,19 @@ export function createPartnerHosts(db: Pick<Database, 'withAccounts'>, now = Dat
       if (!/^[a-z0-9.-]+(?::\d{1,5})?$/.test(plain)) return null;
       if (now() >= until) {
         running ??= load()
-          .catch(() => undefined)
-          .finally(() => {
-            until = now() + KEPT_MS;
+          .then(
+            () => KEPT_MS,
+            () => AGAIN_MS,
+          )
+          .then((wait) => {
+            until = now() + wait;
             running = null;
           });
         await running;
       }
-      return known.has(plain.replace(/:\d+$/, '')) ? plain : null;
+      // «crm.shop.ir.» is the same name as without the dot at its end.
+      const clean = plain.replace(/\.(?=$|:)/, '');
+      return known.has(clean.replace(/:\d+$/, '')) ? clean : null;
     },
   };
 }

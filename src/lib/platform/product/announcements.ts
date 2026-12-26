@@ -13,7 +13,7 @@ import { authorizePlatform } from '@/lib/platform/authorize';
 import { planNames } from '@/lib/platform/business/look';
 import { isId } from '@/lib/platform/business/open';
 import type { PlatformProof } from '@/lib/platform/proof';
-import { OURS } from '@/lib/resellers/brand';
+import { soundsLikeUs } from '@/lib/resellers/brand';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
 
 export const ANNOUNCEMENT_KINDS = ['news', 'maintenance', 'important'] as const;
@@ -153,7 +153,7 @@ async function check({ tx }: PlatformScope, input: AnnouncementInput) {
     textFa: words('textFa'),
     textEn: words('textEn'),
   };
-  if (toResellers && Object.values(said).some((text) => OURS.test(text)))
+  if (toResellers && Object.values(said).some(soundsLikeUs))
     throw new AppError('announcement.ours');
   return {
     kind: read.data.kind,

@@ -5,7 +5,7 @@ import { brandFrom, type BrandProblem } from '@/lib/brand';
 import type { PartnerScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { parsePhone } from '@/lib/phone';
-import { cleanLine } from '@/lib/text/normalize';
+import { cleanLine, searchText } from '@/lib/text/normalize';
 import { authorizePartner, type PartnerProof } from './roles';
 
 // The face of a reseller. A domain counts only after its owner has put a line into its DNS that only
@@ -45,8 +45,23 @@ const FIELDS = [
   'chatLine',
 ] as const;
 
-/** Names that would make customers think of us. */
-export const OURS = /ai[\s_-]*fekr|ای[\s\u200c]*آی[\s\u200c]*فکر|ai[\s\u200c]*فکر/i;
+const OURS = /aifekr|ایایفکر|aiفکر|ایایfekr/;
+// Cyrillic letters and digits like Latin ones. searchText() knows the forms of Persian letters.
+const TWINS: Record<string, string> = {
+  а: 'a',
+  е: 'e',
+  к: 'k',
+  і: 'i',
+  '1': 'i',
+  '3': 'e',
+};
+/** Texts that would make customers think of us, also with other signs between or alike letters. */
+export const soundsLikeUs = (text: string): boolean =>
+  OURS.test(
+    searchText(text)
+      .replace(/[^\p{L}\p{N}]/gu, '')
+      .replace(/./gu, (sign) => TWINS[sign] ?? sign),
+  );
 
 export const colourProblem = (colour: string): BrandProblem | null => {
   if (colour === '') return null;
@@ -67,7 +82,7 @@ export async function saveBrand(s: PartnerScope, input: BrandInput): Promise<voi
     throw new AppError(`brand.${field}`);
   }
   const { colour, supportPhone, careOff, ...rest } = read.data;
-  if (OURS.test(rest.name)) throw new AppError('brand.ours');
+  if (soundsLikeUs(rest.name)) throw new AppError('brand.ours');
   if (colourProblem(colour)) throw new AppError(`brand.colour_${colourProblem(colour)}`);
   const phone = supportPhone === '' ? null : parsePhone(supportPhone);
   if (phone && !phone.ok) throw new AppError('brand.supportPhone');

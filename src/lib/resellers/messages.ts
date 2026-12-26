@@ -106,13 +106,11 @@ const mailInput = z.strictObject({
   typed: z.string(),
 });
 export type MailInput = z.input<typeof mailInput>;
-const MOST = 1000;
-
 export async function audienceOf(s: PartnerScope, subscription: string) {
   authorizePartner(s, 'message.use');
   const rows: { id: string; name: string }[] = [];
   let before: string | undefined;
-  while (rows.length < MOST) {
+  for (;;) {
     const page = await s.businesses({ before, limit: 200 });
     rows.push(
       ...page.filter(

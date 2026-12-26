@@ -11,6 +11,8 @@ export const HEAVY = {
   fetch: 30,
   backup: 10,
   feedback: 20,
+  /** Codes of coupons and recommendations, so that nobody finds one by trying. */
+  code: 30,
 } as const;
 
 /** Throws "limit.reached". Call it before the work and outside its transaction, so that it counts. */

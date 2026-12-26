@@ -3,6 +3,8 @@ import { Card } from '@/components/ui/card';
 import { ErrorState } from '@/components/ui/states';
 import { TextField } from '@/components/ui/text-field';
 import { ButtonLink, TextLink } from '@/components/ui/button';
+import { spend } from '@/lib/accounts/heavy';
+import { requireMember } from '@/lib/accounts/server';
 import { authorize } from '@/lib/access';
 import { preview } from '@/lib/billing/plan';
 import { usesOf } from '@/lib/billing/usage';
@@ -20,6 +22,13 @@ import { Sum } from '../../parts';
 import { PLAN } from '../../work';
 
 /** What a plan costs now and what changes with it, before anybody presses anything. */
+async function mayTry() {
+  const { person } = await requireMember();
+  return spend(person.userId, 'code').then(
+    () => true,
+    () => false,
+  );
+}
 type Props = {
   params: Promise<{ price: string }>;
   searchParams: Promise<{ code?: string | string[] }>;
@@ -27,7 +36,7 @@ type Props = {
 export default async function Choose({ params, searchParams }: Props) {
   const id = (await params).price;
   const typed = (await searchParams).code;
-  const code = typeof typed === 'string' ? typed : '';
+  const code = typeof typed === 'string' && (await mayTry()) ? typed : '';
   const t = await getT();
   const back = { href: PLAN, label: t('billing.choose.back') };
   const { why, found } = await look(async (s) => {

@@ -193,6 +193,25 @@ describe('the queue of all journeys', () => {
     await expect(asBoss(one, (s) => saveChoices(s, wrong))).rejects.toThrow();
   });
 
+  it('tells every owner outside of the own quiet hours, once, and counts it as one message', async () => {
+    const one = await newClient(owner, null);
+    const other = await newMember(owner, one.businessId, { role: 'owner' });
+    const quiet = { off: [], marketing: false };
+    // No hour of the day suits both.
+    await asBoss(one, (s) => saveChoices(s, { ...quiet, quietFrom: 21, quietTo: 9 }));
+    await asBoss({ ...one, boss: other }, (s) =>
+      saveChoices(s, { ...quiet, quietFrom: 9, quietTo: 21 }),
+    );
+    await put(one, 'weekly', noon());
+    await system(one, (s) => sendCare(s, noon()));
+    await system(one, (s) => sendCare(s, noon()));
+    expect([await kinds(one.boss), await kinds(other)]).toEqual([['weekly_weak'], []]);
+    await system(one, (s) => sendCare(s, night()));
+    await system(one, (s) => sendCare(s, night()));
+    expect([await kinds(one.boss), await kinds(other)]).toEqual([['weekly_weak'], ['weekly_weak']]);
+    expect(await states(one)).toEqual([['weekly', 'sent', null]]);
+  });
+
   it('stops at once when the goal is reached or the business writes', async () => {
     const [done, wrote] = [await newClient(owner, null), await newClient(owner, null)];
     for (const one of [done, wrote]) {

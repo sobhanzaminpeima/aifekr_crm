@@ -247,7 +247,14 @@ test('maintenance closes /app, /partner and the API, and leaves /admin and the m
     await set(true);
     expect((await ask('/app', { cookie, host })).to).toBe('/status');
     expect((await ask('/app/customers/export', { cookie, host })).to).toContain('/status');
-    expect((await ask('/partner', { cookie, host })).to).toBe('/status');
+    for (const path of [
+      '/partner',
+      '/partner/apply',
+      '/invite',
+      '/signin/new-business',
+      '/app/account',
+    ])
+      expect((await ask(path, { cookie, host })).to, path).toBe('/status');
     expect((await ask('/api/v1/customers', { host })).status).toBe(503);
     expect((await ask('/status', { host })).text).toContain(messagesOf.fa.agents.maintenance);
     expect((await ask('/admin/signin', { host })).status).toBe(200);

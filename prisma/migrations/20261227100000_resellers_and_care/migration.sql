@@ -117,7 +117,7 @@ CREATE TABLE "ResellerEntry" (
     "periodStart" TIMESTAMPTZ(3),
     "periodEnd" TIMESTAMPTZ(3),
     "actorId" TEXT NOT NULL,
-    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "createdAt" TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(),
 
     CONSTRAINT "ResellerEntry_pkey" PRIMARY KEY ("id")
 );
@@ -289,6 +289,8 @@ CREATE TABLE "CareTouch" (
     "dueAt" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expiresAt" TIMESTAMPTZ(3) NOT NULL,
     "sentAt" TIMESTAMPTZ(3),
+    "toldIds" UUID[] NOT NULL DEFAULT ARRAY[]::UUID[],
+    "toldAt" TIMESTAMPTZ(3),
     "goalAt" TIMESTAMPTZ(3),
     "decidedById" UUID,
     "decidedAt" TIMESTAMPTZ(3),
@@ -691,7 +693,7 @@ GRANT SELECT ON "Plan", "PlanPrice", "PlanLimit", "SaleItem" TO crm_partner;
 
 GRANT INSERT, UPDATE (state, "decidedById", "decidedAt") ON "BusinessMove" TO crm_platform;
 GRANT SELECT ON "BusinessMove" TO crm_app;
-GRANT SELECT, INSERT, UPDATE (state, reason, "sentAt", "goalAt") ON "CareTouch" TO crm_app;
+GRANT SELECT, INSERT, UPDATE (state, reason, "sentAt", "goalAt", "toldIds", "toldAt") ON "CareTouch" TO crm_app;
 GRANT INSERT, UPDATE (state, reason, text, credit, "dueAt", "decidedById", "decidedAt") ON "CareTouch" TO crm_platform;
 GRANT SELECT ON "CareJourney" TO crm_app, crm_platform;
 GRANT UPDATE ("isOn", "needsYes", holdout, "textFa", "textEn", "updatedById", "updatedAt") ON "CareJourney" TO crm_platform;
@@ -751,6 +753,10 @@ ALTER TABLE "Referral" ADD CONSTRAINT referral_known CHECK (state IN ('waiting',
   AND (state = 'earned') = (units > 0));
 ALTER TABLE "Coupon" ADD CONSTRAINT coupon_known CHECK (percent BETWEEN 1 AND 90 AND "maxUses" BETWEEN 1 AND 100000 AND code = upper(code));
 ALTER TABLE "Thanks" ADD CONSTRAINT thanks_known CHECK ("fromId" <> "toId" AND length(text) BETWEEN 1 AND 300);
+-- What the owners hear once about their reseller.
+ALTER TABLE "BusinessSignal" DROP CONSTRAINT "BusinessSignal_kind_check",
+  ADD CONSTRAINT "BusinessSignal_kind_check" CHECK ("kind" IN ('health', 'welcome', 'first_result', 'weekly', 'money.day',
+    'provider_unpaid', 'provider_released'));
 ALTER TABLE "Subscription" ADD CONSTRAINT subscription_discount CHECK (discount BETWEEN 0 AND 60);
 ALTER TABLE "WalletEntry" DROP CONSTRAINT wallet_known;
 ALTER TABLE "WalletEntry" ADD CONSTRAINT wallet_known CHECK (units <> 0 AND bucket IN ('included','bought')
@@ -788,6 +794,23 @@ END $$;
 CREATE TRIGGER check_partner_row BEFORE INSERT ON "PartnerThread" FOR EACH ROW EXECUTE FUNCTION check_partner_row();
 CREATE TRIGGER check_partner_row BEFORE INSERT ON "PartnerMessage" FOR EACH ROW EXECUTE FUNCTION check_partner_row();
 CREATE TRIGGER check_partner_row BEFORE INSERT ON "PartnerFile" FOR EACH ROW EXECUTE FUNCTION check_partner_row();
+-- The roles inside a reseller hold for plain SQL too, and a proof belongs to the domain that stands there.
+CREATE FUNCTION check_partner_role() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF current_user <> 'crm_partner' THEN RETURN NEW; END IF;
+  IF NOT EXISTS (SELECT FROM partner_member() m WHERE m.role = 'owner' OR (m.role = 'finance' AND TG_TABLE_NAME = 'ResellerPayment')) THEN
+    RAISE EXCEPTION 'partner_denied: not for this person' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF TG_TABLE_NAME = 'ResellerBrand' THEN
+    IF NEW."domainProvedAt" IS NOT NULL AND (TG_OP = 'INSERT' OR NEW.domain IS DISTINCT FROM OLD.domain
+      OR NEW."domainToken" IS DISTINCT FROM OLD."domainToken") THEN
+      RAISE EXCEPTION 'a new domain has no proof' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER check_partner_role BEFORE INSERT OR UPDATE ON "ResellerBrand" FOR EACH ROW EXECUTE FUNCTION check_partner_role();
+CREATE TRIGGER check_partner_role BEFORE INSERT ON "ResellerPayment" FOR EACH ROW EXECUTE FUNCTION check_partner_role();
 
 -- A proposal becomes a message only by a person of ours. The program of a business sends what waits, once.
 CREATE FUNCTION check_care() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
@@ -1047,6 +1070,16 @@ SET search_path = pg_catalog, pg_temp AS $$
   WHERE b."resellerId" = p_reseller AND b.status <> 'closed' AND b.id IS DISTINCT FROM p_except
     AND s.status IN ('active','past_due') AND public.monthly_worth(s."planPriceId") > 0
 $$;
+-- The same without those whose first sale can still be given back: a sale of today earns no higher discount
+-- for the others, because its refund would leave the discount behind.
+CREATE FUNCTION reseller_settled(p_reseller uuid, p_except uuid) RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp AS $$
+  SELECT count(*)::integer FROM public."Business" b JOIN public."Subscription" s ON s."businessId" = b.id
+  WHERE b."resellerId" = p_reseller AND b.status <> 'closed' AND b.id IS DISTINCT FROM p_except
+    AND s.status IN ('active','past_due') AND public.monthly_worth(s."planPriceId") > 0
+    AND coalesce((SELECT min(e."createdAt") FROM public."ResellerEntry" e WHERE e."resellerId" = p_reseller
+      AND e."forBusinessId" = b.id AND e.kind = 'charge') <= now() - make_interval(days => public.billing_rule('refundDays', 7)), true)
+$$;
 CREATE FUNCTION reseller_percent(p_reseller uuid, p_paying integer) RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $$
   SELECT CASE WHEN p_paying < t."minBusinesses" AND t."minFrom" <= now() THEN t."lowPercent"
@@ -1106,7 +1139,7 @@ BEGIN
   END IF;
   IF p_end <= begins OR p_end > begins + extra + (CASE price.period WHEN 'month' THEN interval '32 days' ELSE interval '367 days' END)
     THEN RETURN 'period'; END IF;
-  percent := public.reseller_percent(r.id, public.reseller_paying(r.id, tenant) + 1);
+  percent := public.reseller_percent(r.id, public.reseller_settled(r.id, tenant) + 1);
   amount := price.amount - price.amount * percent / 100;
   IF public.reseller_balance(r.id) + back - amount < -t."creditLimit" THEN RETURN 'limit'; END IF;
   IF back > 0 THEN
@@ -1191,7 +1224,7 @@ BEGIN
   SELECT x.* INTO i FROM public."SaleItem" x JOIN public."Business" b ON b.id = p_business AND b.region = x.region
     WHERE x.id = p_item AND x."retiredAt" IS NULL AND x.currency = t.currency AND x.amount > 0;
   IF NOT FOUND THEN RETURN 'price'; END IF;
-  percent := public.reseller_percent(r.id, public.reseller_paying(r.id, NULL));
+  percent := public.reseller_percent(r.id, public.reseller_settled(r.id, NULL));
   amount := i.amount - i.amount * percent / 100;
   IF public.reseller_balance(r.id) - amount < -t."creditLimit" THEN RETURN 'limit'; END IF;
   INSERT INTO public."ResellerEntry" ("resellerId", "forBusinessId", kind, amount, currency, key, detail, "actorId")
@@ -1310,7 +1343,9 @@ CREATE FUNCTION partner_staff(p_member uuid, p_phone text, p_name text, p_role t
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE me text := public.partner_works(NULL, ARRAY['owner']); rid uuid := public.partner_here(); person uuid; target uuid := p_member;
 BEGIN
-  PERFORM 1 FROM public."Reseller" WHERE id = rid FOR NO KEY UPDATE;
+  PERFORM 1 FROM public."Reseller" WHERE id = rid AND (status = 'active' OR (status = 'stopped' AND p_status = 'inactive')) FOR NO KEY UPDATE;
+  -- Somebody who only asked to be a reseller takes nobody's place.
+  IF NOT FOUND THEN RETURN 'denied'; END IF;
   IF target IS NULL THEN
     SELECT x."userId" INTO person FROM public.sign_in_user(p_phone) x;
   ELSE
@@ -1361,6 +1396,12 @@ BEGIN
     SELECT 'user', "userId"::text, 'partner.sign_in', 'Reseller', "resellerId"::text FROM public."ResellerMember" WHERE id = member;
   RETURN true;
 END $$;
+-- A no gives its people free: they may apply again or work for another reseller.
+CREATE FUNCTION free_people() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  UPDATE public."ResellerMember" SET status = 'inactive', "updatedAt" = now() WHERE "resellerId" = NEW.id AND status = 'active';
+  RETURN NULL;
+END $$;
 -- What this person is for a reseller, if anything. For the link in the menu and the page of the application.
 CREATE FUNCTION partnership_of(p_user uuid) RETURNS TABLE (status text, name text) LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $$
@@ -1382,6 +1423,19 @@ BEGIN
     VALUES ('user', person::text, 'reseller.apply', 'Reseller', made::text);
   RETURN made;
 END $$;
+-- May this business come to us without asking? When its reseller did not pay for long or is gone, and also
+-- when the reseller did not renew this one plan: nobody is held by the credit limit of somebody else.
+CREATE FUNCTION may_leave(p_business uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT FROM public."Business" b JOIN public."Reseller" r ON r.id = b."resellerId"
+    WHERE b.id = p_business AND (r.stage = 'released' OR r.status = 'ended' OR EXISTS (
+      SELECT FROM public."Subscription" s JOIN public."BusinessSignal" g ON g."businessId" = s."businessId"
+        AND g.kind = 'provider_unpaid' AND g.day = (s."endsAt" AT TIME ZONE 'UTC')::date
+      WHERE s."businessId" = b.id AND s.status IN ('past_due','ended') AND s."endsAt" <= now())
+      -- What this reseller sold is over, whoever ended it. A trial that is over stays with the reseller.
+      OR (EXISTS (SELECT FROM public."Subscription" s WHERE s."businessId" = b.id AND s.status = 'ended')
+        AND EXISTS (SELECT FROM public."ResellerEntry" e WHERE e."resellerId" = r.id AND e."forBusinessId" = b.id AND e.kind = 'charge'))))
+$$;
 -- The face that a visitor sees. Only what everybody may know.
 CREATE FUNCTION brand_of(p_host text) RETURNS TABLE ("resellerId" uuid, name text, colour text, "logoId" uuid, "senderLine" text,
   "supportPhone" text, "supportEmail" text, "chatLine" text, domain text, "careOff" text[], stage text)
@@ -1389,7 +1443,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT r.id, coalesce(b.name, r.name), b.colour, b."logoId", b."senderLine", b."supportPhone", b."supportEmail", b."chatLine",
     CASE WHEN b."domainProvedAt" IS NOT NULL THEN b.domain END, coalesce(b."careOff", '{}'),
     -- After the end of the contract its customers are free to come to us, as after a long time without payment.
-    CASE WHEN r.status = 'ended' THEN 'released' ELSE r.stage END
+    CASE WHEN r.status = 'ended' OR (p_host IS NULL AND public.may_leave(nullif(current_setting('app.tenant_id', true), '')::uuid))
+      THEN 'released' ELSE r.stage END
   FROM public."Reseller" r LEFT JOIN public."ResellerBrand" b ON b."resellerId" = r.id
   WHERE CASE WHEN p_host IS NOT NULL THEN b.domain = lower(p_host) AND b."domainProvedAt" IS NOT NULL AND r.status IN ('active','stopped')
     ELSE r.id = (SELECT x."resellerId" FROM public."Business" x WHERE x.id = nullif(current_setting('app.tenant_id', true), '')::uuid) END
@@ -1436,7 +1491,7 @@ SET search_path = pg_catalog, pg_temp AS $$
 DECLARE tenant uuid := public.billing_tenant(); old uuid;
 BEGIN
   SELECT r.id INTO old FROM public."Business" b JOIN public."Reseller" r ON r.id = b."resellerId"
-    WHERE b.id = tenant AND (r.stage = 'released' OR r.status = 'ended');
+    WHERE b.id = tenant AND public.may_leave(tenant);
   IF old IS NULL OR NOT EXISTS (SELECT FROM public."Membership" WHERE "businessId" = tenant AND "userId" = p_user AND role = 'owner'
     AND status = 'active') THEN RETURN false; END IF;
   UPDATE public."BusinessMove" SET state = 'withdrawn', "decidedAt" = now() WHERE "businessId" = tenant AND state = 'asked';
@@ -1470,7 +1525,7 @@ BEGIN
     VALUES (giver, tenant, CASE WHEN own THEN 'refused' ELSE 'waiting' END, CASE WHEN own THEN 'self' END, CASE WHEN own THEN now() END);
   RETURN CASE WHEN own THEN 'self' ELSE 'yes' END;
 END $$;
--- One person in both, now or before, or a session that worked in both: it is the same company.
+-- One person in both, now or before: it is the same company.
 CREATE FUNCTION same_people(p_one uuid, p_two uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp AS $$
   SELECT EXISTS (SELECT FROM public."Membership" a JOIN public."Membership" b ON b."userId" = a."userId"
@@ -1604,7 +1659,7 @@ END $$;
 CREATE FUNCTION platform_resellers() RETURNS TABLE (id uuid, balance bigint, paying integer, businesses integer, percent integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
   SELECT r.id, public.reseller_balance(r.id), n.paying, (SELECT count(*)::int FROM public."Business" b WHERE b."resellerId" = r.id
-    AND b.status <> 'closed'), public.reseller_percent(r.id, n.paying)
+    AND b.status <> 'closed'), public.reseller_percent(r.id, public.reseller_settled(r.id, NULL))
   FROM public."Reseller" r, LATERAL (SELECT public.reseller_paying(r.id, NULL) AS paying) n
 $$;
 
@@ -1623,14 +1678,16 @@ $$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM crm_definer;
 
-REVOKE ALL ON FUNCTION check_partner_row(), check_care() FROM PUBLIC;
+REVOKE ALL ON FUNCTION check_partner_row(), check_partner_role(), check_care() FROM PUBLIC;
+CREATE TRIGGER free_people AFTER UPDATE OF status ON "Reseller" FOR EACH ROW WHEN (NEW.status = 'refused' AND OLD.status <> 'refused')
+  EXECUTE FUNCTION free_people();
 SET ROLE crm_definer;
 DO $$
 DECLARE f record;
 BEGIN
   FOR f IN SELECT p.oid::regprocedure AS name, p.proname FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
     AND p.proname IN ('partner_member','partner_here','partner_has','care_rule','coupon_percent','coupon_of','plan_worth','reseller_terms',
-      'reseller_balance','reseller_paying','reseller_percent','reseller_sell','reseller_renew','partner_works','partner_note','partner_log','partner_sell',
+      'reseller_balance','reseller_paying','reseller_settled','may_leave','free_people','reseller_percent','reseller_sell','reseller_renew','partner_works','partner_note','partner_log','partner_sell',
       'partner_next','partner_item','partner_refund','partner_trial','partner_create_business','partner_businesses','partner_account','partner_agree',
       'partner_staff','partner_seen','partner_leave','open_partner','partnership_of','apply_reseller','brand_of','partner_domains',
       'move_business','decide_move','leave_reseller','claim_referral','same_people','referral_day','decide_reseller_payment',

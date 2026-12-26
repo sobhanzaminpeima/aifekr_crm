@@ -37,6 +37,15 @@ describe('the domain of a reseller', () => {
     expect([await find('a.ir'), await find('b.ir')]).toEqual([null, 'b.ir']);
   });
 
+  it('is the same name with a dot at its end, and is asked again soon after an error', async () => {
+    let now = 0;
+    const hosts = createPartnerHosts(fake([new Error('down'), ['a.ir']]).db, () => now);
+    expect(await hosts.find('a.ir', 'x')).toBeNull();
+    now = 2_001;
+    expect(await hosts.find('a.ir.', 'x')).toBe('a.ir');
+    expect(await hosts.find('a.ir.:3110', 'x')).toBe('a.ir:3110');
+  });
+
   it('has only the way in, the business area and what these need', () => {
     for (const path of ['/signin', '/app', '/app/customers', '/pay/a/b', '/api/v1/me'])
       expect(isPageOfPartner(path)).toBe(true);

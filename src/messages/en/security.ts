@@ -135,7 +135,7 @@ export const security = {
     credit_dispute_decided:
       'We have answered the dispute of “{business}” about a credit. See the page of the credits.',
     provider_unpaid:
-      'The plan of “{business}” was not renewed. Please talk to {provider}. For now everything works as before.',
+      'The plan of “{business}” was not renewed. Please talk to {provider}. For now everything works as before. If you like, you can move on the page of the provider.',
     provider_released:
       '{provider} has not renewed the plan of “{business}” for some time. Your data is safe. On the page of the provider you can export it or move.',
     move_asked:

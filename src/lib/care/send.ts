@@ -145,7 +145,7 @@ export async function stopAfterAnswer({ tx }: TenantScope): Promise<void> {
   });
 }
 
-/** Who of the owners hears this one now. `later`: somebody would, but it is quiet there. */
+/** Who of the owners hears this one: `now`, and `later` where it is quiet at the moment. */
 async function listeners(s: TenantScope, journey: Journey, hour: number) {
   const owners = await ownersOf(s);
   const choices = await s.tx.careChoice.findMany({ where: { userId: { in: owners } } });
@@ -156,11 +156,10 @@ async function listeners(s: TenantScope, journey: Journey, hour: number) {
       ({ choice }) =>
         (essential || !choice?.off.includes(journey)) && (!marketing || !!choice?.marketingAt),
     );
-  const isAsleep = willing.some(({ choice }) =>
-    isQuiet(hour, choice?.quietFrom ?? 21, choice?.quietTo ?? 9),
-  );
-  // One message goes once. So it waits until nobody of them has a quiet hour.
-  return { willing: willing.map(({ userId }) => userId), later: isAsleep };
+  const [now, later]: [string[], string[]] = [[], []];
+  for (const { userId, choice } of willing)
+    (isQuiet(hour, choice?.quietFrom ?? 21, choice?.quietTo ?? 9) ? later : now).push(userId);
+  return { now, later };
 }
 
 /** Sends what may go now. It can run as often as it likes. */
@@ -184,21 +183,29 @@ export async function sendCare(s: TenantScope, at?: Date): Promise<number> {
   let left =
     WEEK_LIMIT -
     (await s.tx.careTouch.count({
-      where: { state: 'sent', essential: false, sentAt: { gt: daysBefore(now, 7) } },
+      where: { essential: false, toldAt: { gt: daysBefore(now, 7) } },
     }));
   const rows = await s.tx.careJourney.findMany();
   let sent = 0;
   for (const row of waiting) {
+    const isBegun = row.toldAt !== null;
+    const done = { state: 'sent', sentAt: row.toldAt ?? now };
+    // What one owner has heard was sent, also when it became too late for another.
     const skip = (reason: string) =>
-      s.tx.careTouch.update({ where: { id: row.id }, data: { state: 'skipped', reason } });
+      s.tx.careTouch.update({
+        where: { id: row.id },
+        data: isBegun ? done : { state: 'skipped', reason },
+      });
     const journey = rows.find(({ code }) => code === row.journey);
     if (!isJourney(row.journey) || !journey?.isOn) await skip('off');
     else if (row.expiresAt <= now) await skip('late');
     else if (provider?.careOff.includes(row.journey)) await skip('provider');
     else {
-      const { willing, later } = await listeners(s, row.journey, hour);
-      if (willing.length === 0) await skip('choice');
-      else if (!later && (row.essential || left > 0)) {
+      const found = await listeners(s, row.journey, hour);
+      const willing = found.now.filter((id) => !row.toldIds.includes(id));
+      const isAll = found.later.every((id) => row.toldIds.includes(id));
+      if (willing.length === 0 && isAll) await skip('choice');
+      else if (willing.length > 0 && (isBegun || row.essential || left > 0)) {
         const data = kept.parse(row.data);
         const { kind, ...numbers } = data;
         const own = row.text ?? (region === 'iran' ? journey.textFa : journey.textEn);
@@ -208,9 +215,13 @@ export async function sendCare(s: TenantScope, at?: Date): Promise<number> {
         }
         await s.tx.careTouch.update({
           where: { id: row.id },
-          data: { state: 'sent', sentAt: now },
+          data: {
+            toldIds: [...row.toldIds, ...willing],
+            toldAt: row.toldAt ?? now,
+            ...(isAll && done),
+          },
         });
-        if (!row.essential) left -= 1;
+        if (!row.essential && !isBegun) left -= 1;
         sent += 1;
       }
     }
