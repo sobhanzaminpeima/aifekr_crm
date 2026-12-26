@@ -7,7 +7,7 @@ import { Ltr, NumberText } from '@/components/ui/values';
 import { getT } from '@/lib/i18n/server';
 import { mayPlatform } from '@/lib/platform/actions';
 import { readIncidents } from '@/lib/platform/operations/events';
-import { readHealth } from '@/lib/platform/product/health';
+import { readConnections, readHealth } from '@/lib/platform/product/health';
 import { requirePlatform } from '@/lib/platform/server';
 import type { QueueCounts } from '@/worker/heartbeat';
 import { Facts, PageHead, ProvedDialog, When } from '../businesses/parts/shared';
@@ -22,6 +22,7 @@ export default async function HealthPage() {
   const { found } = await read(staff, async (scope) => ({
     ...(await readHealth(scope)),
     incidents: await readIncidents(scope),
+    connections: await readConnections(scope),
   }));
   if (!found) return null;
   const t = await getT();
@@ -64,6 +65,25 @@ export default async function HealthPage() {
             ],
             [t('platformBusiness.health.version'), <Ltr key="v">{version}</Ltr>],
           ]}
+        />
+      </Section>
+      <Section
+        title={t('platformBusiness.health.connections')}
+        text={t('platformBusiness.health.connectionsText')}
+      >
+        <Facts
+          rows={found.connections.map(
+            ({ name, state }) =>
+              [
+                t(`platformBusiness.health.joined.${name}`),
+                <Badge
+                  key={name}
+                  tone={state === 'live' ? 'success' : state === 'test' ? 'warning' : 'neutral'}
+                >
+                  {t(`platformBusiness.health.joinedStates.${state}`)}
+                </Badge>,
+              ] as const,
+          )}
         />
       </Section>
       <Section

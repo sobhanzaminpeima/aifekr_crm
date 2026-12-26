@@ -60,6 +60,9 @@ announcement.publish     x  x  -  -  proof
 setting.view             x  -  -  x
 setting.edit             x  -  -  x  proof
 health.view              x  x  -  x
+maintenance.switch       x  -  -  x  proof
+agent.view               x  x  -  x
+agent.stop               x  -  -  x  proof
 backup.view              x  -  -  x
 jobs.retry               x  -  -  x  proof
 support.view             x  x  -  x

@@ -380,6 +380,19 @@ export const platformBusiness = {
     contact: 'Support:',
   },
   settings: {
+    maintenance: {
+      title: 'Maintenance',
+      text: 'While it is on, the work area of businesses, the reseller panel and the API are closed. Messages of customers still arrive and are kept.',
+      isOn: 'It is closed now. The time we told people:',
+      start: 'Close for maintenance',
+      end: 'Open again',
+      startText:
+        'From now on all users see the status page. It does not open by itself; you have to open it.',
+      endText: 'Everybody can work again from now on.',
+      minutes: 'About how many minutes does it take?',
+      wrong: 'Type a number from 5 to 1440.',
+      done: 'Done',
+    },
     title: 'Platform settings',
     contact: 'How to reach support',
     contactText: 'Customers see it beside important announcements and those about maintenance.',
@@ -389,6 +402,16 @@ export const platformBusiness = {
     saved: 'The contact was saved.',
   },
   health: {
+    connections: 'Connections to the outside',
+    connectionsText: 'From the settings of this server. Test means that nothing really goes out.',
+    joined: {
+      payment: 'Payment of subscriptions',
+      tax: 'Tax system',
+      sms: 'Text messages',
+      model: 'Outside AI model',
+      alert: 'Second route of alerts',
+    },
+    joinedStates: { live: 'Connected', test: 'Test', off: 'Off' },
     title: 'System health',
     text: 'The state right now. The reason of a problem is in the log of the server.',
     again: 'Check again',

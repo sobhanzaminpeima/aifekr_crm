@@ -45,7 +45,8 @@ export function logQuery(table: 'business' | 'platform', where: Prisma.Sql, filt
     where,
     areas &&
       Prisma.sql`split_part("action", '.', 1) in (${Prisma.join(areas.length ? [...areas] : [''])})`,
-    action && Prisma.sql`"action" = ${action}`,
+    // The database takes no zero sign in a text; an action never has one.
+    action && Prisma.sql`"action" = ${action.replaceAll('\0', ' ')}`,
     actorType && Prisma.sql`"actorType"::text = ${actorType}`,
     actorId && Prisma.sql`"actorId" = ${actorId}`,
     target && Prisma.sql`"targetType" = ${target.type} and "targetId" = ${target.id}`,

@@ -3,6 +3,7 @@ import { visitorAddress } from '@/lib/accounts/address';
 import { answer } from '@/lib/api/answer';
 import { database } from '@/lib/db';
 import { isForPilot } from '@/lib/developer';
+import { maintenanceNow } from '@/lib/maintenance';
 import { reportError } from '@/lib/report';
 
 type Context = { params: Promise<{ path: string[] }> };
@@ -25,6 +26,11 @@ async function handle(request: Request, { params }: Context): Promise<Response> 
     }
   }
   try {
+    if ((await maintenanceNow(database())).isOn)
+      return Response.json(
+        { error: { code: 'maintenance' } },
+        { status: 503, headers: { ...headersOut, 'Retry-After': '600' } },
+      );
     const result = await answer(database(), {
       method,
       path: (await params).path.join('/'),

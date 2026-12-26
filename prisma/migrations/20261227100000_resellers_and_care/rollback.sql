@@ -226,11 +226,11 @@ BEGIN
 END $$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM crm_definer;
-DROP FUNCTION apply_reseller(text,text,"Region",text), brand_of(text), care_rule(text,integer), check_care(), check_partner_row(), claim_referral(text), close_reseller_month(uuid,text,timestamptz,timestamptz), correct_reseller(uuid,bigint,text,text), coupon_of(text,uuid), coupon_percent(uuid,uuid), decide_move(uuid,uuid,boolean), decide_reseller_payment(uuid,boolean,text), give_credit(integer,text), leave_reseller(uuid), move_business(uuid), move_name(uuid), open_partner(uuid,text), partner_account(), partner_agree(uuid), partner_businesses(uuid,text,uuid,integer), partner_create_business(uuid,text,text,text,text,text), partner_domains(), partner_has(uuid), partner_here(), partner_item(uuid,uuid,text), partner_leave(), partner_log(text,jsonb), partner_member(), partner_next(uuid,uuid,boolean), partner_note(text,uuid,jsonb), partner_refund(uuid), partner_seen(), partner_sell(uuid,uuid,timestamptz,text), partner_staff(uuid,text,text,text,text), partner_trial(uuid,uuid), partner_works(uuid,text[]), partnership_of(uuid), plan_worth(), platform_add_partner(uuid,text,text), platform_resellers(), referral_day(), reseller_balance(uuid), reseller_paying(uuid,uuid), reseller_percent(uuid,integer), reseller_renew(uuid,timestamptz), reseller_sell(uuid,timestamptz,text,text,text), same_people(uuid,uuid);
+DROP FUNCTION apply_reseller(text,text,"Region",text), brand_of(text), care_rule(text,integer), check_care(), check_partner_row(), claim_referral(text), close_reseller_month(uuid,text,timestamptz,timestamptz), correct_reseller(uuid,bigint,text,text), coupon_of(text,uuid), coupon_percent(uuid,uuid), decide_move(uuid,uuid,boolean), decide_reseller_payment(uuid,boolean,text), give_credit(integer,text), leave_reseller(uuid), move_business(uuid), move_name(uuid), open_partner(uuid,text), partner_account(), partner_agree(uuid), partner_businesses(uuid,text,uuid,integer), partner_create_business(uuid,text,text,text,text,text), partner_domains(), partner_has(uuid), partner_here(), partner_item(uuid,uuid,text), partner_leave(), partner_log(text,jsonb), partner_member(), partner_next(uuid,uuid,boolean), partner_note(text,uuid,jsonb), partner_refund(uuid), partner_seen(), partner_sell(uuid,uuid,timestamptz,text), partner_staff(uuid,text,text,text,text), partner_trial(uuid,uuid), partner_works(uuid,text[]), partnership_of(uuid), plan_worth(), platform_add_partner(uuid,text,text), platform_agents(timestamptz), platform_resellers(), referral_day(), reseller_balance(uuid), reseller_paying(uuid,uuid), reseller_percent(uuid,integer), reseller_renew(uuid,timestamptz), reseller_sell(uuid,timestamptz,text,text,text), same_people(uuid,uuid);
 ALTER TABLE "Subscription" DROP COLUMN "discount";
 ALTER TABLE "Announcement" DROP COLUMN "toResellers";
 DELETE FROM "PlatformCounter" WHERE name = 'reseller';
-DELETE FROM "PlatformSetting" WHERE name = 'care.rules';
+DELETE FROM "PlatformSetting" WHERE name IN ('care.rules', 'agents.rules', 'maintenance');
 -- The rights that only the new functions needed.
 REVOKE ALL ON "PlatformAuditLog", "BusinessSignal" FROM crm_definer;
 GRANT SELECT (id) ON "PlatformAuditLog" TO crm_definer;
@@ -238,3 +238,4 @@ REVOKE SELECT ("provedAt", "provedWith") ON "Session" FROM crm_definer;
 REVOKE ALL ON "Plan", "PlanPrice", "PlanLimit", "SaleItem" FROM crm_partner;
 REVOKE USAGE ON SCHEMA public FROM crm_partner;
 REVOKE SELECT ("businessId", action, "after", "createdAt") ON "AuditLog" FROM crm_definer;
+REVOKE SELECT (agent, state, "createdAt") ON "AgentRequest" FROM crm_definer;

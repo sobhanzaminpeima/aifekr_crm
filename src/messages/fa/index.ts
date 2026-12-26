@@ -18,6 +18,7 @@ export { business } from './business';
 export { partner } from './partner';
 export { platform } from './platform';
 export { platformAdviser } from './platform-adviser';
+export { platformAgents } from './platform-agents';
 export { platformCare } from './platform-care';
 export { platformBusiness } from './platform-business';
 export { platformMoney } from './platform-money';

@@ -31,7 +31,7 @@ const ask = (
   new Promise<Answer>((resolve, reject) => {
     const headers = Object.entries({ host, cookie, ...more }).filter(([, value]) => value);
     const sent = request(
-      { host: '127.0.0.1', port: PORT, path, method, headers: Object.fromEntries(headers) },
+      { host: 'localhost', port: PORT, path, method, headers: Object.fromEntries(headers) },
       (answer) => {
         let text = '';
         answer.setEncoding('utf8');

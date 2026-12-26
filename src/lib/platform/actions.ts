@@ -84,6 +84,11 @@ export const PLATFORM_ACTIONS = {
   'setting.view': { roles: ['owner', 'technical'] },
   'setting.edit': { roles: ['owner', 'technical'], proof: true },
   'health.view': { roles: ['owner', 'support', 'technical'] },
+  /** Closes /app, /partner and the API for a while. */
+  'maintenance.switch': { roles: ['owner', 'technical'], proof: true },
+  'agent.view': { roles: ['owner', 'support', 'technical'] },
+  /** Stops and starts assistants, and lowers their highest level. */
+  'agent.stop': { roles: ['owner', 'technical'], proof: true },
   'backup.view': { roles: ['owner', 'technical'] },
   'jobs.retry': { roles: ['owner', 'technical'], proof: true },
 

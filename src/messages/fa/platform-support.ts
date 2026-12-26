@@ -143,6 +143,12 @@ export const platformSupport = {
   },
   /** One for each action in the log of the platform. A test finds the codes in the source. */
   actions: {
+    agent: {
+      stop: 'دستیارها متوقف شدند',
+      start: 'دستیارها روشن شدند',
+      ceiling: 'بیشترین اختیار دستیارها عوض شد',
+    },
+    maintenance: { start: 'حالت تعمیر روشن شد', end: 'حالت تعمیر خاموش شد' },
     coupon: { create: 'کد تخفیف ساخته شد', retire: 'کد تخفیف برداشته شد' },
     care: {
       decide: 'درباره‌ی یک پیام ماندگاری تصمیم گرفته شد',

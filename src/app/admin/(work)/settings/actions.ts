@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { change } from '@/app/admin/run';
 import type { FormResult } from '@/components/ui/form';
 import { readForm } from '@/lib/http/read-form';
-import { saveContact } from '@/lib/platform/product/settings';
+import { saveContact, switchMaintenance } from '@/lib/platform/product/settings';
+import { toLatinDigits } from '@/lib/text/digits';
 import { PROBLEMS } from '../businesses/parts/problems';
 
 const form = z.strictObject({ phone: z.string().max(200), email: z.string().max(500) });
@@ -59,4 +60,19 @@ export async function saveRelease(data: FormData): Promise<FormResult> {
   return change('/admin/settings', (s, proof) => publish(s, typed, proof), {
     'crm.conflict': { text: (t) => t('agents.fail') },
   });
+}
+
+const pause = z.strictObject({ minutes: z.string().max(10).default('') });
+export async function setMaintenance(isOn: boolean, data: FormData): Promise<FormResult> {
+  const minutes = Number(toLatinDigits(readForm(pause, data).minutes.trim() || '0'));
+  return change(
+    '/admin/settings',
+    (scope, proof) => switchMaintenance(scope, { isOn: isOn === true, minutes }, proof),
+    {
+      'setting.minutes': {
+        text: (t) => t('platformBusiness.settings.maintenance.wrong'),
+        field: 'minutes',
+      },
+    },
+  );
 }

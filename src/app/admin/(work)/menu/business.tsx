@@ -1,4 +1,5 @@
 import {
+  Bot,
   Activity,
   Banknote,
   Building2,
@@ -76,6 +77,13 @@ export const BUSINESS_MENU: readonly AdminEntry[] = [
     icon: <Layers aria-hidden />,
     group: 'product',
     action: 'plan.view',
+  },
+  {
+    href: '/admin/agents',
+    label: (t) => t('platformAgents.title'),
+    icon: <Bot aria-hidden />,
+    group: 'product',
+    action: 'agent.view',
   },
   {
     href: '/admin/coupons',

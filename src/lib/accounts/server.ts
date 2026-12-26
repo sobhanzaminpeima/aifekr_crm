@@ -4,6 +4,7 @@ import { cache } from 'react';
 import { accessOf, type Access } from '@/lib/access';
 import { modulesOn, type ModuleName } from '@/lib/business/modules';
 import { withTenant } from '@/lib/db';
+import { readMaintenance } from '@/lib/maintenance';
 import { providerOf, type Provider } from '@/lib/resellers/provider';
 import { siteBrand } from '@/lib/resellers/site';
 import { sentCookie } from '@/lib/http/cookies';
@@ -42,6 +43,7 @@ const findMember = cache(async (): Promise<Member | null> => {
   const found = await withTenant(
     { businessId, actor: { type: 'user', id: userId } },
     async (scope) => {
+      if ((await readMaintenance(scope)).isOn) return 'closed';
       const access = await accessOf(scope);
       if (!access) return null;
       const { name } = await scope.tx.business.findUniqueOrThrow({
@@ -54,6 +56,7 @@ const findMember = cache(async (): Promise<Member | null> => {
       return { access, businessName: name, modules: await modulesOn(scope), provider };
     },
   );
+  if (found === 'closed') redirect('/status');
   // Left, deactivated or suspended since the last page.
   return found && { person, businessId, ...found };
 });

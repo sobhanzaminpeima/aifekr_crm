@@ -141,6 +141,18 @@ export type OperationCounts = {
   agentFailed: number;
 };
 export type CostRow = { businessId: string; runs: number; cost: bigint; units: number };
+export type AgentNumbers = {
+  agent: string;
+  runs: number;
+  /** It gave an answer or a report. */
+  helped: number;
+  /** It gave the work to a person, or could not work. */
+  handed: number;
+  cost: bigint;
+  /** Suggestions that waited for a yes, and those that got a no. */
+  asked: number;
+  refused: number;
+};
 export type OwnerAlert =
   | 'support_requested'
   | 'support_ended'
@@ -182,6 +194,8 @@ export type PlatformScope = Readonly<{
   operationCounts: () => Promise<OperationCounts>;
   /** What the assistants cost each business in this time, and the units that it was charged. */
   costs: (from: Date, until: Date) => Promise<CostRow[]>;
+  /** What the assistants of all businesses did since then. */
+  agentNumbers: (from: Date) => Promise<AgentNumbers[]>;
   /** After forBusiness(): this money is there. The database alone makes a bill paid. */
   settle: (paymentId: string, receipt: string) => Promise<'paid' | 'excess' | 'already'>;
   /** After forBusiness() and a change of plan: what is above its limits can only be read. */
@@ -365,6 +379,9 @@ export function createPlatform(prisma: PrismaClient) {
           select "channelFailed", "receiptsLate", "agentRuns", "agentFailed" from operation_counts()`;
         return row!;
       },
+      agentNumbers: (from) =>
+        tx.$queryRaw<AgentNumbers[]>`
+          select agent, runs, helped, handed, cost, asked, refused from platform_agents(${from})`,
       costs: (from, until) =>
         tx.$queryRaw<CostRow[]>`
           select "businessId"::text, "runs", "cost", "units" from platform_costs(${from}, ${until})`,

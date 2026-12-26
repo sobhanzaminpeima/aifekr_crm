@@ -6,6 +6,7 @@ import { hashToken, isToken, newToken } from '@/lib/accounts/token';
 import type { SignedIn } from '@/lib/accounts/session';
 import { database, partnerDatabase, type PartnerScope, type Region } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { maintenanceNow } from '@/lib/maintenance';
 import { sentPartnerCookie } from '@/lib/http/cookies';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
 import { termsOf } from './sales';
@@ -30,6 +31,7 @@ export async function asPartner<T>(
 ): Promise<T> {
   const db = requirePanel();
   const person = await requireSignedIn();
+  if ((await maintenanceNow(database())).isOn) redirect('/status');
   const hash = await tokenHash();
   // Another person signed in to the same browser: this session is not theirs.
   const done =

@@ -1,4 +1,5 @@
 import { selectRelease, baseline } from './release';
+import { limitsOf, RULES } from './rules';
 import { z } from 'zod';
 import { hashToken, newToken } from '@/lib/accounts/token';
 import { authorize, allows, type Action } from '@/lib/access';
@@ -130,31 +131,36 @@ export async function controls(s: TenantScope, agent: string) {
   agents.parse(agent);
   const policies = await s.tx.agentPolicy.findMany({ where: { name: { in: ['all', agent] } } });
   const platform = await s.tx.platformSetting.findMany({
-    where: {
-      name: {
-        in: [
-          'agents.all',
-          'agents.' + agent,
-          'agents.business.' +
-            s.businessId
-              .replaceAll('-', '')
-              .replace(/[0-9]/g, (n) => String.fromCharCode(103 + Number(n))),
-        ],
-      },
-    },
+    where: { name: { in: ['agents.all', 'agents.' + agent, RULES] } },
   });
+  const rules = limitsOf(platform.find(({ name }) => name === RULES)?.value);
   const releases = platform
+    .filter(({ name }) => name !== RULES)
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((r) => ({ name: r.name, ...selectRelease(r.value, s.businessId) }));
-  const revision = releases.length
-    ? '.' + hashToken(JSON.stringify(releases.map((r) => r.revision)))
-    : '';
+  const { industry, subscription } = await s.tx.business.findUniqueOrThrow({
+    where: { id: s.businessId },
+    select: { industry: true, subscription: { select: { planId: true } } },
+  });
+  const highest = [
+    rules.plans[subscription?.planId ?? ''],
+    rules.industries[industry ?? ''],
+  ].filter((one) => one !== undefined);
+  // A stop does not take back a yes that was given before; a lower level does.
+  const versions = [...releases.map((r) => r.revision), ...highest];
+  const revision = versions.length ? '.' + hashToken(JSON.stringify(versions)) : '';
   const active =
     releases.find((r) => r.name === 'agents.' + agent) ??
     releases.find((r) => r.name === 'agents.all') ??
     baseline;
   const budget = Math.min(active.budget, ...releases.map((r) => r.budget));
-  const stopped = policies.some((p) => p.stopped) || releases.some((r) => r.stopped);
+  const stopped =
+    policies.some((p) => p.stopped) ||
+    releases.some((r) => r.stopped) ||
+    rules.agents.includes('all') ||
+    rules.agents.includes(agent) ||
+    rules.businesses.includes(s.businessId) ||
+    rules.providers.includes(active.route.provider);
   const levels: Level[] = ['all', agent].map((name) =>
     level.parse(policies.find((p) => p.name === name)?.level ?? 'approve'),
   );
@@ -166,7 +172,7 @@ export async function controls(s: TenantScope, agent: string) {
     route: active.route,
     budget,
     stopped,
-    levels: ['approve' as const, ...levels, ...releases.map((r) => r.ceiling)],
+    levels: ['approve' as const, ...levels, ...releases.map((r) => r.ceiling), ...highest],
     cap,
   };
 }

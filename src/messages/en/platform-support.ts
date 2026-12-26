@@ -147,6 +147,12 @@ export const platformSupport = {
     noneText: 'Change or remove the filters.',
   },
   actions: {
+    agent: {
+      stop: 'Assistants were stopped',
+      start: 'Assistants were started',
+      ceiling: 'The highest level of assistants was changed',
+    },
+    maintenance: { start: 'Maintenance began', end: 'Maintenance ended' },
     coupon: { create: 'Made a coupon', retire: 'Retired a coupon' },
     care: {
       decide: 'A message that keeps customers was decided',

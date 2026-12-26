@@ -5,11 +5,12 @@ import { Section } from '@/components/ui/card';
 import { SelectField, TextField } from '@/components/ui/text-field';
 import { getT } from '@/lib/i18n/server';
 import { formatPhone } from '@/lib/phone';
+import { mayPlatform } from '@/lib/platform/actions';
 import { readSettings } from '@/lib/platform/product/settings';
 import { requirePlatform } from '@/lib/platform/server';
-import { PageHead, ProofFirst, When } from '../businesses/parts/shared';
+import { PageHead, ProofFirst, ProvedDialog, When } from '../businesses/parts/shared';
 import { WorkForm } from '../businesses/parts/work-dialog';
-import { save, saveSms, saveRelease } from './actions';
+import { save, saveSms, saveRelease, setMaintenance } from './actions';
 
 export default async function SettingsPage() {
   const staff = await requirePlatform('setting.view');
@@ -20,7 +21,7 @@ export default async function SettingsPage() {
   }));
   if (!found) return null;
   const t = await getT();
-  const { contact, changed } = found;
+  const { contact, changed, maintenance } = found;
   return (
     <div className="grid max-w-lg gap-8">
       <PageHead title={t('platformBusiness.settings.title')} />
@@ -54,6 +55,55 @@ export default async function SettingsPage() {
             />
           </WorkForm>
         </ProofFirst>
+      </Section>
+      <Section
+        title={t('platformBusiness.settings.maintenance.title')}
+        text={t('platformBusiness.settings.maintenance.text')}
+      >
+        {maintenance.isOn && (
+          <p role="status" className="rounded-md bg-warning-soft px-4 py-3 text-warning">
+            {t('platformBusiness.settings.maintenance.isOn')}
+            {maintenance.until && (
+              <>
+                {' '}
+                <When at={maintenance.until} t={t} />
+              </>
+            )}
+          </p>
+        )}
+        {mayPlatform(staff.role, 'maintenance.switch') && (
+          <div>
+            <ProvedDialog
+              staff={staff}
+              here="/admin/settings"
+              variant={maintenance.isOn ? 'secondary' : 'danger'}
+              label={t(
+                `platformBusiness.settings.maintenance.${maintenance.isOn ? 'end' : 'start'}`,
+              )}
+              title={t(
+                `platformBusiness.settings.maintenance.${maintenance.isOn ? 'end' : 'start'}`,
+              )}
+              text={t(
+                `platformBusiness.settings.maintenance.${maintenance.isOn ? 'endText' : 'startText'}`,
+              )}
+              submit={t(
+                `platformBusiness.settings.maintenance.${maintenance.isOn ? 'end' : 'start'}`,
+              )}
+              done={t('platformBusiness.settings.maintenance.done')}
+              action={setMaintenance.bind(null, !maintenance.isOn)}
+            >
+              {!maintenance.isOn && (
+                <TextField
+                  name="minutes"
+                  kind="number"
+                  label={t('platformBusiness.settings.maintenance.minutes')}
+                  defaultValue="30"
+                  required
+                />
+              )}
+            </ProvedDialog>
+          </div>
+        )}
       </Section>
       <Section title={t('platformBusiness.sms.title')} text={t('platformBusiness.sms.intro')}>
         {providers.map((provider) => {

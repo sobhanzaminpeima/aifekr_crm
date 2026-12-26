@@ -1,6 +1,7 @@
 import { writePlatformAudit } from '@/lib/audit';
-import type { PlatformScope } from '@/lib/db';
+import { databaseNow, type PlatformScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { MAINTENANCE, maintenanceOf } from '@/lib/maintenance';
 import { mayPlatform } from '@/lib/platform/actions';
 import { authorizePlatform } from '@/lib/platform/authorize';
 import type { PlatformProof } from '@/lib/platform/proof';
@@ -20,6 +21,9 @@ export async function readSettings(scope: PlatformScope) {
   return {
     canEdit: mayPlatform(me.role, 'setting.edit'),
     contact: contactOf(row?.value),
+    maintenance: maintenanceOf(
+      (await scope.tx.platformSetting.findUnique({ where: { name: MAINTENANCE } }))?.value,
+    ),
     changed: row && { at: row.updatedAt, by: changedBy?.name ?? null },
   };
 }
@@ -46,5 +50,30 @@ export async function saveContact(
     targetId: CONTACT,
     before: now ? contactOf(now.value) : undefined,
     after: contact,
+  });
+}
+
+/** `minutes` is only what people read. It ends when somebody of us ends it. */
+export async function switchMaintenance(
+  scope: PlatformScope,
+  { isOn, minutes }: { isOn: boolean; minutes: number },
+  proof?: PlatformProof,
+): Promise<void> {
+  const me = await authorizePlatform(scope, 'maintenance.switch', proof);
+  if (isOn && !(Number.isInteger(minutes) && minutes >= 5 && minutes <= 24 * 60))
+    throw new AppError('setting.minutes');
+  const now = await databaseNow(scope.tx);
+  const until = isOn ? new Date(now.getTime() + minutes * 60_000).toISOString() : null;
+  const value = { isOn, until };
+  await scope.tx.platformSetting.upsert({
+    where: { name: MAINTENANCE },
+    create: { name: MAINTENANCE, value, updatedById: me.staffId },
+    update: { value, updatedById: me.staffId },
+  });
+  await writePlatformAudit(scope, {
+    action: isOn ? 'maintenance.start' : 'maintenance.end',
+    targetType: 'PlatformSetting',
+    targetId: MAINTENANCE,
+    after: value,
   });
 }

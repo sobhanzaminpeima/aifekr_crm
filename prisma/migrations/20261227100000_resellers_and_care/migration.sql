@@ -583,6 +583,7 @@ GRANT UPDATE (status, "updatedAt") ON "PartnerThread" TO crm_definer;
 GRANT UPDATE (state, reason, units, "decidedAt") ON "Referral" TO crm_definer;
 GRANT UPDATE (state, reason) ON "CareTouch" TO crm_definer;
 GRANT UPDATE (discount) ON "Subscription" TO crm_definer;
+GRANT SELECT (agent, state, "createdAt") ON "AgentRequest" TO crm_definer;
 GRANT UPDATE ("retiredAt") ON "Coupon" TO crm_definer;
 GRANT INSERT ON "PlatformAuditLog" TO crm_definer;
 GRANT SELECT (id, "businessId", action, "after", "createdAt") ON "AuditLog" TO crm_definer;
@@ -1606,6 +1607,19 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     AND b.status <> 'closed'), public.reseller_percent(r.id, n.paying)
   FROM public."Reseller" r, LATERAL (SELECT public.reseller_paying(r.id, NULL) AS paying) n
 $$;
+
+-- What the assistants of all businesses did, as numbers: no text, no customer and no business.
+CREATE FUNCTION platform_agents(p_from timestamptz)
+RETURNS TABLE (agent text, runs integer, helped integer, handed integer, cost bigint, asked integer, refused integer)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(r.agent, q.agent), coalesce(r.runs, 0), coalesce(r.helped, 0), coalesce(r.handed, 0), coalesce(r.cost, 0),
+    coalesce(q.asked, 0), coalesce(q.refused, 0)
+  FROM (SELECT x.agent, count(*)::int AS runs, count(*) FILTER (WHERE x.outcome IN ('suggested','reported'))::int AS helped,
+      count(*) FILTER (WHERE x.outcome NOT IN ('suggested','reported'))::int AS handed, sum(x.cost)::bigint AS cost
+    FROM public."AgentRun" x WHERE x."createdAt" >= p_from GROUP BY 1) r
+  FULL JOIN (SELECT y.agent, count(*)::int AS asked, count(*) FILTER (WHERE y.state = 'rejected')::int AS refused
+    FROM public."AgentRequest" y WHERE y."createdAt" >= p_from GROUP BY 1) q ON q.agent = r.agent
+$$;
 RESET ROLE;
 REVOKE CREATE ON SCHEMA public FROM crm_definer;
 
@@ -1620,7 +1634,7 @@ BEGIN
       'partner_next','partner_item','partner_refund','partner_trial','partner_create_business','partner_businesses','partner_account','partner_agree',
       'partner_staff','partner_seen','partner_leave','open_partner','partnership_of','apply_reseller','brand_of','partner_domains',
       'move_business','decide_move','leave_reseller','claim_referral','same_people','referral_day','decide_reseller_payment',
-      'correct_reseller','close_reseller_month','give_credit','platform_resellers','platform_add_partner','move_name') LOOP
+      'correct_reseller','close_reseller_month','give_credit','platform_resellers','platform_agents','platform_add_partner','move_name') LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f.name);
     IF f.proname IN ('partner_member','partner_here','partner_has','partner_sell','partner_next','partner_item','partner_item','partner_refund','partner_trial',
       'partner_create_business','partner_businesses','partner_account','partner_agree','partner_staff','partner_seen','partner_leave','partner_log') THEN
@@ -1628,7 +1642,7 @@ BEGIN
     ELSIF f.proname IN ('coupon_percent','coupon_of','reseller_renew','open_partner','partnership_of','apply_reseller','brand_of',
       'partner_domains','move_name','decide_move','leave_reseller','claim_referral','referral_day') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO crm_app', f.name);
-    ELSIF f.proname IN ('decide_reseller_payment','correct_reseller','close_reseller_month','give_credit','platform_resellers','platform_add_partner') THEN
+    ELSIF f.proname IN ('decide_reseller_payment','correct_reseller','close_reseller_month','give_credit','platform_resellers','platform_agents','platform_add_partner') THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO crm_platform', f.name);
     ELSIF f.proname = 'care_rule' THEN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO crm_app, crm_platform', f.name);
