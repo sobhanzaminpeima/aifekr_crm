@@ -19,3 +19,13 @@ condition = "AND"
 paths = ['''^tests/unit/credentials/authenticator\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^GEZDGNBVGY3TQOJQ$''']
+
+# The guide of the public API shows where a key goes. These are three dots, not keys, and one example
+# of an idempotency key.
+[[allowlists]]
+description = "Placeholders in the guide of the API"
+targetRules = ["curl-auth-header", "generic-api-key"]
+condition = "AND"
+paths = ['''^src/app/help/api/samples\.ts$''']
+regexTarget = "secret"
+regexes = ['''^crm_(test|live)_\.\.\.$''', '''^signup-10452$''']
