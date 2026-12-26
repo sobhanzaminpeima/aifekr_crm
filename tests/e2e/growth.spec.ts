@@ -27,11 +27,21 @@ for (const { width, theme } of SIZES)
     await button(billing.choose.order).click();
     await expect(page).toHaveURL(/plan\/invoice\/[\w-]{36}$/);
     await check('plan-invoice');
+    // A transfer with a wrong number is taken back, and the invoice can be paid again.
+    await main.getByLabel(billing.pay.code).fill('12345678');
+    await button(billing.pay.report).click();
+    await expect(main.getByText(billing.pay.reported)).toBeVisible();
+    await check('plan-reported');
+    await button(billing.pay.takeBack).click();
     await button(/^پرداخت ۲٬۴۹۰٬۰۰۰/).click();
     await check('plan-bank');
     await button(billing.pay.testPaid).click();
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(billing.pay.paidTitle);
     await check('plan-paid');
+
+    await page.goto('/app/settings/plan');
+    await expect(main.getByText(billing.refund.amount)).toBeVisible();
+    await check('plan-refund');
 
     await page.goto('/app/settings/plan/credits');
     await expect(main.getByRole('heading', { level: 1 })).toBeVisible();

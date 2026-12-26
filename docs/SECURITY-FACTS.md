@@ -35,6 +35,8 @@ The ending, the kind and the first bytes must agree. Names of files never become
 | Sign-in to `/admin` | 4 for a name from one place, 10 for a name in all, 30 from one address within 30 minutes; 200 a minute in all |
 | Heavy work of one person in an hour | 10 exports, 30 imports, 30 fetched pages, 10 copies or restores, 20 opinions |
 | Chat on a website | 20 messages a minute from one visitor, 120 from one address, 300 for one channel; 200 files a day for one business |
+| Public API | 120 requests a minute for one key, the daily number of the plan for the business, 30 wrong keys a minute from one address |
+| Follow-up messages | 1 to 3 a week for one customer over all chats, not in quiet hours, only after a person has said yes |
 | Passkeys | 10 for each person |
 
 Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/platform/people/limits.ts`, `src/app/api/widget/chat/route.ts`. No limit of the sign-in locks anybody out for longer than an hour, so a stranger cannot keep a real person away.
@@ -57,6 +59,8 @@ Sources: `src/lib/accounts/limits.ts`, `src/lib/accounts/heavy.ts`, `src/lib/pla
 | Key of each business, and of our own people | AES-256-GCM | database, wrapped | with the master key |
 | Merchant id of a business | AES-256-GCM with the key of that business | database, sealed; only the last four signs are shown | when an owner enters a new one, after a fresh proof |
 | Keyed hashes of numbers and codes | HMAC-SHA256 | derived from the master key | with it |
+| API keys of a business | random, SHA-256 | database, only the hash; shown once | by the business, at once when it may be known; all are revoked after a restore |
+| Secret of a webhook address | HMAC-SHA256, sealed with the key of that business | database, sealed; shown once | delete the address and add it again |
 | Passwords | Argon2id, 19 MB, 2 passes | database, only the hash | when the person changes it |
 | Copies of the platform | age, X25519 or the post-quantum kind | public part with the program that writes; secret part with the checker (on the same server, or better on another one), password manager and safe | once a year; the old one stays 14 months |
 | Alerts to the second route | HMAC-SHA256 | settings of the server and of the receiver | once a year |
@@ -71,6 +75,7 @@ A key is made by `ops/pilot/setup.mjs` or `age-keygen`, used only for the row in
 | web | `api.pwnedpasswords.com` | first 5 signs of a hash, never the password |
 | web, worker | `payment.zarinpal.com`, or `sandbox.zarinpal.com` | online payment, **off** unless `CRM_ZARINPAL` says so; merchant id and name of that business, amount and number, no name or phone of the buyer |
 | web | a public https page that somebody typed | knowledge of an agent; only public IPv4, pinned address, no redirect, limits on size and time |
+| worker | a public https address that a business entered (webhook) | kind and id of an event, signed; only public IPv4, pinned address, no redirect, answer thrown away |
 | worker | the address of the alerts | signed, no content of customers |
 | worker | `api.openai.com`, `api.anthropic.com`, Telegram, a sender of SMS | **not connected**; needs the owner's yes |
 | copies | the other storage | sealed copies |

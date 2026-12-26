@@ -282,3 +282,26 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-26 · A merchant id counts only in the mode, sandbox or live, in which it was tried. When Zarinpal refuses the id, online payment closes; when it refuses only the address, it stays open. The owners hear of both.
 - 2026-12-26 · Quotes, invoices, cheques and contracts go to the colleague who gets the work of somebody who leaves. An alert for a person who is gone goes to the owners.
 - 2026-12-26 · The filled text of a contract has at most 100,000 signs. · A place that is repeated thousands of times could keep the server busy for everybody.
+
+## Stage 10 automation, reports, sales agents and our own subscription
+
+- 2026-12-26 · A plan, a price, a paid invoice and new credits come only from functions of the database; the application writes open invoices and wishes. · No fault in a page can give a plan away. · Migration `20261226230000_automation_and_subscription`.
+- 2026-12-26 · Existing customers keep the price they agreed to. A new price is a new row. · `PlanPrice.validFrom`.
+- 2026-12-26 · A refund within the promised days, once a year, returns everything that was paid: the invoice, what an earlier plan had left and was counted, and what was paid ahead. Open orders are void then, because they may count on that money. · Money is never used twice. · `billing_refund()`.
+- 2026-12-26 · Money for an invoice that is void, or whose credit is gone, is written down as money to give back. Nobody of us has to decide. · `billing_settle()`.
+- 2026-12-26 · Cancelling works also while a payment is on its way; that money goes back. A reported transfer can be taken back by the owner. When a trial or the days of grace end while we look for a transfer, the invoice stays open and the plan begins when we have found the money.
+- 2026-12-26 · A wished plan that is not sold any more by then is dropped: the present plan goes on and the owners are told.
+- 2026-12-26 · The parts of the daily work of a business fail alone. The event is tried again. · One fault must not stop the copy of the data.
+- 2026-12-26 · Large refunds of ours, from 500,000,000 rials, need a second person. The number of the bank trace is always needed.
+- 2026-12-26 · The cost of the assistants is counted in rials, so a margin is shown only for income in rials.
+- 2026-12-26 · Above a smaller plan people can look and customers can be read and exported. The places are given out again when somebody leaves; customers are counted at the moment of the work.
+- 2026-12-26 · An export of a suspended business is for an active owner with a fresh proof, and nobody else.
+- 2026-12-26 · A plan without a cap takes nothing from bought credits. When it gets a cap in the middle of a month, the month begins anew.
+- 2026-12-26 · Consent, "stop" and the number of messages a week count for the customer over all chats and merged records, not for one chat. · Whoever says stop means the business.
+- 2026-12-26 · A follow-up that waits for the morning keeps no answer back, and is not sent when the customer has written meanwhile. In the web chat of the shop it appears at once, also at night. · Nothing rings there: the visitor sees it when they open the page.
+- 2026-12-26 · Questions about reports are read by words that we know, become a checked description and never SQL. They do not stand in the address. No model has a part in it yet.
+- 2026-12-26 · Reports of orders do not take off returns, and say so; targets do.
+- 2026-12-26 · A webhook tells only the kind and the id. An address that is down for about three days is switched off; what it misses in the 30 days after that is kept and goes out with one press. One event that fails alone switches nothing off.
+- 2026-12-26 · An idempotency key of the public API counts for 24 hours, and the guide says so.
+- 2026-12-26 · `/` is the public page and `/pricing` reads the present prices in a read-only transaction without a business. The tests of the shell moved to `/showcase`. The settings and the guide of the API exist only where the pilot is on.
+- 2026-12-26 · Open, for the owner: whoever lets a plan run out and buys it again later has had the days of grace for nothing. Kept, because these days are there for honest delays; the other way is to begin the new period at the end of the old one.

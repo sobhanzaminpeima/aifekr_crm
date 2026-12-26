@@ -103,7 +103,8 @@ Aim: at most 15 minutes of data lost, back within 4 hours. Files are copied once
 5. **Is this the real server from now on?** Then `node ops/pilot/release.mjs /srv/crm take-over`: it writes the copies from this moment, begins with a new whole one, and the old server stops writing if it ever comes back. For a rehearsal leave this out. Until then the alert `wal_late` is right.
 6. Look at the held-back events: `docker compose … exec worker node dist/dead-events.js`. `retry <id>` for each that really did not go out, then `close restored` for the rest. The button in `/admin` does not touch them.
 7. What was taken away after the moment of the copy is there again. Go through it with the list of the last days: people removed from a business or from the platform, invitations taken back, recovery codes used. A business that was deleted for good: delete it again with `--asked-again` (section 8). So write down the id and day of each such deletion outside this server.
-8. Change DNS to the new address and tell the customers from which moment work is missing.
+8. The keys of the public API are revoked by the restore: tell the businesses that use them to make new ones. Look at the automations that are on, and at subscriptions in their days of grace: payments after the moment of the copy are missing, so compare `/admin/money` with the account at the bank before a plan ends.
+9. Change DNS to the new address and tell the customers from which moment work is missing.
 
 Once every three months rehearse this on another computer, one time in the year with the name of an old copy.
 
