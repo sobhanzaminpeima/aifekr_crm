@@ -9,6 +9,10 @@ import { moneyDay } from '@/lib/invoices/assistant';
 import { adviserDay } from '@/lib/outreach/adviser';
 import { followupDay, salesDay } from '@/lib/outreach/daily';
 import { targetDay } from '@/lib/reports/targets';
+import { careDay } from '@/lib/care/plan';
+import { hasCare } from '@/lib/care/send';
+import { referralDay } from '@/lib/referral';
+import { watchProvider } from '@/lib/resellers/provider';
 import { enqueue } from '@/lib/outbox';
 import { dropProductLines } from '@/lib/shop/import';
 import { dayIn, wallClock } from '@/lib/time';
@@ -16,6 +20,7 @@ import { dailyCopy, dropExpired } from './archive';
 import { journeys, zoneOf } from './journeys';
 
 export const DAILY_TOPIC = 'pilot.daily';
+export const CARE_TOPIC = 'care.send';
 export const dailyInput = z.strictObject({ day: z.iso.date() });
 /** Copies are made at night, by the clock of the business. */
 const FROM_HOUR = 2;
@@ -44,6 +49,13 @@ export async function planDaily(
             const day = dayIn(now, zone);
             await enqueue(scope, { topic: DAILY_TOPIC, payload: { day }, idempotencyKey: day });
             planned += 1;
+            // Several times a day: a message waits for its hour, for a yes, or for its place in the week.
+            if (await hasCare(scope, now))
+              await enqueue(scope, {
+                topic: CARE_TOPIC,
+                payload: {},
+                idempotencyKey: now.toISOString().slice(0, 13),
+              });
           },
         );
       } catch (error) {
@@ -58,9 +70,18 @@ export async function planDaily(
 /** Everything of one business and one day. It can run again: each part knows what is done. */
 export async function runDaily(run: Transactions, store: Store, signal: AbortSignal) {
   const parts: (() => Promise<unknown>)[] = [
-    ...[passTime, prepareRenewal, openMonth, journeys, moneyDay, targetDay, salesDay].map(
-      (part) => () => run<unknown>(part),
-    ),
+    ...[
+      passTime,
+      prepareRenewal,
+      openMonth,
+      journeys,
+      careDay,
+      watchProvider,
+      referralDay,
+      moneyDay,
+      targetDay,
+      salesDay,
+    ].map((part) => () => run<unknown>(part)),
     ...[followupDay, adviserDay, dropImportLines, dropProductLines].map(
       (part) => () => run<unknown>(part),
     ),

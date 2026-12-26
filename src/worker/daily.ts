@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { privateStore } from '@/lib/files/storage';
 import { EXPORT_TOPIC, exportInput, makeExport } from '@/lib/pilot/archive';
-import { DAILY_TOPIC, dailyInput, planDaily, runDaily } from '@/lib/pilot/daily';
+import { sendCare } from '@/lib/care/send';
+import { CARE_TOPIC, DAILY_TOPIC, dailyInput, planDaily, runDaily } from '@/lib/pilot/daily';
 import { defineEvent } from './define-event';
 import type { JobDefinition } from './jobs';
 
@@ -43,4 +44,14 @@ export const exportEvent = defineEvent({
     withStore(async (store) => {
       await makeExport(inTenant, store, payload.userId, signal);
     }),
+});
+
+/** The messages of the journeys whose moment has come. */
+export const careEvent = defineEvent({
+  topic: CARE_TOPIC,
+  queue: 'maintenance',
+  payload: z.strictObject({}),
+  async handle(_event, { inTenant }) {
+    await inTenant((s) => sendCare(s));
+  },
 });

@@ -31,6 +31,26 @@ export type Alerts = {
   weekly: { answered: string; unanswered: string; approved: string; deals: string };
   /** A week without an answer or a deal is never told as a success. */
   weekly_weak: { answered: string; unanswered: string; approved: string; deals: string };
+  /** Also what the agents have finished, with the saved minutes and how they are counted. */
+  weekly_saved: Record<string, string>;
+  // The other journeys that keep customers, see src/lib/care.
+  first_steps_channel: Nothing;
+  first_steps_answer: Nothing;
+  use_falls: Nothing;
+  sorry_late: Nothing;
+  sorry_answers: Nothing;
+  monthly: Record<string, string>;
+  monthly_unanswered: Record<string, string>;
+  monthly_weak: Record<string, string>;
+  tip_automation: Nothing;
+  tip_knowledge: Nothing;
+  tip_target: Nothing;
+  anniversary: { years: string };
+  year_results: { answered: string; deals: string; day: string };
+  after_leaving: Nothing;
+  reason_fixed: Nothing;
+  /** The words of a person of ours instead of the usual ones. */
+  care_note: { text: string };
   /** It came back to itself, ran too often, or may no longer do its work. It is off now. */
   automation_stopped: { name: string; reason: string };
   automation_note: { name: string; text: string };

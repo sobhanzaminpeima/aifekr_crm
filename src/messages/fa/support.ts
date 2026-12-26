@@ -134,6 +134,8 @@ export const support = {
   },
   /** One for each action in the log of a business. A test finds the codes in the source. */
   actions: {
+    care: { choice: 'انتخاب خبرهای پشتیبانی عوض شد' },
+    referral: { code: 'کد معرفی ساخته شد', claim: 'کد معرفی ثبت شد' },
     invoice: {
       setting: 'تنظیمات پول و فاکتور عوض شد',
       create: 'پیش‌نویس فاکتور ساخته شد',

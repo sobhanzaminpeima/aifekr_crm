@@ -6,6 +6,7 @@ import { readSheet } from 'read-excel-file/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requireProof } from '@/lib/accounts/proof';
 import { newToken } from '@/lib/accounts/token';
+import { sendCare } from '@/lib/care/send';
 import { connectChannel } from '@/lib/channels/receipts';
 import { archiveContact, createContact } from '@/lib/crm/contacts';
 import { openPlatform, type Database, type Platform, type TenantScope } from '@/lib/db';
@@ -444,6 +445,9 @@ describe('the numbers of a week', () => {
       );
     await off.run((s) => setWeekly(s, false));
     for (const { system } of [weak, weak, off]) await system(journeys);
+    // They wait in the queue of all journeys until it is day where the business is.
+    const noon = new Date(new Date().setUTCHours(9, 0, 0, 0) + DAY);
+    for (const { system } of [weak, weak, off]) await system((s) => sendCare(s, noon));
     const kinds = async (userId: string) =>
       (await kindsOf(userId)).filter((kind) => kind.startsWith('weekly'));
     expect(await kinds(weak.boss)).toEqual(['weekly_weak']);

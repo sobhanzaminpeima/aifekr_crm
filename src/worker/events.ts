@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { IMPORT_TOPIC, importPage } from '@/lib/crm/import-service';
 import { REPORT, reportInput, morning } from '@/lib/team/lead';
-import { dailyEvent, exportEvent } from './daily';
+import { careEvent, dailyEvent, exportEvent } from './daily';
 import { defineEvent, type EventHandler } from './define-event';
 import { automationEvent, happenedEvent, webhookEvent } from './happened';
 import {
@@ -36,6 +36,7 @@ export const EVENTS: EventHandler[] = [
     },
   }),
   dailyEvent,
+  careEvent,
   exportEvent,
   expireEvent,
   paymentCheckEvent,

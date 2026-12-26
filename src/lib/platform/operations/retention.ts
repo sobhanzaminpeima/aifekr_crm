@@ -3,7 +3,8 @@ import type { PlatformScope } from '@/lib/db';
 import { HEALTH_REASONS } from '@/lib/pilot/journeys';
 import { authorizePlatform } from '../authorize';
 
-const health = z.object({
+/** The parts of a health signal that the platform reads. */
+export const healthSchema = z.object({
   colour: z.enum(['green', 'yellow', 'red']),
   reasons: z.array(z.enum(HEALTH_REASONS)),
   activeDays: z.number(),
@@ -11,6 +12,7 @@ const health = z.object({
   waiting: z.number(),
   approvals: z.number(),
 });
+export type HealthData = z.infer<typeof healthSchema>;
 const SHOWN = 200;
 
 /** The newest signal of every active business, the ones that need care first. Only numbers. */
@@ -31,7 +33,7 @@ export async function readRetention(scope: PlatformScope) {
     id,
     name,
     day,
-    health: health.safeParse(data).data ?? null,
+    health: healthSchema.safeParse(data).data ?? null,
   }));
   const count = (colour: string) => businesses.filter((b) => b.health?.colour === colour).length;
   return {

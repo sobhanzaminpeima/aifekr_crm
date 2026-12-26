@@ -135,6 +135,8 @@ export const support = {
     unnamed: 'without a name',
   },
   actions: {
+    care: { choice: 'The choice of support news was changed' },
+    referral: { code: 'A referral code was made', claim: 'A referral code was entered' },
     invoice: {
       setting: 'Money settings changed',
       create: 'Draft invoice made',

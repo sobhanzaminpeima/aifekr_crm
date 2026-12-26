@@ -7,7 +7,7 @@ import { mailings } from './mailings';
 import { massActions } from './mass-actions';
 import { phoneChanges } from './phone-changes';
 import type { QueueName } from './queues';
-import { resellers } from './resellers';
+import { resellers, retention } from './resellers';
 import { watch } from './watch';
 
 /**
@@ -38,5 +38,6 @@ export const JOBS: JobDefinition[] = [
   daily,
   watch,
   resellers,
+  retention,
   mailings,
 ];

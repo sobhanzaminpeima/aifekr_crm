@@ -237,3 +237,4 @@ GRANT SELECT (id) ON "PlatformAuditLog" TO crm_definer;
 REVOKE SELECT ("provedAt", "provedWith") ON "Session" FROM crm_definer;
 REVOKE ALL ON "Plan", "PlanPrice", "PlanLimit", "SaleItem" FROM crm_partner;
 REVOKE USAGE ON SCHEMA public FROM crm_partner;
+REVOKE SELECT ("businessId", action, "after", "createdAt") ON "AuditLog" FROM crm_definer;

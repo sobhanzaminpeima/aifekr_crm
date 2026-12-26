@@ -143,6 +143,11 @@ export const platformSupport = {
   },
   /** One for each action in the log of the platform. A test finds the codes in the source. */
   actions: {
+    care: {
+      decide: 'درباره‌ی یک پیام ماندگاری تصمیم گرفته شد',
+      gift: 'با تایید یک نفر به کسب‌وکار اعتبار هدیه داده شد',
+      edit: 'تنظیم سفرهای ماندگاری عوض شد',
+    },
     message: { send: 'به یک نماینده یا کسب‌وکار پیام فرستاده شد' },
     mailing: { plan: 'پیام گروهی ثبت شد', stop: 'پیام گروهی متوقف شد' },
     partner: {

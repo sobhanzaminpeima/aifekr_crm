@@ -27,6 +27,8 @@ export const AREAS = {
     'dispute',
     'partner',
     'provider',
+    'care',
+    'referral',
   ],
   support: ['support_access'],
   system: ['agent', 'automation', 'api_key', 'webhook', 'data_key', 'outbox_event'],

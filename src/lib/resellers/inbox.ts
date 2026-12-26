@@ -1,4 +1,5 @@
 import { accessOf, allows } from '@/lib/access';
+import { stopAfterAnswer } from '@/lib/care/send';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { startReading } from '@/lib/staff/work';
@@ -47,10 +48,12 @@ export async function writeToProvider(
 ): Promise<string> {
   const { resellerId } = await begin(s);
   const ends = { resellerId, forBusinessId: s.businessId };
+  await stopAfterAnswer(s);
   return openThread(s.tx, ends, await authorOf(s), input);
 }
 export async function answerProvider(s: TenantScope, id: string, message: Message): Promise<void> {
   const { resellerId } = await begin(s);
+  await stopAfterAnswer(s);
   await answerThread(s.tx, id, { resellerId }, await authorOf(s), message);
 }
 export async function closeMyTalk(s: TenantScope, id: string): Promise<void> {

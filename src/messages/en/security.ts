@@ -84,6 +84,37 @@ export const security = {
       'Last week you answered {answered} conversations, added {deals} deals and approved {approved} proposals. Conversations without an answer: {unanswered}.',
     weekly_weak:
       'Last week there was no answer and no new deal. Conversations without an answer: {unanswered}. Start in the inbox, or check the channel.',
+    weekly_saved:
+      'Last week {answered} conversations were answered. The agents finished {automated} of them; about {minutes} minutes of your team (counted as 4 minutes each). New deals: {deals}. Unanswered: {unanswered}.',
+    first_steps_channel:
+      'One step is missing for your first result: connect your channel, so that customers reach you here. Write to us when you are stuck.',
+    first_steps_answer:
+      'Your channel is connected. Next, answer the first message or say yes to the first proposal of an agent.',
+    use_falls:
+      'You came here less than usual this week. Does something make your work hard? Write us one sentence and we will put it right.',
+    sorry_late:
+      'We answered your message late. We are sorry. We are working on it and will write the result here.',
+    sorry_answers:
+      'Some answers of the agents were wrong this week and you corrected them. We are sorry. The agents learn from your corrections. Tell us when it happens again.',
+    monthly:
+      'Last month you answered {answered} conversations ({before} the month before) and {deals} deals were added. An idea for this month: plan a follow-up for every open deal.',
+    monthly_unanswered:
+      'Last month you answered {answered} conversations ({before} the month before) and {deals} deals were added. {unanswered} conversations have no answer. An idea for this month: begin with these.',
+    monthly_weak:
+      'Last month there was no answer and no new deal. Conversations without an answer: {unanswered}. Begin by connecting a channel or answering one conversation; write to us for help.',
+    tip_automation:
+      'You have many deals now. With a simple automation, the follow-up of each new deal comes into the list of tasks by itself.',
+    tip_knowledge:
+      'Write the questions that come again and again once into the knowledge of the business, and the agents answer from it.',
+    tip_target:
+      'Your sales are running. Set a target for this month and see every day how much is left.',
+    anniversary: 'We have worked together for {years} years. Thank you for being here.',
+    year_results:
+      'In the past year you answered {answered} conversations and added {deals} deals. Your period ends on {day}.',
+    after_leaving:
+      'Your plan has ended. Thank you for your time with us. Your data is still there, and you can export all of it whenever you like.',
+    reason_fixed: 'What made you leave has been put right. Try it again if you like.',
+    care_note: '{text}',
     agent_handover: 'A conversation needs a human reply.',
     inbox_received: 'New message in {business}.',
     access_opened: 'Your access to "{business}" is open again.',

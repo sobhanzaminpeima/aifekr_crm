@@ -147,6 +147,11 @@ export const platformSupport = {
     noneText: 'Change or remove the filters.',
   },
   actions: {
+    care: {
+      decide: 'A message that keeps customers was decided',
+      gift: 'A business got credit as a gift',
+      edit: 'A journey that keeps customers was changed',
+    },
     message: { send: 'A message went to a reseller or a business' },
     mailing: { plan: 'A message to a group was saved', stop: 'A message to a group was stopped' },
     partner: {

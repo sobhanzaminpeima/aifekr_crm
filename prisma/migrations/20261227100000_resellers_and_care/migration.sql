@@ -585,6 +585,7 @@ GRANT UPDATE (state, reason) ON "CareTouch" TO crm_definer;
 GRANT UPDATE (discount) ON "Subscription" TO crm_definer;
 GRANT UPDATE ("retiredAt") ON "Coupon" TO crm_definer;
 GRANT INSERT ON "PlatformAuditLog" TO crm_definer;
+GRANT SELECT (id, "businessId", action, "after", "createdAt") ON "AuditLog" TO crm_definer;
 INSERT INTO "PlatformCounter" (name, next) VALUES ('reseller', 1001);
 
 SET ROLE crm_definer;
@@ -987,7 +988,9 @@ BEGIN
   WHERE "businessId" = tenant;
   UPDATE public."PlatformInvoice" SET status = 'void', version = version + 1, "updatedAt" = now()
     WHERE "businessId" = tenant AND kind = 'plan' AND status = 'open' AND NOT public.payment_waits(id);
-  PERFORM public.billing_note(p_why, worth, NULL);
+  -- The reason is a name of our own list. The words of the owner stay in the log of the business.
+  PERFORM public.billing_note(p_why, worth, CASE WHEN p_why = 'cancelled' THEN (SELECT a."after"->>'reason' FROM public."AuditLog" a
+    WHERE a."businessId" = tenant AND a.action = 'billing.cancel' ORDER BY a."createdAt" DESC, a.id DESC LIMIT 1) END);
   PERFORM public.fit_plan();
 END $$;
 -- As before. A customer of a reseller gets the longer days of grace of the contract, because it may be
