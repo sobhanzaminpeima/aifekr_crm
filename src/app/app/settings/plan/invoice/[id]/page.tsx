@@ -41,6 +41,7 @@ export default async function PlatformInvoicePage({ params }: { params: Promise<
   // Only whether there is a way. The bank itself is asked in the action.
   const online = canPay && ownBank(async () => Promise.reject(new Error('not here'))) !== null;
   const account = canPay ? ownAccount() : null;
+  const { percent } = invoice.title as { percent?: number };
   const receipt = invoice.payments.find(({ status }) => status === 'verified')?.receipt;
   return (
     <div className="grid max-w-lg min-w-0 gap-8">
@@ -70,6 +71,12 @@ export default async function PlatformInvoicePage({ params }: { params: Promise<
                   to: day(invoice.periodEnd),
                 })}
               </dd>
+            </div>
+          )}
+          {percent !== undefined && (
+            <div className={row}>
+              <dt>{t('billing.choose.code')}</dt>
+              <dd>{t('billing.choose.cut', { count: percent })}</dd>
             </div>
           )}
           {invoice.credit > 0n && (

@@ -8,6 +8,7 @@ import { isCurrency, money, type Money } from '@/lib/money';
 import { ownersOf } from '@/lib/pilot/owners';
 import { startReading, startWork } from '@/lib/staff/work';
 import { dayIn } from '@/lib/time';
+import { toLatinDigits } from '@/lib/text/digits';
 import { cleanText } from '@/lib/text/normalize';
 import { providerOf, renewByReseller, requireDirect } from '@/lib/resellers/provider';
 import { billingRules, isAtOnce, periodEnd, placeOfBusiness, type Offer } from './rules';
@@ -77,9 +78,22 @@ async function nothingOnItsWay({ tx }: TenantScope): Promise<void> {
   if (found > 0) throw new AppError('billing.payment_waits');
 }
 
+type Cut = { id: string; percent: number };
+const lower = (amount: bigint, cut: Cut | null) =>
+  cut ? amount - (amount * BigInt(cut.percent)) / 100n : amount;
+/** A code lowers only the first invoice of a business. Every refusal gives the same answer. */
+async function cutOf({ tx }: TenantScope, code: string, planId: string): Promise<Cut> {
+  const clean = toLatinDigits(code).replace(/[\s-]/g, '').slice(0, 40);
+  const [cut] = await tx.$queryRaw<Cut[]>`
+    select id::text, percent from coupon_of(${clean}, ${planId}::uuid)`;
+  if (!cut) throw new AppError('billing.coupon');
+  return cut;
+}
+
 type Period = { start: Date; end: Date; credit: bigint; key: string; dueAt: Date };
-async function writeInvoice(s: TenantScope, price: Price, period: Period) {
+async function writeInvoice(s: TenantScope, price: Price, period: Period, cut: Cut | null = null) {
   const place = await placeOfBusiness(s);
+  const subtotal = lower(price.amount, cut);
   return s.tx.platformInvoice.create({
     data: {
       businessId: s.businessId,
@@ -88,13 +102,19 @@ async function writeInvoice(s: TenantScope, price: Price, period: Period) {
       key: period.key,
       planId: price.planId,
       planPriceId: price.id,
-      title: { fa: price.plan.nameFa, en: price.plan.nameEn, period: price.period },
+      couponId: cut?.id ?? null,
+      title: {
+        fa: price.plan.nameFa,
+        en: price.plan.nameEn,
+        period: price.period,
+        ...(cut && { percent: cut.percent }),
+      },
       buyer: { name: place.name },
       periodStart: period.start,
       periodEnd: period.end,
-      subtotal: price.amount,
+      subtotal,
       credit: period.credit,
-      total: price.amount - period.credit,
+      total: subtotal - period.credit,
       currency: price.currency,
       dueAt: period.dueAt,
     },
@@ -102,7 +122,7 @@ async function writeInvoice(s: TenantScope, price: Price, period: Period) {
 }
 
 /** What a choice means, before anybody presses anything. */
-export async function preview(s: TenantScope, priceId: string) {
+export async function preview(s: TenantScope, priceId: string, code = '') {
   await requireDirect(s);
   const sub = await subscriptionOf(s);
   const price = await offer(s, sub, priceId);
@@ -112,6 +132,9 @@ export async function preview(s: TenantScope, priceId: string) {
   const paid = isPaid(sub) && sub.price && sub.price.amount > 0n ? (sub.price as Offer) : null;
   const isSame = paid !== null && sub.planPriceId === price.id;
   const atOnce = !isSame && isAtOnce(paid, price);
+  if (code && !atOnce) throw new AppError('billing.coupon');
+  const cut = code ? await cutOf(s, code, price.planId) : null;
+  const amount = lower(price.amount, cut);
   const unused = await unusedOf(s);
   const extra =
     sub.status === 'trial' && sub.endsAt && sub.endsAt > now
@@ -126,19 +149,20 @@ export async function preview(s: TenantScope, priceId: string) {
     isSame,
     atOnce,
     /** A larger rest than the new price: the change waits, or a longer period fits. */
-    tooMuchLeft: atOnce && unused >= price.amount,
+    tooMuchLeft: atOnce && unused >= amount,
     credit: atOnce ? unused : 0n,
-    total: atOnce ? price.amount - unused : price.amount,
+    cut,
+    total: atOnce ? amount - unused : amount,
     start: atOnce ? now : (sub.endsAt ?? now),
     end,
   };
 }
 
 /** Orders a plan: an open invoice at once, or a wish for the end of what is paid. */
-export async function choosePlan(s: TenantScope, priceId: string) {
+export async function choosePlan(s: TenantScope, priceId: string, code = '') {
   await startWork(s, 'subscription.change');
   await requireDirect(s);
-  const found = await preview(s, priceId);
+  const found = await preview(s, priceId, code);
   const { sub, price, now } = found;
   if (found.isSame && !sub.nextPriceId && !sub.cancelledAt && !sub.pauseMonths)
     throw new AppError('billing.same');
@@ -163,18 +187,27 @@ export async function choosePlan(s: TenantScope, priceId: string) {
     return { kind: 'later' as const, at: sub.endsAt };
   }
   if (found.tooMuchLeft) throw new AppError('billing.too_much_left');
-  const invoice = await writeInvoice(s, price, {
-    start: now,
-    end: found.end,
-    credit: found.credit,
-    key: `buy:${crypto.randomUUID()}`,
-    dueAt: new Date(now.getTime() + DAY),
-  });
+  const invoice = await writeInvoice(
+    s,
+    price,
+    {
+      start: now,
+      end: found.end,
+      credit: found.credit,
+      key: `buy:${crypto.randomUUID()}`,
+      dueAt: new Date(now.getTime() + DAY),
+    },
+    found.cut,
+  );
   await writeAudit(s, {
     action: 'billing.order',
     targetType: 'PlatformInvoice',
     targetId: invoice.id,
-    after: { planPriceId: price.id, total: String(invoice.total) },
+    after: {
+      planPriceId: price.id,
+      total: String(invoice.total),
+      ...(found.cut && { couponId: found.cut.id }),
+    },
   });
   return { kind: 'invoice' as const, id: invoice.id };
 }

@@ -291,9 +291,11 @@ describe('the yes of a person of ours', () => {
       ]),
     );
     expect(rows).toEqual([{ kind: 'gift', units: 50 }]);
-    await system(one, (s) => sendCare(s, noon()));
-    const last = (await alerts(one.boss)).at(-1);
-    expect(last).toMatchObject({ kind: 'care_note', data: { text: 'Sorry!' } });
+    expect(await system(one, (s) => sendCare(s, noon()))).toBe(1);
+    // Two connections wrote them, so their order is that of two clocks and says nothing.
+    const got = await alerts(one.boss);
+    expect(got.map(({ kind }) => kind).toSorted()).toEqual(['care_note', 'gift_given']);
+    expect(got).toContainEqual({ kind: 'care_note', data: { text: 'Sorry!' } });
     const { rows: log } = await owner.query(
       `select action from "PlatformAuditLog" where "targetId" = $1`,
       [touch],

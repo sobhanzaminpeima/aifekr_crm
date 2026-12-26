@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import type { FormResult } from '@/components/ui/form';
+import { authorize } from '@/lib/access';
 import { answerOwnTest, OWN_TEST } from '@/lib/billing/bank';
 import { checkVisit, goToBank, reportTransfer, withdrawTransfer } from '@/lib/billing/pay';
 import {
@@ -12,23 +13,49 @@ import {
   keepPlan,
   LEAVE_REASONS,
   pausePlan,
+  preview,
   refundPlan,
   startTrial,
   swapSeat,
 } from '@/lib/billing/plan';
 import { dispute } from '@/lib/billing/wallet';
+import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
+import { claimCode, makeCode } from '@/lib/referral';
 import { memberWork, problemText, reader } from '../../products/work';
 import { bankPage, invoicePage, PLAN, runOfMember, visitPage } from './work';
 
 const act = (business: string, work: Parameters<typeof memberWork>[1]) =>
   memberWork(business, work);
 
-export async function order(business: string, priceId: string) {
+export async function order(business: string, priceId: string, code: string) {
   return act(business, async (s) => {
-    const made = await choosePlan(s, priceId);
+    const made = await choosePlan(s, priceId, String(code));
     return made.kind === 'invoice' ? invoicePage(made.id) : `${PLAN}?done=changed`;
   });
+}
+/** Shows the page with the lower price. Nothing is used until the invoice is made. */
+export async function useCode(business: string, priceId: string, data: FormData) {
+  const code = reader(data).text('code');
+  return act(business, async (s, t) => {
+    await authorize(s, 'subscription.change');
+    try {
+      await preview(s, priceId, code);
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'billing.coupon')
+        return { errors: { code: t('trouble.billing.coupon') } };
+      throw error;
+    }
+    const query = new URLSearchParams({ code });
+    return `${PLAN}/choose/${priceId}?${query}`;
+  });
+}
+export async function recommend(business: string) {
+  return act(business, async (s) => void (await makeCode(s)));
+}
+export async function claim(business: string, data: FormData) {
+  const code = reader(data).text('code');
+  return act(business, (s) => claimCode(s, code));
 }
 export async function buy(business: string, itemId: string) {
   return act(business, async (s) => invoicePage((await buyItem(s, itemId)).id));

@@ -141,6 +141,7 @@ export const security = {
     move_asked:
       'There is a proposal to change who serves “{business}”. Nothing changes until you accept it.',
     gift_given: '“{business}” received {units} credits as a gift.',
+    thanks_received: 'Somebody at {business} said thank you to you.',
     referral_earned: 'You received {units} credits for recommending us to another business.',
     plan_changed: 'The subscription of “{business}” was changed to “{plan}”.',
   },

@@ -297,6 +297,13 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
     'message.send',
     () => ['businesses', form({ id: SOMEBODY, toId: SOMEBODY, subject: 'Hello', text: 'x' })],
   ],
+  [
+    'coupons',
+    'addCoupon',
+    'coupon.edit',
+    () => [form({ code: 'ATTACK01', percent: '10', maxUses: '1', endDay: '', planIds: '' })],
+  ],
+  ['coupons', 'retire', 'coupon.edit', () => [SOMEBODY]],
   ['messages', 'reply', 'message.send', () => [SOMEBODY, form({ text: 'x' })]],
   ['messages', 'close', 'message.send', () => [SOMEBODY]],
   // Whoever may send may stop, and without a new proof: the same people as here.
@@ -702,6 +709,7 @@ const PAGES: readonly [path: () => string, needs?: string][] = [
   [() => '/adviser', 'adviser.view'],
   [() => '/announcements', 'announcement.view'],
   [() => '/announcements/new', 'announcement.edit'],
+  [() => '/coupons', 'money.view'],
   [() => `/announcements/${ids.announcement}`, 'announcement.view'],
   [() => '/approvals', 'approval.view'],
   [() => '/audit', 'audit.view'],

@@ -60,6 +60,7 @@ export default async function BusinessHomePage() {
             {t('crm.todayContacts')} · {formatNumber(fresh, t.locale)}
           </TextLink>
         )}
+        <TextLink href="/app/team">{t('care.team.title')}</TextLink>
       </div>
       {!!found.team?.mentions.length && (
         <section className="grid gap-3 wrap-anywhere">

@@ -143,6 +143,7 @@ export const platformSupport = {
   },
   /** One for each action in the log of the platform. A test finds the codes in the source. */
   actions: {
+    coupon: { create: 'کد تخفیف ساخته شد', retire: 'کد تخفیف برداشته شد' },
     care: {
       decide: 'درباره‌ی یک پیام ماندگاری تصمیم گرفته شد',
       gift: 'با تایید یک نفر به کسب‌وکار اعتبار هدیه داده شد',

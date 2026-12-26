@@ -2,7 +2,18 @@ import type { Shape } from '../shape';
 import type { trouble as fa } from '../fa/trouble';
 
 export const trouble: Shape<typeof fa> = {
+  referral: {
+    refused:
+      'We could not accept this code. Look at it again. It counts only in the first two weeks and before the first purchase.',
+  },
+  team: {
+    text: 'Write in a sentence or two what you say thanks for.',
+    person: 'Choose another colleague.',
+    enough: 'You have said thanks 10 times today. Please go on tomorrow.',
+  },
   billing: {
+    coupon:
+      'This code does not work. It may be over or not be for this plan. A code counts only for the first purchase.',
     from_provider: 'Your plan is with your provider. Write to them for a change.',
     price_changed:
       'The price of this plan has just changed. Open the page again to see the new one.',

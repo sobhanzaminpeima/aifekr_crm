@@ -147,6 +147,7 @@ export const platformSupport = {
     noneText: 'Change or remove the filters.',
   },
   actions: {
+    coupon: { create: 'Made a coupon', retire: 'Retired a coupon' },
     care: {
       decide: 'A message that keeps customers was decided',
       gift: 'A business got credit as a gift',

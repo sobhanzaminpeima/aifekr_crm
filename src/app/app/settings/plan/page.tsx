@@ -346,6 +346,14 @@ export default async function PlanPage({
         </Section>
       )}
 
+      {!provider && mayChange && (
+        <Section title={t('billing.referral.title')} text={t('billing.referral.short')}>
+          <p>
+            <TextLink href={`${PLAN}/referral`}>{t('billing.referral.link')}</TextLink>
+          </p>
+        </Section>
+      )}
+
       {mayChange && billing.refundable && (
         <Section title={t('billing.refund.title')}>
           <p className="max-w-prose text-sm">

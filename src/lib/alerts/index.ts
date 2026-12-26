@@ -128,6 +128,7 @@ export type Alerts = {
   gift_given: { business: string; units: string };
   /** For a business that this one had recommended. */
   referral_earned: { units: string };
+  thanks_received: { business: string };
 };
 
 /**

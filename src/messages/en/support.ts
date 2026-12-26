@@ -136,6 +136,7 @@ export const support = {
   },
   actions: {
     care: { choice: 'The choice of support news was changed' },
+    thanks: { say: 'Thanked a colleague' },
     referral: { code: 'A referral code was made', claim: 'A referral code was entered' },
     invoice: {
       setting: 'Money settings changed',

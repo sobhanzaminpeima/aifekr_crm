@@ -137,6 +137,7 @@ export const security = {
     move_asked:
       'پیشنهادی برای تغییر ارائه‌دهنده‌ی «{business}» رسیده است. تا شما نپذیرید چیزی عوض نمی‌شود.',
     gift_given: 'به «{business}» {units} واحد اعتبار هدیه داده شد.',
+    thanks_received: 'یکی از همکاران «{business}» از شما تشکر کرد.',
     referral_earned: 'برای معرفی یک کسب‌وکار تازه {units} واحد اعتبار گرفتید.',
     plan_changed: 'اشتراک «{business}» به «{plan}» عوض شد.',
   },

@@ -14,6 +14,7 @@ import {
   Newspaper,
   Scale,
   Settings,
+  TicketPercent,
   UserRound,
 } from 'lucide-react';
 import type { AdminEntry } from '.';
@@ -75,6 +76,13 @@ export const BUSINESS_MENU: readonly AdminEntry[] = [
     icon: <Layers aria-hidden />,
     group: 'product',
     action: 'plan.view',
+  },
+  {
+    href: '/admin/coupons',
+    label: (t) => t('platformMoney.coupons.title'),
+    icon: <TicketPercent aria-hidden />,
+    group: 'product',
+    action: 'money.view',
   },
   {
     href: '/admin/flags',
