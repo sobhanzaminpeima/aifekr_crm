@@ -4,7 +4,7 @@ import { accounts } from '@/lib/accounts';
 import { visitorAddress } from '@/lib/accounts/address';
 import type { Browser, SignInResult } from '@/lib/accounts/finish';
 import { DEVICE_SECONDS } from '@/lib/accounts/known-device';
-import { insidePath, INVITE, withNext } from '@/lib/accounts/redirect';
+import { insidePath, INVITE, isPartnerPath, withNext } from '@/lib/accounts/redirect';
 import { sessionToken } from '@/lib/accounts/server';
 import { SESSION_SECONDS } from '@/lib/accounts/session';
 import { hostCookie, noCookie, sentCookie } from '@/lib/http/cookies';
@@ -55,5 +55,6 @@ export async function arrive(next: string, result: SignInResult, spent: string):
   }
   // Somebody without a business has nothing to choose, but may accept an invitation.
   if (insidePath(next) === INVITE) redirect(INVITE);
+  if (isPartnerPath(insidePath(next))) redirect(insidePath(next));
   redirect(withNext('/signin/business', next));
 }

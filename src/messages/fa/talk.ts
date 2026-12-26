@@ -1,0 +1,32 @@
+/** Conversations between the platform, a reseller and a business. */
+export const talk = {
+  subject: 'موضوع',
+  text: 'پیام',
+  file: 'فایل',
+  fileHint: 'عکس یا پی‌دی‌اف، تا نهصد کیلوبایت',
+  send: 'فرستادن',
+  sent: 'پیام رسید',
+  open: 'باز',
+  closed: 'بسته',
+  myTurn: 'منتظر جواب شما',
+  unread: { one: '{count} پیام تازه', other: '{count} پیام تازه' },
+  read: 'خوانده شد',
+  notRead: 'هنوز خوانده نشده',
+  you: 'شما',
+  close: 'بستن گفت‌وگو',
+  closeDone: 'گفت‌وگو بسته شد',
+  back: 'همه‌ی گفت‌وگوها',
+  answer: 'جواب',
+  over: 'طرف این گفت‌وگو عوض شده است. فقط می‌توانید آن را بخوانید.',
+  fileStates: {
+    quarantine: 'هنوز بررسی امنیتی نشده و باز نمی‌شود',
+    clean: 'آماده',
+    refused: 'پذیرفته نشد',
+  },
+  problems: {
+    text: 'پیام را بنویسید.',
+    subject: 'موضوع را بنویسید.',
+    file: 'این فایل پذیرفته نمی‌شود. عکس یا پی‌دی‌اف کوچک‌تر انتخاب کنید.',
+    over: 'طرف این گفت‌وگو عوض شده است. گفت‌وگوی تازه‌ای باز کنید.',
+  },
+} as const;

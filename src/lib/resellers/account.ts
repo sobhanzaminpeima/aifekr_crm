@@ -78,3 +78,27 @@ export async function reportPayment(
   });
   await s.log('partner.payment', { amount: input.amount.toString(), currency: agreed.currency });
 }
+
+/** One monthly invoice with the lines that it adds up. Payments are not among them. */
+export async function readInvoice(s: PartnerScope, id: string) {
+  authorizePartner(s, 'money.view');
+  const bill = z.uuid().safeParse(id).success
+    ? await s.tx.resellerInvoice.findUnique({ where: { id } })
+    : null;
+  if (!bill) throw new AppError('not_found');
+  const lines = await s.tx.resellerEntry.findMany({
+    where: {
+      kind: { in: ['charge', 'item', 'unused', 'refund'] },
+      createdAt: { gte: bill.fromAt, lt: bill.untilAt },
+    },
+    orderBy: { id: 'asc' },
+  });
+  const names = new Map((await s.businesses({ limit: 200 })).map((one) => [one.id, one.name]));
+  return {
+    bill,
+    lines: lines.map((line) => ({
+      ...line,
+      name: line.forBusinessId ? (names.get(line.forBusinessId) ?? null) : null,
+    })),
+  };
+}
