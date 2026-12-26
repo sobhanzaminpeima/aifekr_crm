@@ -15,7 +15,7 @@ import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { allows } from '@/lib/access';
 import { isForDevelopers, isForPilot } from '@/lib/developer';
-import { connections, conversations } from '@/lib/channels/receipts';
+import { connections, conversations, inboxStamp } from '@/lib/channels/receipts';
 import { readThread } from '@/lib/channels/delivery';
 import { look } from '../settings/work';
 import { Blocked } from '../settings/blocked';
@@ -35,10 +35,12 @@ export default async function Inbox({
   if (!isForPilot()) notFound();
   const t = await getT(),
     q = await searchParams;
+  const openId = z.uuid().safeParse(q.id).data ?? null;
   const { why, found } = await look(async (s, { access }) => {
+    const stamp = await inboxStamp(s, openId);
     const rows = await conversations(s, typeof q.q === 'string' ? q.q.slice(0, 90).trim() : '');
     // An older conversation than those of the list opens by its link too.
-    const selected = z.uuid().safeParse(q.id).success ? { id: q.id! } : null;
+    const selected = openId ? { id: openId } : null;
     const manage = allows(access, 'channel.connect');
     const thread = selected
       ? await readThread(s, selected.id).catch((error) => {
@@ -47,6 +49,8 @@ export default async function Inbox({
         })
       : null;
     return {
+      // Before the rest, so that what comes in between is news and is not missed.
+      stamp,
       tip:
         thread &&
         allows(access, 'agent.view') &&
@@ -85,7 +89,7 @@ export default async function Inbox({
     name.length === 43 ? t('crm.visitor') + ' ' + name.slice(-5) : name;
   return (
     <div className="grid min-w-0 max-w-4xl gap-5 wrap-anywhere">
-      <Poll />
+      <Poll id={openId} stamp={found.stamp} />
       <h1 className="text-xl">{t('crm.inbox')}</h1>
       {!!branches.length && (
         <details open={!!q.status}>

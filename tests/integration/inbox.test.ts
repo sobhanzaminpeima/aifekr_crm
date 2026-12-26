@@ -6,6 +6,7 @@ import {
   receive,
   processReceipt,
   conversations,
+  inboxStamp,
 } from '@/lib/channels/receipts';
 import { newToken } from '@/lib/accounts/token';
 import type { Client } from 'pg';
@@ -344,4 +345,41 @@ it('gives conversations and channels to a receiver who may see them, and to nobo
   }
   const row = await run((s) => s.tx.conversation.findFirstOrThrow({ where: { id: thread } }));
   expect(row.ownerId).toBe(helper);
+});
+
+it('gives an open inbox another stamp when something changes, and only for what the person sees', async () => {
+  const { as, boss, businessId, branchId } = await shop();
+  const seller = await newMember(owner, businessId, { role: 'support', own: true });
+  const { id, secret } = await as(boss, (s) =>
+    connectChannel(s, { label: 'mobile', medium: 'sms', branchId }),
+  );
+  const system = <T>(fn: (s: TenantScope) => Promise<T>) =>
+    db.withTenant({ businessId, actor: { type: 'system', id } }, fn);
+  const arrive = async (eventId: string) => {
+    const content = { type: 'text', body: eventId };
+    const raw = Buffer.from(
+      JSON.stringify({ eventId, messageId: eventId, sender: 'a', name: 'a', content }),
+    );
+    const receipt = await system((s) => receive(s, id, { secret, raw, origin: null }));
+    await system((s) => processReceipt(s, id, receipt!));
+  };
+  const stamp = (person: string, open: string | null = null) =>
+    as(person, (s) => inboxStamp(s, open));
+
+  const empty = await stamp(boss);
+  const nothing = await stamp(seller);
+  expect(await stamp(boss)).toBe(empty);
+  await arrive('1');
+  const one = await stamp(boss);
+  expect(one).not.toBe(empty);
+  expect(await stamp(boss)).toBe(one);
+  await arrive('2');
+  expect(await stamp(boss)).not.toBe(one);
+  // It belongs to the boss, so the stamp of the other person stays, also with its id.
+  expect(await stamp(seller)).toBe(nothing);
+  const [thread] = await as(boss, (s) => conversations(s));
+  const opened = await stamp(boss, thread!.id);
+  expect(opened).not.toBe(await stamp(boss));
+  expect(await stamp(seller, thread!.id)).toBe(await stamp(seller, businessId));
+  expect(await stamp(boss, 'no id')).toBe(await stamp(boss));
 });

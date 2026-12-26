@@ -328,6 +328,27 @@ export async function conversations(s: TenantScope, term = '') {
   });
 }
 
+/**
+ * Another text whenever a conversation of this person's inbox changes, or a message of the open one.
+ * It says nothing by itself.
+ */
+export async function inboxStamp(s: TenantScope, openId: string | null): Promise<string> {
+  const { grant } = await startReading(s, 'conversation.view');
+  const mine = { ...limitTo(grant), deletedAt: null };
+  const what = { _count: { _all: true }, _max: { updatedAt: true } } as const;
+  const list = await s.tx.conversation.aggregate({ where: mine, ...what });
+  const id = z.uuid().safeParse(openId).data;
+  const open = id
+    ? await s.tx.inboxMessage.aggregate({
+        where: { conversationId: id, conversation: mine },
+        ...what,
+      })
+    : null;
+  return [list, open]
+    .map((one) => (one ? `${one._count._all}.${one._max.updatedAt?.getTime() ?? 0}` : '-'))
+    .join('_');
+}
+
 export async function widgetChannel(s: TenantScope, id: string, origin: string) {
   system(s, id);
   const row = await s.tx.channelConnection.findFirst({
