@@ -43,6 +43,7 @@ const TABLE: readonly (readonly [code: string, text: Name, field?: string])[] = 
   ['announcement.textFa', 'text', 'textFa'],
   ['announcement.textEn', 'text', 'textEn'],
   ['announcement.end', 'announcement_end', 'endDay'],
+  ['announcement.ours', 'announcement_ours', 'textFa'],
   ['announcement.published', 'announcement_published'],
   ['announcement.over', 'announcement_over'],
   ['setting.phone', 'phone_any', 'phone'],

@@ -5,7 +5,6 @@ export const talk: Shape<typeof fa> = {
   subject: 'Subject',
   text: 'Message',
   file: 'File',
-  fileHint: 'A picture or a PDF, up to 900 kB',
   send: 'Send',
   sent: 'The message is there',
   open: 'Open',

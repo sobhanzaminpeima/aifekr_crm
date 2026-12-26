@@ -30,6 +30,7 @@ const form = z.strictObject({
   regions: text,
   planIds: text,
   ownersOnly: z.literal('on').optional(),
+  toResellers: z.literal('on').optional(),
   startDay: text,
   startTime: text,
   endDay: text,
@@ -38,7 +39,17 @@ const form = z.strictObject({
 
 async function inputOf(data: FormData): Promise<AnnouncementInput> {
   const read = readForm(form, data);
-  const { startDay, startTime, endDay, endTime, regions, planIds, ownersOnly, ...rest } = read;
+  const {
+    startDay,
+    startTime,
+    endDay,
+    endTime,
+    regions,
+    planIds,
+    ownersOnly,
+    toResellers,
+    ...rest
+  } = read;
   const from = await readDayField('startDay', startDay);
   const to = await readDayField('endDay', endDay);
   const begins = await readTime('startTime', startTime, '00:00');
@@ -48,6 +59,7 @@ async function inputOf(data: FormData): Promise<AnnouncementInput> {
     regions: regions.split(',').filter(Boolean) as AnnouncementInput['regions'],
     planIds: planIds.split(',').filter(Boolean),
     ownersOnly: ownersOnly === 'on',
+    toResellers: toResellers === 'on',
     // Empty: as soon as it is published.
     startsAt: from ? instantOf(from, begins, ADMIN_ZONE) : new Date(),
     endsAt: to && instantOf(to, ends, ADMIN_ZONE),

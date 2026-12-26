@@ -288,6 +288,7 @@ describe('announcements', () => {
     regions: [],
     planIds: [],
     ownersOnly: false,
+    toResellers: false,
     startsAt: new Date(Date.now() - 60_000),
     endsAt: null,
     ...change,

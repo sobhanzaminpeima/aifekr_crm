@@ -444,3 +444,31 @@ export const termsCurrency = (region: string) => {
   const code = region === 'iran' ? 'IRR' : 'USD';
   return isCurrency(code) ? code : 'IRR';
 };
+
+/** Who serves this business, what waits for its owner, and where it could go. */
+export async function moveState(scope: PlatformScope, businessId: string) {
+  const me = await authorizePlatform(scope, 'business.view');
+  const { tx } = scope;
+  const { resellerId, region } = await tx.business.findUniqueOrThrow({
+    where: { id: businessId },
+    select: { resellerId: true, region: true },
+  });
+  const asked = await tx.businessMove.findFirst({
+    where: { businessId, state: 'asked', expiresAt: { gt: await databaseNow(tx) } },
+  });
+  const rows = await tx.reseller.findMany({ select: { id: true, name: true } });
+  const nameOf = (id: string | null) => rows.find((row) => row.id === id)?.name ?? null;
+  const open = await tx.reseller.findMany({
+    where: { status: 'active', region, stage: { in: ['good', 'late'] } },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
+  return {
+    resellerId,
+    name: nameOf(resellerId),
+    asked: asked && { toId: asked.toId, to: nameOf(asked.toId) },
+    to: open.filter(({ id }) => id !== resellerId),
+    canMove: mayPlatform(me.role, 'business.move'),
+  };
+}
+export type MoveState = Awaited<ReturnType<typeof moveState>>;

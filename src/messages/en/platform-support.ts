@@ -147,6 +147,8 @@ export const platformSupport = {
     noneText: 'Change or remove the filters.',
   },
   actions: {
+    message: { send: 'A message went to a reseller or a business' },
+    mailing: { plan: 'A message to a group was saved', stop: 'A message to a group was stopped' },
     partner: {
       sign_in: 'A reseller opened the panel',
       agree: 'A reseller agreed to the terms',

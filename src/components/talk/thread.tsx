@@ -13,7 +13,6 @@ type When = (at: Date) => ReactNode;
 export const talkTexts = (t: Translate, send = t('talk.send')) => ({
   text: t('talk.text'),
   file: t('talk.file'),
-  fileHint: t('talk.fileHint'),
   send,
   sent: t('talk.sent'),
 });

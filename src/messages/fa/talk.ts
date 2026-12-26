@@ -3,7 +3,6 @@ export const talk = {
   subject: 'موضوع',
   text: 'پیام',
   file: 'فایل',
-  fileHint: 'عکس یا پی‌دی‌اف، تا نهصد کیلوبایت',
   send: 'فرستادن',
   sent: 'پیام رسید',
   open: 'باز',

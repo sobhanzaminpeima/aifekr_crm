@@ -35,7 +35,10 @@ let business = '';
 let boss = '';
 let bossCookie = '';
 let managerCookie = '';
-const ids = {} as Record<'plan' | 'announcement' | 'mass' | 'access', string>;
+const ids = {} as Record<
+  'plan' | 'announcement' | 'mass' | 'access' | 'reseller' | 'thread',
+  string
+>;
 
 const adminCookie = (token: string) => `__Secure-crm-admin=${token}`;
 
@@ -109,6 +112,19 @@ test.beforeAll(async () => {
     `update "MassAction" set "status" = 'done', "endedAt" = now() where "id" = $1`,
     [ids.mass],
   );
+  ids.reseller = (
+    await platform.query(
+      `insert into "Reseller" ("name", "region", "status") values ('<b>x</b>', 'iran', 'active')
+       returning "id"::text`,
+    )
+  ).rows[0].id;
+  ids.thread = (
+    await platform.query(
+      `insert into "PartnerThread" ("resellerId", "subject", "lastSide", "updatedAt")
+       values ($1, '<img src=x onerror=window.hacked=1>', 'us', now()) returning "id"::text`,
+      [ids.reseller],
+    )
+  ).rows[0].id;
   ids.access = (
     await platform.query(`select request_support($1, 'read', 2, 'کمک')::text as id`, [business])
   ).rows[0].id;
@@ -273,6 +289,56 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
   ['announcements', 'withdraw', 'announcement.publish', () => [SOMEBODY]],
   ['approvals', 'answerApproval', 'approval.decide', () => [SOMEBODY, true]],
   ['approvals', 'takeBackApproval', 'approval.view', () => [SOMEBODY]],
+  [
+    'messages',
+    'start',
+    'message.send',
+    () => ['businesses', form({ id: SOMEBODY, toId: SOMEBODY, subject: 'Hello', text: 'x' })],
+  ],
+  ['messages', 'reply', 'message.send', () => [SOMEBODY, form({ text: 'x' })]],
+  ['messages', 'close', 'message.send', () => [SOMEBODY]],
+  // Whoever may send may stop, and without a new proof: the same people as here.
+  ['messages', 'stopMany', 'message.send', () => [SOMEBODY]],
+  [
+    'messages',
+    'sendMany',
+    'mailing.send',
+    () => [
+      form({
+        ...{ id: SOMEBODY, target: 'resellers', region: '', plan: '', subscription: '' },
+        ...{ level: 'gold', subject: 'Hello', text: 'x', day: '', time: '', typed: '0' },
+      }),
+    ],
+  ],
+  [
+    'resellers',
+    'create',
+    'reseller.edit',
+    () => [form({ id: SOMEBODY, name: 'x', region: 'iran', person: 'x', phone: 'x', note: '' })],
+  ],
+  ['resellers', 'setStatus', 'reseller.edit', () => [SOMEBODY, 'stopped', form(why)]],
+  [
+    'resellers',
+    'offer',
+    'reseller.edit',
+    () => [
+      SOMEBODY,
+      form({
+        ...{ level: 'start', percent: '30', maxPercent: '40', lowPercent: '20' },
+        ...{ minBusinesses: '5', dueDays: '10', blockDays: '10', graceDays: '30', trialDays: '14' },
+        ...{ steps: '', minFrom: '', creditLimit: '1000', currency: 'IRR', note: '' },
+      }),
+    ],
+  ],
+  ['resellers', 'decidePayment', 'money.confirm', () => [ids.reseller, SOMEBODY, false, form(why)]],
+  [
+    'resellers',
+    'correct',
+    'reseller.correct',
+    () => [SOMEBODY, SOMEBODY, form({ direction: 'less', amount: '10', currency: 'IRR', ...why })],
+  ],
+  ['resellers', 'move', 'business.move', () => [SOMEBODY, form({ toId: 'us', ...why })]],
+  ['resellers', 'takeBack', 'business.move', () => [SOMEBODY]],
   ['erasures', 'askForErasure', 'business.erase', () => [SOMEBODY, form(why)]],
   ['erasures', 'acceptErasure', 'business.erase', () => [SOMEBODY]],
   ['health', 'retryEvents', 'jobs.retry', () => []],
@@ -635,6 +701,13 @@ const PAGES: readonly [path: () => string, needs?: string][] = [
   [() => '/plans', 'plan.view'],
   [() => '/plans/new', 'plan.edit'],
   [() => `/plans/${ids.plan}`, 'plan.view'],
+  [() => '/messages', 'message.view'],
+  [() => '/messages/new', 'message.send'],
+  [() => '/messages/many', 'mailing.send'],
+  [() => `/messages/${ids.thread}`, 'message.view'],
+  [() => '/resellers', 'reseller.view'],
+  [() => '/resellers/new', 'reseller.edit'],
+  [() => `/resellers/${ids.reseller}`, 'reseller.view'],
   [() => '/retention', 'retention.view'],
   [() => '/security', 'security.view'],
   [() => '/settings', 'setting.view'],
@@ -688,6 +761,10 @@ test('strange addresses and texts break no page', async () => {
     '/admin/businesses': ['q', 'status', 'plan', 'way'],
     [`/admin/businesses/${business}`]: ['history'],
     '/admin/audit': ['action', 'from', 'until', 'older', 'newer', 'staff', 'who', 'business'],
+    '/admin/messages': ['box', 'way'],
+    '/admin/messages/new': ['box', 'to'],
+    '/admin/messages/many': ['target', 'region', 'level', 'plan', 'subscription'],
+    [`/admin/resellers/${ids.reseller}`]: ['before'],
     '/admin/mass/new': ['kind', 'status', 'region', 'plan', 'subscription'],
     [`/admin/mass/${ids.mass}`]: ['only', 'after'],
     '/admin/support/new': ['q', 'business'],

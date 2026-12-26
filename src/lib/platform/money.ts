@@ -65,8 +65,14 @@ export async function readMoney(scope: PlatformScope) {
       business: { select: { name: true } },
     },
   });
+  /** What comes to us: a reseller keeps its discount. */
+  const net = (amount: bigint, discount: number | null) =>
+    (amount * BigInt(100 - (discount ?? 0))) / 100n;
   const monthly = sums(
-    subscriptions.map(({ price }) => ({ currency: price!.currency, amount: perMonth(price!) })),
+    subscriptions.map(({ price, discount }) => ({
+      currency: price!.currency,
+      amount: net(perMonth(price!), discount),
+    })),
   );
 
   const paid = await tx.platformPayment.findMany({
@@ -77,7 +83,22 @@ export async function readMoney(scope: PlatformScope) {
     where: { kind: 'refund', status: 'returned', updatedAt: { gte: startOfDay(months[0]!, zone) } },
     select: { businessId: true, total: true, currency: true, updatedAt: true },
   });
+  const fromResellers = await tx.resellerPayment.findMany({
+    where: { status: 'confirmed', decidedAt: { gte: startOfDay(months[0]!, zone) } },
+    select: { amount: true, currency: true, decidedAt: true },
+  });
+  // A reseller pays for all its businesses together. For one business its account tells what it owes.
+  const sold = await tx.resellerEntry.findMany({
+    where: {
+      kind: { in: ['charge', 'item', 'unused', 'refund'] },
+      forBusinessId: { not: null },
+      currency: 'IRR',
+      createdAt: { gte: since },
+    },
+    select: { forBusinessId: true, amount: true },
+  });
   const flows = [
+    ...fromResellers.map(({ decidedAt, ...row }) => ({ ...row, businessId: '', at: decidedAt! })),
     ...paid.map((row) => ({ ...row, at: row.verifiedAt! })),
     ...returned.map(({ total, updatedAt, ...row }) => ({ ...row, amount: -total, at: updatedAt })),
   ].map((row) => ({ ...row, month: monthStart(dayIn(row.at, zone)) }));
@@ -173,11 +194,11 @@ export async function readMoney(scope: PlatformScope) {
     churn,
     overdue: subscriptions
       .filter(({ status }) => status === 'past_due')
-      .map(({ businessId, business, plan, price, endsAt, graceUntil }) => ({
+      .map(({ businessId, business, plan, price, endsAt, graceUntil, discount }) => ({
         businessId,
         name: business.name,
         plan,
-        amount: price!.amount,
+        amount: net(price!.amount, discount),
         currency: price!.currency,
         endsAt,
         graceUntil,
@@ -203,11 +224,14 @@ export async function readMoney(scope: PlatformScope) {
               businessId === row.businessId && month === thisMonth && currency === 'IRR',
           )
           .reduce((total, { amount }) => total + amount, 0n);
+        const owed = sold
+          .filter(({ forBusinessId }) => forBusinessId === row.businessId)
+          .reduce((total, { amount }) => total - amount, 0n);
         return {
           ...row,
           name: names.find(({ id }) => id === row.businessId)?.name ?? '',
-          income,
-          margin: income - row.cost,
+          income: income + owed,
+          margin: income + owed - row.cost,
         };
       })
       .toSorted((a, b) => (a.margin < b.margin ? -1 : a.margin > b.margin ? 1 : 0))

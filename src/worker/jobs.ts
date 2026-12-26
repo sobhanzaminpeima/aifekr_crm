@@ -3,6 +3,7 @@ import type { Database, Platform } from '@/lib/db';
 import type { Logger } from '@/lib/log';
 import { cleanUp } from './clean-up';
 import { daily } from './daily';
+import { mailings } from './mailings';
 import { massActions } from './mass-actions';
 import { phoneChanges } from './phone-changes';
 import type { QueueName } from './queues';
@@ -30,4 +31,12 @@ export type JobDefinition = {
   run: (tools: JobTools) => Promise<void>;
 };
 
-export const JOBS: JobDefinition[] = [cleanUp, phoneChanges, massActions, daily, watch, resellers];
+export const JOBS: JobDefinition[] = [
+  cleanUp,
+  phoneChanges,
+  massActions,
+  daily,
+  watch,
+  resellers,
+  mailings,
+];

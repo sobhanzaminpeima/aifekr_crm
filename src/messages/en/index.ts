@@ -23,6 +23,7 @@ export { platform } from './platform';
 export { platformBusiness } from './platform-business';
 export { platformMoney } from './platform-money';
 export { platformPeople } from './platform-people';
+export { platformResellers } from './platform-resellers';
 export { platformSupport } from './platform-support';
 export { reports } from './reports';
 export { security } from './security';

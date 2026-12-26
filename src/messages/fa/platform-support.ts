@@ -143,6 +143,8 @@ export const platformSupport = {
   },
   /** One for each action in the log of the platform. A test finds the codes in the source. */
   actions: {
+    message: { send: 'به یک نماینده یا کسب‌وکار پیام فرستاده شد' },
+    mailing: { plan: 'پیام گروهی ثبت شد', stop: 'پیام گروهی متوقف شد' },
     partner: {
       sign_in: 'یک نماینده وارد پنل شد',
       agree: 'نماینده شرایط قرارداد را پذیرفت',

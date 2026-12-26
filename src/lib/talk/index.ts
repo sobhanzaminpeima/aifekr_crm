@@ -66,14 +66,15 @@ export async function listThreads(
 }
 export type ThreadRow = Awaited<ReturnType<typeof listThreads>>['rows'][number];
 
-/** One conversation. Seeing it marks what the other side wrote as read. */
-export async function readThread(tx: TalkClient, id: string, mine: Side) {
+/** One conversation. Seeing it marks what the other side wrote as read, unless `quiet`. */
+export async function readThread(tx: TalkClient, id: string, mine: Side, quiet = false) {
   const thread = isId(id) ? await tx.partnerThread.findUnique({ where: { id } }) : null;
   if (!thread) throw new AppError('not_found');
-  await tx.partnerMessage.updateMany({
-    where: { threadId: id, readAt: null, side: { not: mine } },
-    data: { readAt: new Date() },
-  });
+  if (!quiet)
+    await tx.partnerMessage.updateMany({
+      where: { threadId: id, readAt: null, side: { not: mine } },
+      data: { readAt: new Date() },
+    });
   const messages = await tx.partnerMessage.findMany({
     where: { threadId: id },
     orderBy: { id: 'desc' },

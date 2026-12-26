@@ -46,7 +46,7 @@ const FIELDS = [
 ] as const;
 
 /** Names that would make customers think of us. */
-const OURS = /ai[\s_-]*fekr|ای[\s\u200c]*آی[\s\u200c]*فکر|ai[\s\u200c]*فکر/i;
+export const OURS = /ai[\s_-]*fekr|ای[\s\u200c]*آی[\s\u200c]*فکر|ai[\s\u200c]*فکر/i;
 
 export const colourProblem = (colour: string): BrandProblem | null => {
   if (colour === '') return null;

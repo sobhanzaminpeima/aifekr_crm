@@ -13,6 +13,7 @@ import { authorizePlatform } from '@/lib/platform/authorize';
 import { planNames } from '@/lib/platform/business/look';
 import { isId } from '@/lib/platform/business/open';
 import type { PlatformProof } from '@/lib/platform/proof';
+import { OURS } from '@/lib/resellers/brand';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
 
 export const ANNOUNCEMENT_KINDS = ['news', 'maintenance', 'important'] as const;
@@ -30,6 +31,8 @@ export type AnnouncementInput = {
   regions: readonly Region[];
   planIds: readonly string[];
   ownersOnly: boolean;
+  /** Also the customers of resellers. The text must then not name us. */
+  toResellers: boolean;
   startsAt: Date;
   endsAt: Date | null;
 };
@@ -77,12 +80,16 @@ export type AnnouncementRow = Awaited<ReturnType<typeof listAnnouncements>>['row
 /** How many businesses the audience is now. The database asks the same for each of them. */
 async function audienceOf(
   { tx }: PlatformScope,
-  { regions, planIds }: { regions: readonly string[]; planIds: readonly string[] },
+  {
+    regions,
+    planIds,
+    toResellers,
+  }: { regions: readonly string[]; planIds: readonly string[]; toResellers: boolean },
 ): Promise<number> {
   const [row] = await tx.$queryRaw<{ total: number }[]>`
     select count(*)::int as total
     from "Business" b join "Subscription" s on s."businessId" = b."id"
-    where b."status" = 'active'
+    where b."status" = 'active' and (${toResellers} or b."resellerId" is null)
       ${regions.length ? Prisma.sql`and b."region"::text = any(${regions}::text[])` : Prisma.empty}
       ${planIds.length ? Prisma.sql`and s."planId" = any(${planIds}::uuid[])` : Prisma.empty}`;
   return row!.total;
@@ -135,20 +142,26 @@ async function check({ tx }: PlatformScope, input: AnnouncementInput) {
     if (!text || text.length > MAX_TEXT) throw new AppError(`announcement.${name}`);
     return text;
   };
-  const { startsAt, endsAt, ownersOnly } = input;
+  const { startsAt, endsAt, ownersOnly, toResellers } = input;
   if (endsAt && endsAt <= startsAt) throw new AppError('announcement.end');
   const planIds = [...new Set(read.data.planIds)];
   const known = await tx.plan.count({ where: { id: { in: planIds } } });
   if (known !== planIds.length) throw new AppError('not_found');
-  return {
-    kind: read.data.kind,
+  const said = {
     titleFa: line('titleFa'),
     titleEn: line('titleEn'),
     textFa: words('textFa'),
     textEn: words('textEn'),
+  };
+  if (toResellers && Object.values(said).some((text) => OURS.test(text)))
+    throw new AppError('announcement.ours');
+  return {
+    kind: read.data.kind,
+    ...said,
     regions: [...new Set(read.data.regions)],
     planIds,
     ownersOnly,
+    toResellers,
     startsAt,
     endsAt,
   };

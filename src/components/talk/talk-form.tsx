@@ -9,7 +9,7 @@ import { FILE_LIMITS, MAX_TEXT } from '@/lib/talk/limits';
 
 type TalkFormProps = {
   action: (data: FormData) => Promise<FormResult>;
-  texts: { text: string; file: string; fileHint: string; send: string; sent: string };
+  texts: { text: string; file: string; send: string; sent: string };
   /** Fields before the message, such as the subject. */
   children?: ReactNode;
 };
@@ -38,7 +38,6 @@ export function TalkForm({ action, texts, children }: TalkFormProps) {
       <FileDrop
         name="file"
         label={texts.file}
-        hint={texts.fileHint}
         kinds={FILE_LIMITS.kinds}
         maxBytes={FILE_LIMITS.maxBytes}
         files={files}
