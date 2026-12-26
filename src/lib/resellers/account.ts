@@ -63,19 +63,12 @@ export async function reportPayment(
   if (input.amount <= 0n || input.amount > 10n ** 15n) throw new AppError('partner.amount');
   const { agreed } = await termsOf(s);
   if (!agreed) throw new AppError('partner.sold.terms');
-  if ((await s.tx.resellerPayment.count({ where: { reference } })) > 0)
-    throw new AppError('partner.reference_used');
-  await s.tx.resellerPayment.createMany({
-    data: [
-      {
-        resellerId: s.house.id,
-        amount: input.amount,
-        currency: agreed.currency,
-        reference,
-        reportedById: s.me.userId,
-      },
-    ],
-  });
+  // Only the columns that a reseller may write. The state of a payment is not among them.
+  const saved = await s.tx.$queryRaw<{ reference: string }[]>`
+    insert into "ResellerPayment" ("resellerId", "amount", "currency", "reference", "reportedById")
+    values (${s.house.id}::uuid, ${input.amount}, ${agreed.currency}, ${reference}, ${s.me.userId}::uuid)
+    on conflict ("resellerId", "reference") do nothing returning "reference"`;
+  if (saved.length !== 1) throw new AppError('partner.reference_used');
   await s.log('partner.payment', { amount: input.amount.toString(), currency: agreed.currency });
 }
 

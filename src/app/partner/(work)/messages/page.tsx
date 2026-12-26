@@ -12,7 +12,7 @@ import { listMailings, partnerThreads, type Box } from '@/lib/resellers/messages
 import { mayPartner } from '@/lib/resellers/roles';
 import { read } from '../../run';
 import { goOn, stopMany } from '../actions';
-import { Missing, whenOf } from '../parts';
+import { Ask, Missing, whenOf } from '../parts';
 
 const HERE = '/partner/messages';
 
@@ -85,13 +85,14 @@ export default async function MessagesPage({ searchParams }: { searchParams: Que
               state === 'sending' &&
               maySend && (
                 <>
-                  <AskFirst
+                  <Ask
                     variant="secondary"
                     label={t('partner.messages.goOn')}
                     fullLabel={`${t('partner.messages.goOn')}: ${title}`}
                     title={t('partner.messages.goOn')}
                     text={t('partner.messages.manyText')}
                     done={t('partner.messages.sent')}
+                    submit={t('partner.messages.goOn')}
                     action={goOn.bind(null, id)}
                   />
                   <AskFirst

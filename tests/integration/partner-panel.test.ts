@@ -1,5 +1,6 @@
 import type { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readAccount, reportPayment } from '@/lib/resellers/account';
 import { openPartnerDatabase, type PartnerDatabase, type PartnerRole } from '@/lib/db';
 import {
   proofLine,
@@ -144,6 +145,25 @@ describe('a message to many businesses', () => {
       ['stopped', 0, 0],
       ['done', 1, 1],
     ]);
+  });
+});
+
+describe('a reported payment', () => {
+  it('waits for us, once for each reference, and does not change the balance', async () => {
+    const report = (reference: string, role: PartnerRole = 'finance') =>
+      mine.as(role, (s) => reportPayment(s, { amount: 5_000n, reference }));
+    const before = await mine.as('finance', readAccount);
+    await expect(report('7788', 'sales')).rejects.toMatchObject({ code: 'access.denied' });
+    await expect(report('77')).rejects.toMatchObject({ code: 'partner.reference' });
+    const both = await Promise.allSettled([report('7788'), report('7788')]);
+    expect(both.map(({ status }) => status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    await expect(report('7788')).rejects.toMatchObject({ code: 'partner.reference_used' });
+    await other.as('finance', (s) => reportPayment(s, { amount: 1n, reference: '7788' }));
+    const after = await mine.as('finance', readAccount);
+    expect(after.payments.map(({ status, amount }) => [status, amount])).toEqual([
+      ['reported', 5_000n],
+    ]);
+    expect(after.account.balance).toBe(before.account.balance);
   });
 });
 

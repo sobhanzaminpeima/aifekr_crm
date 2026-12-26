@@ -15,7 +15,7 @@ import { dayIn, formatDay } from '@/lib/time';
 import { formatNumber, localDigits } from '@/lib/text/digits';
 import { read } from '../../../run';
 import { buy, refund, renewal, sell, trial } from '../../actions';
-import { Missing, PlanState, Proved, whenOf } from '../../parts';
+import { Ask, Missing, PlanState, Proved, whenOf } from '../../parts';
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -163,24 +163,26 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                               price: price(offer.amount, offer.currency),
                             })}
                           </p>
-                          <AskFirst
+                          <Ask
                             variant="secondary"
                             label={t('partner.client.choose', { plan, period })}
                             title={t('partner.client.sellTitle', { plan, name })}
                             text={t('partner.client.sellAsk', { price: cost })}
                             done={t('partner.client.sold')}
+                            submit={t('partner.client.choose', { plan, period })}
                             action={sell.bind(null, id, offer.id, randomUUID())}
                           />
                         </div>
                       );
                     })}
                     {canTry && (
-                      <AskFirst
+                      <Ask
                         label={t('partner.client.trial')}
                         fullLabel={t('partner.client.trialOf', { plan })}
                         title={t('partner.client.trialOf', { plan })}
                         text={t('partner.client.trialAsk')}
                         done={t('partner.client.trialDone')}
+                        submit={t('partner.client.trial')}
                         action={trial.bind(null, id, offers[0]!.planId)}
                       />
                     )}
@@ -209,13 +211,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                       {t('partner.client.itemUnits', { count: item.units })} · {cost}
                     </span>
                   </span>
-                  <AskFirst
+                  <Ask
                     variant="secondary"
                     label={t('partner.client.buy')}
                     fullLabel={`${t('partner.client.buy')}: ${title}`}
                     title={t('partner.client.buyTitle', { item: title, name })}
                     text={t('partner.client.buyAsk', { price: cost })}
                     done={t('partner.client.bought')}
+                    submit={t('partner.client.buy')}
                     action={buy.bind(null, id, item.id, randomUUID())}
                   />
                 </li>

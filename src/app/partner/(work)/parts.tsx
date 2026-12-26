@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { WorkDialog, type WorkDialogProps } from '@/app/admin/(work)/businesses/parts/work-dialog';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button, ButtonLink, type ButtonVariant } from '@/components/ui/button';
@@ -51,31 +50,34 @@ export async function Missing() {
   );
 }
 
-type ProvedProps = Omit<WorkDialogProps, 'trigger'> & {
-  /** Without a fresh proof the button first leads to it, so that nothing typed is lost. */
-  provedNow: boolean;
-  here: `/partner${string}`;
+type AskProps = Omit<WorkDialogProps, 'trigger'> & {
   label: string;
   fullLabel?: string;
   variant?: ButtonVariant;
-  children?: ReactNode;
+};
+/** A button that asks once more, for what is no danger but costs something. */
+export const Ask = ({ label, fullLabel, variant, ...dialog }: AskProps) => (
+  <WorkDialog
+    {...dialog}
+    trigger={
+      <Button variant={variant} aria-label={fullLabel}>
+        {label}
+      </Button>
+    }
+  />
+);
+
+type ProvedProps = AskProps & {
+  /** Without a fresh proof the button first leads to it, so that nothing typed is lost. */
+  provedNow: boolean;
+  here: `/partner${string}`;
 };
 export function Proved(props: ProvedProps) {
-  const { provedNow, here, label, fullLabel, variant, ...dialog } = props;
-  if (!provedNow)
-    return (
-      <ButtonLink href={provePage(here)} variant={variant} aria-label={fullLabel}>
-        {label}
-      </ButtonLink>
-    );
+  const { provedNow, here, ...ask } = props;
+  if (provedNow) return <Ask {...ask} />;
   return (
-    <WorkDialog
-      {...dialog}
-      trigger={
-        <Button variant={variant} aria-label={fullLabel}>
-          {label}
-        </Button>
-      }
-    />
+    <ButtonLink href={provePage(here)} variant={ask.variant} aria-label={ask.fullLabel}>
+      {ask.label}
+    </ButtonLink>
   );
 }

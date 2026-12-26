@@ -217,7 +217,10 @@ export async function stopMailing(s: PartnerScope, id: string): Promise<void> {
 export async function listMailings(
   tx: Pick<PartnerScope['tx'], 'mailing' | 'mailingItem' | 'partnerMessage'>,
 ) {
-  const rows = await tx.mailing.findMany({ orderBy: { id: 'desc' }, take: 30 });
+  const rows = await tx.mailing.findMany({
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 30,
+  });
   const ids = rows.map(({ id }) => id);
   const states = await tx.mailingItem.groupBy({
     by: ['mailingId', 'state'],
