@@ -14,6 +14,7 @@ Update at the end of each stage.
 | 07 | gate passed, **no-go for release** | 2026-12-26 | On the production images: 150 browser tests, installation, release, rollback, restore, damaged copy and load target (500 sign-ins a minute, 1,000 active people, 95 % under 0.5 s). See docs/plans/07-evidence.md. | Needs the owner: SMS sender, server, second storage, lawyer's text, outside penetration test, written approval. |
 | 08 | gate passed | 2026-12-26 | Mac gate d976f3d, 1173 unit, 650 integration, 155 production and 257 preview browser tests. Test bank and simulated Telegram only. Apply the shop and shop_pay_token migrations. See docs/plans/08-evidence.md. | Needs the owner: Telegram bot, payment contract, file scanner, tax rate. |
 | 09 | gate passed | 2026-12-26 | Mac gate 40fb273, 1183 unit, 709 integration, 160 production and 257 preview browser tests. A payment in the public sandbox of Zarinpal from start to end. Apply the invoices migration. See docs/plans/09-evidence.md. | Needs the owner: merchant ids and a written yes for real payments, tax adviser, lawyer. |
+| 10 | gate passed | 2026-12-26 | Mac gate d9ccb75, 1214 unit, 779 integration, 170 production and 257 preview browser tests. Test bank and simulated Telegram only. Apply the automation_and_subscription migration. See docs/plans/10-evidence.md. | Needs the owner: final prices and refund rule, account and merchant id of ours, lawyer's text. Coupons and the sale of single modules are not built. |
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.
