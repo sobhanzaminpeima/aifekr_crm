@@ -1,4 +1,9 @@
 export const agents = {
+  rehearsal: 'Test database restore drill',
+  unverified: 'Restore unverified.',
+  disk: 'At least ten percent free disk space',
+  testOnly: 'This check covers synthetic data only. Check live backups separately.',
+
   pilot: 'Start guide and weekly report',
   welcome:
     'Review your industry and create a pipeline. Connect a test channel and answer the first message in the inbox.',

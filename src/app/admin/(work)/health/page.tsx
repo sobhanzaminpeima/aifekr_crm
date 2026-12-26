@@ -1,3 +1,4 @@
+import { systemStatus } from '@/lib/pilot/status';
 import { read } from '@/app/admin/run';
 import { Badge } from '@/components/ui/badge';
 import { ButtonLink } from '@/components/ui/button';
@@ -18,6 +19,7 @@ export default async function HealthPage() {
   const { found } = await read(staff, readHealth);
   if (!found) return null;
   const t = await getT();
+  const { latest, disk } = await systemStatus();
   const { services, worker, waitingEvents, deadEvents, version } = found;
   const works = (isWell: boolean) => (
     <Badge tone={isWell ? 'success' : 'danger'}>
@@ -35,6 +37,15 @@ export default async function HealthPage() {
           </ButtonLink>
         }
       />
+      <Section title={t('agents.rehearsal')} text={t('agents.testOnly')}>
+        <p>
+          {latest?.verified ? works(true) : t('agents.unverified')}{' '}
+          {latest && <When at={latest.checked} t={t} />}
+        </p>
+        <p>
+          {t('agents.disk')} · {disk === null ? t('platformBusiness.unknown') : works(disk)}
+        </p>
+      </Section>
       <Section title={t('platformBusiness.health.services')}>
         <Facts
           rows={[
