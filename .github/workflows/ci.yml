@@ -23,7 +23,11 @@ env:
 
 jobs:
   verify:
-    name: Types, lint, tests, build, browser
+    name: ${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [verify, browser, preview]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -41,17 +45,27 @@ jobs:
       - run: npm run db:setup
       - run: npm run db:migrate
       - run: npm run db:seed
-      - run: npm run verify
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - if: matrix.suite == 'verify'
+        run: npm run verify
+      # The production browser tests use the same migrated _test schema as Vitest.
+      # Each job owns its PostgreSQL instance and runs independently.
+      - if: matrix.suite == 'browser'
+        run: node_modules/.bin/tsx -e "import prepare from './tests/support/prepare-database'; prepare().catch(error => { console.error(error); process.exitCode = 1; })"
+      - if: matrix.suite != 'verify'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run e2e
+      - if: matrix.suite != 'verify'
+        run: npx playwright install --with-deps --only-shell chromium
+      - if: matrix.suite == 'browser'
+        run: npm run e2e:browser
+      - if: matrix.suite == 'preview'
+        run: npm run e2e:preview
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: test-results
+          name: test-results-${{ matrix.suite }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
