@@ -37,6 +37,8 @@ const run = (one: One, cost: number, ago = '1 minute') =>
 beforeAll(async () => {
   owner = await connect('owner');
   await emptyPlatform(owner);
+  // The real worker in another test may have written the brief of today.
+  await owner.query(`delete from "PlatformBrief" where kind = 'adviser'`);
   staff = {
     owner: await newStaff(owner, { role: 'owner' }),
     support: await newStaff(owner, { role: 'support' }),

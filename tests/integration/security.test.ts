@@ -13,6 +13,7 @@ import { createLogger } from '@/lib/log';
 import { createSecurity } from '@/lib/security';
 import { completePhoneChanges } from '@/lib/security/due-changes';
 import { createPasskeys } from '@/lib/security/passkeys';
+import { earlierCode } from '../support/authenticator';
 import { connect, testDatabase } from '../support/database';
 import { TestDevice } from '../support/passkey';
 import { newAddress, newPhone, signInTools, startAt, wrongCode } from '../support/sign-in';
@@ -88,10 +89,7 @@ async function addAuthenticator({ person }: Newcomer) {
   const proof = requireProof(person);
   expect(await security.account.startAuthenticator(person, proof)).toBe(true);
   const { key } = (await security.account.pendingAuthenticator(person, proof, 'Test'))!;
-  // The step before this one is good only until the next one begins, so not in its last seconds.
-  const left = 30_000 - (Date.now() % 30_000);
-  if (left < 5000) await new Promise((done) => setTimeout(done, left));
-  const code = authenticatorCode(key, new Date(Date.now() - 30_000));
+  const code = await earlierCode(key);
   const result = await security.account.confirmAuthenticator(person, proof, code);
   if (result.kind !== 'added') throw new Error(result.kind);
   return { key, codes: result.codes };
