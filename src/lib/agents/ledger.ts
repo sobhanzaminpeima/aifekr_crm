@@ -64,9 +64,12 @@ export async function recordOutcome(s: TenantScope, raw: Outcome) {
   }
   const previous = await tx.agentCredit.findFirst({
     where: { issue: input.issue },
-    orderBy: { id: 'desc' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
-  const now = await databaseNow(tx);
+  // The clock of a server can jump back a little. The next event is still later than the one before.
+  const clock = await databaseNow(tx);
+  const after = previous ? previous.createdAt.getTime() + 1 : 0;
+  const now = new Date(Math.max(clock.getTime(), after));
   const units = unitsFor(previous, input.kind, now);
   if ((input.kind === 'confirmed' || input.kind === 'silent') && !units)
     throw new AppError('agent.unresolved');
@@ -83,7 +86,7 @@ export async function recordOutcome(s: TenantScope, raw: Outcome) {
   if (units < 0) {
     const charged = await tx.agentCredit.findFirst({
       where: { issue: input.issue, units: { gt: 0 } },
-      orderBy: { id: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     if (charged) await giveBack(s, charged.id);
   }

@@ -463,7 +463,8 @@ describe('an announcement', () => {
           planIds: [],
           ownersOnly: false,
           toResellers,
-          startsAt: new Date(),
+          // A minute ago, because the clocks of the test and of the database differ a little.
+          startsAt: new Date(Date.now() - 60_000),
           endsAt: null,
           ...more,
         }),

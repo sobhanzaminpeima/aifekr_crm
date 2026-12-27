@@ -86,9 +86,10 @@ const asBoss = <T>({ businessId, boss }: One, fn: (s: TenantScope) => Promise<T>
 const code = (name: string) => ({ code: name });
 const change = ({ businessId }: One, sql: string, more: unknown[] = []) =>
   inBusiness(owner, businessId, () => owner.query(sql, [businessId, ...more]));
-/** Noon in Tehran, some days from now. */
+/** The next noon in Tehran, never more than a day away whatever the time is now, and some days on. */
+const HALF_PAST_EIGHT = 8.5 * 3_600_000;
 const noon = (days = 0) =>
-  new Date(Math.floor(Date.now() / DAY) * DAY + (days + 1) * DAY + 8.5 * 3_600_000);
+  new Date(Math.ceil((Date.now() - HALF_PAST_EIGHT) / DAY) * DAY + HALF_PAST_EIGHT + days * DAY);
 const night = (days = 0) => new Date(noon(days).getTime() + 12 * 3_600_000);
 /** Alerts belong to one person, so they are read as this person. */
 const alerts = async (userId: string) => {

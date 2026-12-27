@@ -128,16 +128,37 @@ export async function readMoney(scope: PlatformScope) {
       amount: before,
     })),
   );
-  const moved = sums(
-    events.map(({ businessId, before, monthly: after, currency }) => ({
-      currency: currency ?? currencyOf.get(businessId) ?? null,
-      amount: after - before,
-    })),
+  // The share is of those who were there at the start. Who came and left within the month is none of them.
+  const present = new Map(
+    subscriptions.map(({ businessId, price, discount }) => [
+      businessId,
+      { currency: price!.currency, amount: net(perMonth(price!), discount) },
+    ]),
   );
+  const changes = new Map<string, typeof events>();
+  for (const row of events)
+    changes.set(row.businessId, [...(changes.get(row.businessId) ?? []), row]);
+  const atStart = [...new Set([...present.keys(), ...changes.keys()])].map((businessId) => {
+    const own = changes.get(businessId) ?? [];
+    const is = present.get(businessId);
+    const amount = own.reduce((rest, row) => rest - row.monthly + row.before, is?.amount ?? 0n);
+    const currency =
+      is?.currency ??
+      own.find((row) => row.currency)?.currency ??
+      currencyOf.get(businessId) ??
+      null;
+    return { currency, amount: amount > 0n ? amount : 0n, isGone: !is };
+  });
+  const started = sums(atStart);
+  const gone = sums(atStart.filter(({ isGone }) => isGone));
   const churn = lostSums.map(({ currency, amount }) => {
-    const is = monthly.find((one) => one.currency === currency)?.amount ?? 0n;
-    const start = is - (moved.find((one) => one.currency === currency)?.amount ?? 0n);
-    return { currency, amount, percent: start > 0n ? Number((amount * 1000n) / start) / 10 : null };
+    const of = (all: Sum[]) => all.find((one) => one.currency === currency)?.amount ?? 0n;
+    const start = of(started);
+    return {
+      currency,
+      amount,
+      percent: start > 0n ? Number((of(gone) * 1000n) / start) / 10 : null,
+    };
   });
 
   const named = { business: { select: { id: true, name: true } } } as const;

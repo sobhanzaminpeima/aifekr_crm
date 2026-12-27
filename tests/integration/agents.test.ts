@@ -155,6 +155,23 @@ it('charges confirmed outcomes once, reverses reopening, and keeps handover free
   expect(unitsFor(prior, 'silent', new Date(86400000))).toBe(1);
   expect(unitsFor({ ...prior, units: 1 }, 'reopened', new Date(72 * 3600000 + 1))).toBe(0);
 });
+it('charges and gives back in the right order, also when the clock of the database jumps back', async () => {
+  const { run, businessId } = await fixture();
+  const issue = crypto.randomUUID();
+  // Written while the clock was two seconds ahead.
+  await inBusiness(owner, businessId, () =>
+    owner.query(
+      `insert into "AgentCredit" (id, "businessId", agent, "eventKey", issue, kind, units, "createdAt")
+       values (uuidv7(interval '2 seconds'), $1, 'responder', $2, $3, 'answered', 0, now() + interval '2 seconds')`,
+      [businessId, newToken(), issue],
+    ),
+  );
+  const record = (kind: Outcome['kind']) =>
+    run((s) => recordOutcome(s, { kind, eventKey: newToken(), issue }));
+  expect((await record('confirmed')).units).toBe(1);
+  expect((await record('reopened')).units).toBe(-1);
+  expect((await run(usage)).used).toBe(0);
+});
 it('keeps knowledge tenant-local and never executes customer text or an injected provider instruction', async () => {
   const { run, businessId, branchId } = await fixture();
   const other = await fixture();

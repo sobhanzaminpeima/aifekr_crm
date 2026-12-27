@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { recordOutcome } from '@/lib/agents/ledger';
@@ -6,8 +7,10 @@ import { reportTransfer } from '@/lib/billing/pay';
 import { balanceOf, dispute } from '@/lib/billing/wallet';
 import {
   openDatabase,
+  openPartnerDatabase,
   openPlatform,
   type Database,
+  type PartnerDatabase,
   type PlatformRole,
   type PlatformScope,
   type TenantScope,
@@ -30,15 +33,18 @@ import { platformProofOf } from '@/lib/platform/proof';
 import { connect, newBusinesses, urls } from '../support/database';
 import { inBusiness, newBranch, newMember } from '../support/members';
 import { emptyPlatform, newStaff } from '../support/platform';
+import { newClient, newReseller } from '../support/reseller';
 
 const platform = openPlatform(urls.platform, 4);
 let owner: Client;
 let db: Database;
+let partners: PartnerDatabase;
 let staff: Record<PlatformRole, string>;
 
 beforeAll(async () => {
   owner = await connect('owner');
   db = openDatabase(urls.app);
+  partners = openPartnerDatabase(urls.partner);
 });
 beforeEach(async () => {
   await emptyPlatform(owner);
@@ -54,6 +60,7 @@ afterAll(async () => {
   await owner.query(`delete from "PlatformSetting" where name = 'billing.rules'`);
   await emptyPlatform(owner);
   await platform.close();
+  await partners.close();
   await db.close();
   await owner.end();
 });
@@ -262,8 +269,37 @@ describe('a plan that we change by hand', () => {
     const after = await as('finance', readMoney);
     expect(after.lost - before.lost).toBe(1);
     expect(totalOf(after.churn) - totalOf(before.churn)).toBe(amount);
+    const small = before.churn.find(({ currency }) => currency === 'IRR')?.percent ?? 0;
     const row = after.churn.find(({ currency }) => currency === 'IRR')!;
-    expect(row.percent).toBeGreaterThan(0);
+    expect(row.percent).toBeGreaterThan(small);
+    expect(row.percent).toBeLessThanOrEqual(100);
+
+    // Whoever comes in this month changes nothing of what was there at its start, also when a
+    // reseller keeps a discount.
+    const house = await newReseller(owner, partners, { creditLimit: 10n ** 13n });
+    const { rows: prices } = await owner.query(`select x.id::text from "PlanPrice" x
+      join "Plan" p on p.id = x."planId" where p.code = 'professional' and x.region = 'iran' and x.period = 'month'`);
+    for (let i = 0; i < 20; i += 1) {
+      const next = await newClient(owner, house.id);
+      const end = new Date(Date.now() + 30 * 86_400_000);
+      const wish = { businessId: next.businessId, priceId: prices[0].id, end, key: randomUUID() };
+      expect(await house.as('owner', (s) => s.sell(wish))).toBe('done');
+    }
+    const later = (await as('finance', readMoney)).churn;
+    expect(later.find(({ currency }) => currency === 'IRR')!.percent).toBe(row.percent);
+    // Neither does whoever came and left within the same month.
+    const short = await customer();
+    for (const status of ['active', 'ended'] as const)
+      await as('owner', (s) =>
+        changePlan(
+          s,
+          { id: short.businessId, planId, price: 'month', status, reason: 'آزمون' },
+          proofOf('owner'),
+        ),
+      );
+    const last = await as('finance', readMoney);
+    expect(last.lost - after.lost).toBe(1);
+    expect(last.churn.find(({ currency }) => currency === 'IRR')!.percent).toBe(row.percent);
   });
 });
 
