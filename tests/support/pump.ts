@@ -18,7 +18,19 @@ export async function pump(db: Database, owner: Client, businessId: string, earl
       ),
     );
     const [event] = rows;
-    if (!event) return done;
+    if (!event) {
+      // The clock of the database can step back a little, and what was just written is due in a moment.
+      // The worker looks again and again, so this does the same.
+      const { rows: soon } = await inBusiness(owner, businessId, () =>
+        owner.query(
+          `select pg_sleep(extract(epoch from min("nextAttemptAt") - clock_timestamp()))::text
+           from "OutboxEvent" where status = 'pending'
+           having min("nextAttemptAt") between clock_timestamp() and clock_timestamp() + interval '1 second'`,
+        ),
+      );
+      if (soon.length > 0) continue;
+      return done;
+    }
     const handler = EVENTS.find(({ topic }) => topic === event.topic);
     if (!handler) throw new Error(`Nobody handles ${event.topic}.`);
     await handler.run(
