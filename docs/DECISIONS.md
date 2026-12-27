@@ -332,3 +332,10 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Each owner hears a care message outside of the own quiet hours. It counts once for the limit of the week.
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
+
+### 2026-12-27 · Stage 11, tables
+
+- A shop will use a separate CRM_STORE_URL or a proved buyer-facing domain. A pending challenge reserves nothing. Until slice 4 adds the shared reseller claim and proof path, PostgreSQL refuses every shop proof. Business copies omit challenge and proof. No proxy lookup or public route is live.
+- Keep the existing Cart, Order and inventory. Sales have a per-business key independent of receipt number. Keep the current nonnegative stock checks until the conflict service can account for shortages. Transfer approval and movements belong together in slice 2.
+- A till is the physical drawer. Each shift fixes its currency. Cash in is positive, cash out negative and a closing marker moves zero. Store the count separately. Allocate positions under the parent lock in the writing service. An entry key identifies one payment component. Parcel events also have explicit positions.
+- Restrict new tables to the tenant role with column-specific changes. Keep support out until there is an explicit support use case. No service permissions are added in this slice.
