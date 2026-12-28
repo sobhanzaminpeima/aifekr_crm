@@ -170,6 +170,10 @@ export const support = {
       ignore: 'Deposit set aside or taken back',
     },
     shop: {
+      zoneAdd: 'Shipping zone added',
+      zoneEdit: 'Shipping zone updated',
+      zoneArchive: 'Shipping zone archived',
+
       setting: 'The settings of the shop were changed',
       channel: 'The shop in Telegram was opened or closed',
     },
@@ -199,6 +203,7 @@ export const support = {
       off: 'A discount was switched off',
     },
     order: {
+      parcel: 'Parcel status recorded',
       create: 'An order was written',
       edit: 'An order was changed',
       place: 'An order was placed',

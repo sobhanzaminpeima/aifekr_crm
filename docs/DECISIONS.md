@@ -333,6 +333,13 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-28 · Stage 11, shipping
+
+- Each branch has its own list of zones. A city or neighbourhood belongs to at most one active zone at that branch. Staff choose the zone explicitly when entering an order. Free-form addresses are insufficient for automatic matching. Keep the shop rate and the existing manual charge for other destinations.
+- The existing price.change right controls rates. The server checks the order branch, the currency and the current rate. As with the shop setting, the free threshold includes equality and uses the goods subtotal before discounts and tax. A change to a draft's price needs a fresh decision. A placed order keeps its fee even after a zone is archived.
+- Collect a confirmed pickup at its branch with no fee or parcel. For shipping, one parcel per order is enough here. The manual service accepts a supplied code or issues a local one. The simulator uses a TEST prefix. Neither contacts a carrier. Print the barcode from its stored code and fetch the address only with fresh order and contact permissions.
+- The order lock serializes each change. A document key deduplicates preparation. A transition key and a monotonically increasing position on each parcel order its immutable events independently of clocks and ids. Staff can search by code within their order access. Buyer-facing tracking belongs to later slices.
+
 ### 2026-12-27 · Stage 11, tables
 
 - A shop will use a separate CRM_STORE_URL or a proved buyer-facing domain. A pending challenge reserves nothing. Until slice 4 adds the shared reseller claim and proof path, PostgreSQL refuses every shop proof. Business copies omit challenge and proof. No proxy lookup or public route is live.

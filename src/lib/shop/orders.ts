@@ -26,6 +26,9 @@ import {
 import { giveUseBack, takeUse } from './discounts';
 import { tellBuyer } from './notices';
 import { discountOf, ruleToJson, type Rule } from './pricing';
+import { carrierName } from './carrier';
+import { dispatch, pack, progressParcel } from './parcels';
+import { freightInput, routeOf } from './shipping';
 import { quote, type Quote, type Wanted } from './quote';
 import { defaultWarehouse, shopSetting } from './setting';
 import { byVariant, holdStock, moveStock, releaseStock, sellStock } from './stock';
@@ -105,6 +108,8 @@ const amountsOf = (found: Quote) => ({
   subtotal: found.subtotal,
   discountTotal: found.discountTotal,
   taxTotal: found.taxTotal,
+  delivery: found.delivery,
+  zoneId: found.zoneId,
   shipping: found.shipping,
   total: found.total,
   discountId: found.rule?.id ?? null,
@@ -319,6 +324,7 @@ export async function cancelCore(scope: TenantScope, order: Row, reason: string)
       version: { increment: 1 },
     },
   });
+  if (order.status === 'confirmed') await progressParcel(scope, order, 'cancelled');
   await addEvent(scope, order.id, 'cancelled', { reason });
   await writeAudit(scope, {
     action: 'order.cancel',
@@ -377,7 +383,8 @@ const newOrder = z.strictObject({
   delivery: delivery.optional(),
   code: code(24).nullable().default(null),
   hand: hand.default(null),
-  shipping: amount.optional(),
+  branchId: z.uuid().optional(),
+  shipping: freightInput.optional(),
   /** Straight away an order that holds its pieces, not only a draft. */
   place: z.boolean().default(false),
   /** What the person saw. Something else is told first. */
@@ -421,6 +428,7 @@ export async function createOrder(scope: TenantScope, raw: z.input<typeof newOrd
   const { grant } = await begin(scope, 'order.edit');
   const data = newOrder.parse(raw);
   const contact = onlyAllowed(grant, await customerForWork(scope, data.contactId));
+  if (data.branchId && data.branchId !== contact.branchId) throw new AppError('crm.conflict');
   await requireOpenCustomer(scope, contact.id);
   return writeOrder(scope, contact, 'manual', data);
 }
@@ -438,7 +446,7 @@ export async function writeOrder(
       scope,
       data.lines.map((one) => one.variantId),
     );
-  const found = await quote(scope, data.lines, data);
+  const found = await quote(scope, data.lines, { ...data, branchId: contact.branchId });
   checkQuote(found);
   await checkHand(scope, contact, data.hand, found.subtotal, found.currency);
   if (data.total !== undefined && data.total !== found.total)
@@ -513,7 +521,8 @@ const draftChange = z.strictObject({
   lines: wanted.optional(),
   code: code(24).nullable().optional(),
   hand: hand.optional(),
-  shipping: amount.optional(),
+  branchId: z.uuid().optional(),
+  shipping: freightInput.optional(),
 });
 /** The goods and the discount change only in a draft. Later the pieces are promised or sold. */
 export async function editDraft(scope: TenantScope, raw: z.input<typeof draftChange>) {
@@ -526,10 +535,15 @@ export async function editDraft(scope: TenantScope, raw: z.input<typeof draftCha
   const code = data.code !== undefined ? data.code : (old?.code ?? null);
   const byHand =
     data.hand !== undefined ? data.hand : data.code || !old || old.id ? null : handOf(old);
+  if (data.branchId && data.branchId !== order.branchId) throw new AppError('crm.conflict');
+  const choice = routeOf(order);
   const found = await quote(scope, data.lines ?? now, {
+    branchId: order.branchId,
     code,
     hand: byHand,
-    shipping: data.shipping ?? (data.lines ? undefined : order.shipping),
+    shipping:
+      data.shipping ??
+      (choice !== 'shipping' ? { route: choice } : data.lines ? undefined : order.shipping),
   });
   checkQuote(found);
   await checkHand(scope, order, byHand, found.subtotal, found.currency);
@@ -597,14 +611,21 @@ export async function placeOrder(
   const found = order.pricesAgreed
     ? null
     : await quote(scope, now, {
+        branchId: order.branchId,
         code: old?.code ?? null,
         hand: old && !old.id ? handOf(old) : null,
-        shipping: order.shipping,
+        shipping: routeOf(order) === 'shipping' ? order.shipping : { route: routeOf(order) },
       });
   const { gone } = found ?? (await quote(scope, now));
   if (gone.length > 0) throw new AppError('shop.gone');
   // What a customer has accepted in a quote stays, whatever the goods cost today.
-  if (found && (found.total !== order.total || found.rule?.id !== (old?.id ?? undefined))) {
+  // A price increase can make shipping free while leaving the total unchanged.
+  if (
+    found &&
+    (found.total !== order.total ||
+      found.shipping !== order.shipping ||
+      found.rule?.id !== (old?.id ?? undefined))
+  ) {
     await tx.orderLine.deleteMany({ where: { orderId: order.id } });
     await tx.orderLine.createMany({ data: linesOf(businessId, order.id, found) });
     await tx.order.update({
@@ -634,10 +655,28 @@ const sending = z.strictObject({
   ...revision.shape,
   shipmentCode: code(40).nullable().default(null),
 });
-export async function sendOrder(scope: TenantScope, raw: z.input<typeof sending>) {
-  const { shipmentCode, ...which } = sending.parse(raw);
+const preparing = sending.extend({ carrier: carrierName });
+export async function prepareParcel(scope: TenantScope, raw: z.input<typeof preparing>) {
+  const { shipmentCode, carrier, ...which } = preparing.parse(raw);
   const { order } = await openOrder(scope, 'order.edit', which);
-  if (order.status !== 'confirmed') throw new AppError('crm.conflict');
+  const parcel = await pack(scope, order, carrier, shipmentCode);
+  return parcel.id;
+}
+
+/** Mark the last leg without sending a second dispatch notification. */
+export async function outForDelivery(scope: TenantScope, raw: z.input<typeof revision>) {
+  const { order } = await openOrder(scope, 'order.edit', raw);
+  if (order.status !== 'sent') throw new AppError('crm.conflict');
+  await progressParcel(scope, order, 'out_for_delivery');
+  await scope.tx.order.update({ where: { id: order.id }, data: { version: { increment: 1 } } });
+}
+
+export async function sendOrder(scope: TenantScope, raw: z.input<typeof sending>) {
+  const { shipmentCode: typed, ...which } = sending.parse(raw);
+  const { order } = await openOrder(scope, 'order.edit', which);
+  if (order.status !== 'confirmed' || order.delivery === 'pickup')
+    throw new AppError('crm.conflict');
+  const shipmentCode = await dispatch(scope, order, typed);
   const row = await scope.tx.order.update({
     where: { id: order.id },
     data: {
@@ -658,7 +697,9 @@ export async function sendOrder(scope: TenantScope, raw: z.input<typeof sending>
 }
 export async function deliverOrder(scope: TenantScope, raw: z.input<typeof revision>) {
   const { order } = await openOrder(scope, 'order.edit', raw);
-  if (order.status !== 'sent') throw new AppError('crm.conflict');
+  const pickup = order.delivery === 'pickup';
+  if (order.status !== (pickup ? 'confirmed' : 'sent')) throw new AppError('crm.conflict');
+  if (!pickup) await progressParcel(scope, order, 'delivered');
   await scope.tx.order.update({
     where: { id: order.id },
     data: {
@@ -715,6 +756,7 @@ export async function copyOrder(scope: TenantScope, orderId: string) {
   const { name, phone, address, postalCode, note } = order;
   return writeOrder(scope, contact, 'manual', {
     lines: left,
+    shipping: { route: routeOf(order) },
     code: null,
     hand: null,
     place: false,
@@ -791,6 +833,8 @@ export async function orders(scope: TenantScope, raw: z.input<typeof filter> = {
                 ...(number === null ? [] : [{ number }]),
                 ...(read?.ok ? [{ phone: read.e164 }] : []),
                 { trackingCode: digits.toUpperCase() },
+                { shipmentCode: digits.toUpperCase() },
+                { rowsParcel_order: { some: { trackingCode: digits.toUpperCase() } } },
                 { name: { contains: text, mode: 'insensitive' as const } },
               ],
             }
@@ -838,6 +882,8 @@ export async function orderById(scope: TenantScope, orderId: string) {
     await tx.order.findFirst({
       where: { id: z.uuid().parse(orderId) },
       include: {
+        zone: { select: { name: true, days: true } },
+        branch: { select: { name: true } },
         contact: { select: { id: true, name: true, branchId: true, ownerId: true } },
         conversation: chat,
         lines: {

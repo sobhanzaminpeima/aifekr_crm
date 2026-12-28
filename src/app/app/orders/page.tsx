@@ -32,6 +32,7 @@ export default async function Orders({
     zone: await zoneFor(scope),
     make: allows(access, 'order.edit') && allows(access, 'customer.view'),
     report: allows(access, 'report.sales'),
+    zones: allows(access, 'price.change'),
   }));
   if (why) return <Blocked why={why} />;
   const t = await getT();
@@ -42,6 +43,9 @@ export default async function Orders({
       {t('shop.orders.make')}
     </ButtonLink>
   );
+  const shipping = found.zones && (
+    <ButtonLink href="/app/orders/shipping">{t('shop.freight.zones')}</ButtonLink>
+  );
   const isFiltered = q || status || channel || before;
   if (!rows.length && !isFiltered)
     return (
@@ -49,12 +53,18 @@ export default async function Orders({
         level={1}
         title={t('shop.orders.emptyTitle')}
         text={t('shop.orders.emptyText')}
-        action={add}
+        action={
+          <div className="flex flex-wrap gap-3">
+            {add}
+            {shipping}
+          </div>
+        }
       />
     );
   return (
     <div className="grid min-w-0 max-w-5xl gap-6">
       <Head title={t('shop.orders.title')}>
+        {shipping}
         {report && <ButtonLink href="/app/orders/report">{t('shop.orders.export')}</ButtonLink>}
         {add}
       </Head>

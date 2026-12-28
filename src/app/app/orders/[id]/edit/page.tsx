@@ -7,6 +7,7 @@ import { formatAmount } from '@/lib/money';
 import { products } from '@/lib/shop/catalog';
 import { orderById } from '@/lib/shop/orders';
 import { shippingFor, shopSetting } from '@/lib/shop/setting';
+import { zoneChoices, routeOf } from '@/lib/shop/shipping';
 import { formatNumber } from '@/lib/text/digits';
 import { Head } from '../../../products/parts';
 import { Blocked } from '../../../settings/blocked';
@@ -28,6 +29,7 @@ export default async function EditDraft({ params }: { params: Promise<{ id: stri
         access,
         setting: await shopSetting(scope),
         business: scope.businessId,
+        zones: await zoneChoices(scope, order.branchId),
         goods: await products(scope, { status: 'active' }),
       };
     } catch (error) {
@@ -57,8 +59,10 @@ export default async function EditDraft({ params }: { params: Promise<{ id: stri
       <DraftForm
         id={order.id}
         version={order.version}
+        branchId={order.branchId}
         business={found.business}
         currency={currency}
+        zones={found.zones}
         goods={goods.slice(0, 12).map(({ id: productId, name }) => ({ id: productId, name }))}
         handHint={handHint(found.access, setting.handLimit, t)}
         initial={{
@@ -75,7 +79,11 @@ export default async function EditDraft({ params }: { params: Promise<{ id: stri
                 ? formatAmount({ amount: byHand.value, currency }, t.locale)
                 : formatNumber(Number(byHand.value) / 100, t.locale),
           },
-          shipping: usual ? '' : formatAmount({ amount: order.shipping, currency }, t.locale),
+          route: routeOf(order),
+          shipping:
+            usual || routeOf(order) !== 'shipping'
+              ? ''
+              : formatAmount({ amount: order.shipping, currency }, t.locale),
         }}
       />
     </div>

@@ -4,7 +4,7 @@ import { hashToken, newToken } from '../../src/lib/accounts/token';
 import { connectChannel } from '../../src/lib/channels/receipts';
 import { switchShop } from '../../src/lib/shop/setting';
 import { connect, testDatabase, urls } from '../support/database';
-import { newShop } from '../support/shop';
+import { newShop, type Shop } from '../support/shop';
 import { choose, expectAccessible, expectNoSideScroll } from './support';
 
 /** A server of the build for one file of tests, at an address where secure cookies work. */
@@ -49,6 +49,7 @@ export async function prepareShop(
   context: BrowserContext,
   width: number,
   theme: string,
+  arrange?: (shop: Shop) => Promise<void>,
 ) {
   const owner = await connect('owner');
   const db = testDatabase(4);
@@ -56,6 +57,7 @@ export async function prepareShop(
   try {
     const shop = await newShop(db, owner);
     await shop.customer();
+    await arrange?.(shop);
     const bot = await shop.as(shop.boss, (s) =>
       connectChannel(s, {
         medium: 'telegram',
