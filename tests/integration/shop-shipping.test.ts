@@ -1,5 +1,6 @@
 import type { Client } from 'pg';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { editVariants } from '@/lib/shop/catalog';
 import { archiveZone, saveZone, shippingSettings, zoneChoices } from '@/lib/shop/shipping';
 import {
   cancelOrder,
@@ -42,7 +43,7 @@ async function fixture() {
     days: 2,
   };
   const zoneId = await as(boss, (s) => saveZone(s, zone));
-  const { variantId } = await shop.goods(10);
+  const { id: productId, variantId } = await shop.goods(10);
   const { id: contactId } = await shop.customer();
   const lines = [{ variantId, quantity: 1 }];
   const make = (route = zoneId, place = true) =>
@@ -61,7 +62,7 @@ async function fixture() {
     return { id, version: version + 1 };
   };
   const read = (id: string) => as(boss, (s) => orderById(s, id));
-  return { ...shop, zone, zoneId, lines, contactId, make, confirmed, read };
+  return { ...shop, productId, variantId, zone, zoneId, lines, contactId, make, confirmed, read };
 }
 
 it('prices only the selected branch, including the exact free threshold, with a versioned tariff', async () => {
@@ -100,6 +101,26 @@ it('prices only the selected branch, including the exact free threshold, with a 
   expect(await read(placed.id)).toMatchObject({ shipping: 250_000n, zoneId });
   await as(boss, (s) => editDraft(s, { id: draft.id, version: 2, shipping: { route: 'pickup' } }));
   expect(await read(draft.id)).toMatchObject({ shipping: 0n, zoneId: null, delivery: 'pickup' });
+});
+
+it('rechecks the shipping fee when a higher goods price earns free delivery at the same total', async () => {
+  const { as, boss, zone, zoneId, make, read, productId, variantId } = await fixture();
+  const { id } = await make(zoneId, false);
+  await as(boss, (s) =>
+    saveZone(s, { ...zone, freeFrom: 10_250_000n, previous: { id: zoneId, version: 1 } }),
+  );
+  await as(boss, (s) =>
+    editVariants(s, { productId, changes: [{ variantId, price: 10_250_000n }] }),
+  );
+  expect(await read(id)).toMatchObject({ total: 10_250_000n, shipping: 250_000n });
+  expect(await as(boss, (s) => placeOrder(s, { id, version: 1 }))).toEqual({ changed: true });
+  expect(await read(id)).toMatchObject({
+    status: 'draft',
+    total: 10_250_000n,
+    subtotal: 10_250_000n,
+    shipping: 0n,
+  });
+  expect(await as(boss, (s) => placeOrder(s, { id, version: 2 }))).toEqual({ changed: false });
 });
 
 it('checks the customer branch and tenant, rate rights, and the scope of a reader of rates', async () => {

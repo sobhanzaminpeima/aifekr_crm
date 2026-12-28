@@ -619,7 +619,13 @@ export async function placeOrder(
   const { gone } = found ?? (await quote(scope, now));
   if (gone.length > 0) throw new AppError('shop.gone');
   // What a customer has accepted in a quote stays, whatever the goods cost today.
-  if (found && (found.total !== order.total || found.rule?.id !== (old?.id ?? undefined))) {
+  // A price increase can make shipping free while leaving the total unchanged.
+  if (
+    found &&
+    (found.total !== order.total ||
+      found.shipping !== order.shipping ||
+      found.rule?.id !== (old?.id ?? undefined))
+  ) {
     await tx.orderLine.deleteMany({ where: { orderId: order.id } });
     await tx.orderLine.createMany({ data: linesOf(businessId, order.id, found) });
     await tx.order.update({
