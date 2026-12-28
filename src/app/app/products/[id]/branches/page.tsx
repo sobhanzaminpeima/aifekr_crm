@@ -66,6 +66,7 @@ export default async function Branches({
         <SelectField
           label={t('shop.branch')}
           name="branch"
+          required
           defaultValue={branch.id}
           options={choices}
         />
