@@ -9,8 +9,9 @@ import { expectAccessible, expectNoSideScroll } from './support';
 const server = ownServer(3159, { CRM_STORE_URL: 'https://shops.example.org' });
 // The browser follows the real 303 responses. Only this test worker maps the shop to loopback.
 const tunnel = createProxy();
+let activeHost = '';
 tunnel.on('connect', (req, socket) => {
-  if (!req.url?.endsWith('.shops.example.org:443')) {
+  if (!activeHost || req.url !== activeHost + ':443') {
     socket.destroy();
     return;
   }
@@ -74,6 +75,7 @@ for (const theme of ['light', 'dark'] as const)
         async (shop) => {
           const slug = shop.businessId;
           host = slug + '.shops.example.org';
+          activeHost = host;
           await shop.goods(3);
           await shop.as(shop.boss, async (s) => {
             await configure(s, {
@@ -152,6 +154,7 @@ for (const theme of ['light', 'dark'] as const)
       } finally {
         await local.dispose();
         await buyer.close();
+        activeHost = '';
       }
     });
   }

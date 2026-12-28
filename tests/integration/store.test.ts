@@ -128,3 +128,21 @@ it('filters Persian names, availability and prices in tomans on the selected bra
   expect((await listed('۲۳۰۰۰۰')).products).toMatchObject([{ name: 'کت زنانه', price: 2300000n }]);
   expect((await listed('۲۲۹۹۹۹')).products).toHaveLength(0);
 });
+
+it('requires a global unique index on just the verified domain', async () => {
+  const { rows } = await owner.query(`
+    select i.indisunique as unique_index, i.indnkeyatts as keys,
+      pg_get_indexdef(i.indexrelid, 1, true) as column_name,
+      pg_get_expr(i.indpred, i.indrelid) as predicate
+    from pg_index i
+    where i.indrelid = 'public."Store"'::regclass
+      and i.indexrelid = 'public.store_verified'::regclass`);
+  expect(rows).toEqual([
+    {
+      unique_index: true,
+      keys: 1,
+      column_name: 'domain',
+      predicate: '("domainProvedAt" IS NOT NULL)',
+    },
+  ]);
+});

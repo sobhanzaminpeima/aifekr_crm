@@ -322,6 +322,7 @@ export async function addSignInRows(client: Client, userId: string) {
 /** Indexes of tenant tables that do not start with businessId. Primary keys need no entry. */
 export const OTHER_INDEXES = [
   'Store_slug_key', // a shop address must be unique across businesses
+  'store_verified', // only one business can serve a proved host
   'Membership_userId_idx', // own memberships, before a business is chosen
   'Invitation_phone_idx', // invitations_of looks over all businesses
   'SupportAccess_staffId_status_idx', // the platform looks over all businesses
