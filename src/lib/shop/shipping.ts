@@ -181,7 +181,8 @@ export async function orderFreight(
   const manual = typeof choice === 'bigint' ? choice : choice?.amount;
   if (selected === 'shipping') return { delivery: 'shipping', zoneId: null, fee: manual };
   if (!branchId || manual !== undefined) throw new AppError('shop.invalid');
-  await shippingBranch(scope, branchId);
+  if (scope.actor.type !== 'system' || scope.actor.id !== 'store')
+    await shippingBranch(scope, branchId);
   if (selected === 'pickup') return { delivery: 'pickup', zoneId: null, fee: 0n };
   const zone = await scope.tx.shippingZone.findFirst({
     where: { id: selected, branchId, currency, deletedAt: null },

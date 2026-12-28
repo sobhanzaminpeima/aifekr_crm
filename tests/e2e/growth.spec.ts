@@ -34,6 +34,9 @@ for (const { width, theme } of SIZES)
     await check('plan-reported');
     await button(billing.pay.takeBack).click();
     await button(/^پرداخت ۲٬۴۹۰٬۰۰۰/).click();
+    // The test bank streams its title after navigation. Check the destination before scanning it.
+    await expect(button(billing.pay.testPaid)).toBeVisible();
+    await expect(page).toHaveTitle(/\S/);
     await check('plan-bank');
     await button(billing.pay.testPaid).click();
     await expect(main.getByRole('heading', { level: 1 })).toHaveText(billing.pay.paidTitle);

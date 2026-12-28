@@ -333,6 +333,13 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-28 · Stage 11, storefront
+
+- Serve a single selected branch per business. Reuse business.edit for publication and pricing from the branch. The store uses plain text, three fixed themes and no buyer scripts. Quarantined files stay private.
+- Keep the storefront on a separate HTTPS host during development. An enabled shop uses a slug below CRM_STORE_URL or a proved domain. A pending challenge reserves nothing. Serialize proof across stores and resellers by domain. Use the existing TXT format and a server-side simulator. Real DNS and certificates remain outside this slice.
+- Issue host-only secure cookies. Only the cart token hash is stored. The latest receipt stays available in the same browser for 30 days. The customer can return to the test bank from that receipt. No cross-device recovery or reminders here.
+- The selected branch determines stock, prices and collection. Store orders are assigned to an active owner. Recheck the displayed total and revision before holding stock. A retry returns the existing order without issuing another payment.
+
 ### 2026-12-28 · Stage 11, shipping
 
 - Each branch has its own list of zones. A city or neighbourhood belongs to at most one active zone at that branch. Staff choose the zone explicitly when entering an order. Free-form addresses are insufficient for automatic matching. Keep the shop rate and the existing manual charge for other destinations.

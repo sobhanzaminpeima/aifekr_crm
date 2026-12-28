@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { storeBase } from '@/lib/shop/store';
+import { storeHost } from '@/lib/shop/store-host';
 import { accounts } from '@/lib/accounts';
 import { SESSION_SECONDS } from '@/lib/accounts/session';
 import { hostCookie, sentCookie } from '@/lib/http/cookies';
@@ -14,6 +16,33 @@ export async function proxy(request: NextRequest) {
   const appUrl = process.env.CRM_APP_URL!; // checked when the server starts
   const area = areaOf(request.nextUrl.pathname);
   const url = new URL(appUrl);
+  const host = request.headers.get('host');
+  const shop = await storeHost(host, url.host);
+  if (shop) {
+    if (
+      !['GET', 'HEAD', 'POST'].includes(request.method) ||
+      request.headers.has('next-action') ||
+      refusal(request, 'https://' + shop.host)
+    )
+      return new NextResponse(null, { status: 403 });
+    const h = new Headers(request.headers);
+    h.set('x-store-path', request.nextUrl.pathname);
+    const target = new URL('/api/store', request.url);
+    target.search = request.nextUrl.search;
+    return NextResponse.rewrite(target, { request: { headers: h } });
+  }
+  const base = storeBase();
+  if (
+    base &&
+    host
+      ?.toLowerCase()
+      .replace(/:\d+$/, '')
+      .replace(/\.$/, '')
+      .endsWith('.' + base.hostname)
+  )
+    return new NextResponse(null, { status: 404 });
+  if (request.nextUrl.pathname.startsWith('/api/store'))
+    return new NextResponse(null, { status: 404 });
   const partner = await partnerHosts().find(request.headers.get('host'), url.host);
   // The address under which the visitor sees us. Another site must not act in the name of either.
   const here = partner ? `${url.protocol}//${partner}` : appUrl;
@@ -62,6 +91,7 @@ export async function proxy(request: NextRequest) {
   // visitor may have sent under the same names.
   const passed = new Headers(request.headers);
   passed.set('content-security-policy', headers['Content-Security-Policy']!);
+  passed.delete('x-store-path');
   passed.set('x-nonce', nonce);
   passed.set('x-path', request.nextUrl.pathname + request.nextUrl.search);
   if (partner) passed.set(PARTNER_HOST, partner);
