@@ -108,7 +108,7 @@ export async function requestTransfer(scope: TenantScope, raw: z.input<typeof re
     data: sorted.map((row) => ({ ...row, businessId, transferId: id })),
   });
   await writeAudit(scope, {
-    action: 'transfer.ask',
+    action: 'stock.transferAsk',
     targetType: 'StockTransfer',
     targetId: id,
     after: { source, destination, lines: sorted },
@@ -168,7 +168,7 @@ export async function decideTransfer(scope: TenantScope, raw: z.input<typeof dec
   });
   if (!count) throw new AppError('crm.conflict');
   await writeAudit(scope, {
-    action: approve ? 'transfer.send' : 'transfer.refuse',
+    action: approve ? 'stock.transferSend' : 'stock.transferRefuse',
     targetType: 'StockTransfer',
     targetId: id,
     before: { state: row.state },
@@ -234,7 +234,7 @@ export async function receiveTransfer(scope: TenantScope, raw: z.input<typeof re
   });
   if (!count) throw new AppError('crm.conflict');
   await writeAudit(scope, {
-    action: 'transfer.receive',
+    action: 'stock.transferReceive',
     targetType: 'StockTransfer',
     targetId: id,
     before: { state: row.state },

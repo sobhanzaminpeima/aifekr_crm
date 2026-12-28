@@ -192,7 +192,15 @@ export const support = {
       imageScan: 'تصویر کالا بررسی شد',
       imageRemove: 'تصویر کالا حذف شد',
     },
-    stock: { count: 'موجودی انبار عوض شد' },
+    stock: {
+      count: 'موجودی انبار عوض شد',
+      warehouse: 'انبار شعبه ساخته شد',
+      branchPrice: 'قیمت کالا در شعبه تغییر کرد',
+      transferAsk: 'درخواست انتقال کالا ثبت شد',
+      transferSend: 'انتقال کالا تأیید و کالا ارسال شد',
+      transferRefuse: 'درخواست انتقال کالا رد شد',
+      transferReceive: 'دریافت کالا در شعبه ثبت شد',
+    },
     discount: {
       create: 'تخفیف ساخته شد',
       on: 'تخفیف روشن شد',

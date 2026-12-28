@@ -81,7 +81,7 @@ export async function warehouseFor(scope: TenantScope, branchId: string) {
     select: { id: true, branchId: true },
   });
   await writeAudit(scope, {
-    action: 'warehouse.create',
+    action: 'stock.warehouse',
     targetType: 'Warehouse',
     targetId: row.id,
     after: { branchId },
@@ -141,7 +141,7 @@ export async function setBranchPrice(scope: TenantScope, raw: z.input<typeof cha
       })
     : await tx.branchPrice.create({ data: { ...key, price: value!, currency } });
   await writeAudit(scope, {
-    action: 'branch.price',
+    action: 'stock.branchPrice',
     targetType: 'BranchPrice',
     targetId: row.id,
     before: { price: audited(before, currency) },

@@ -192,7 +192,15 @@ export const support = {
       imageScan: 'Product picture checked',
       imageRemove: 'Product picture removed',
     },
-    stock: { count: 'The stock was changed' },
+    stock: {
+      count: 'The stock was changed',
+      warehouse: 'The branch warehouse was opened',
+      branchPrice: 'The branch price changed',
+      transferAsk: 'A stock transfer was requested',
+      transferSend: 'A stock transfer was approved and dispatched',
+      transferRefuse: 'A stock transfer was refused',
+      transferReceive: 'The branch recorded the delivery',
+    },
     discount: {
       create: 'A discount was made',
       on: 'A discount was switched on',
