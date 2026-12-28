@@ -58,6 +58,7 @@ for (const theme of ['light', 'dark'])
       await expect(main.locator('p').filter({ hasText: 'خیابان نمونه' })).toBeVisible();
       await button('تأیید بدون پرداخت').click();
       await main.locator('input[name=shipmentCode]').fill('LOCAL-۸۰۰');
+      await check('packing');
       await button('ساخت برچسب').click();
       await main.getByRole('link', { name: 'برچسب مرسوله' }).click();
       await expect(main.getByRole('article')).toContainText('خیابان نمونه');

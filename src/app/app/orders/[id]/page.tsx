@@ -219,7 +219,7 @@ export default async function OrderPage({
             </Form>
           ) : (
             <div className="grid max-w-md gap-3">
-              <h3 className="font-medium">{t('shop.freight.pack')}</h3>
+              <h2 className="font-medium">{t('shop.freight.pack')}</h2>
               <Form action={moveOrder.bind(null, business, 'prepare')}>
                 {revision}
                 <TextField
