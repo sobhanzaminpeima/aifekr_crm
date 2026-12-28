@@ -145,6 +145,8 @@ export const business = {
     branch_name_taken: 'Another branch has this name. Write a different one.',
     branch_too_many: 'The highest number of branches is reached.',
     branch_last: 'It is the only open branch and cannot be closed.',
+    branch_stock:
+      'Resolve remaining stock, reservations and open transfers before closing this branch.',
     branch_only_place:
       'A colleague or an invitation has only this branch. First give them another one, then close this branch.',
     not_found: 'This is no longer in the list. Open the page again.',

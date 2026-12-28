@@ -170,7 +170,21 @@ export async function closeBranch(
   if ((await onlyPlaces(scope)).some(({ branchId }) => branchId === id)) {
     throw new AppError('branch.only_place');
   }
-  const deletedAt = new Date();
+  const pending = { state: { in: ['asked', 'sent'] } };
+  const inUse = await scope.tx.warehouse.findFirst({
+    where: {
+      branchId: id,
+      deletedAt: null,
+      OR: [
+        { items: { some: { OR: [{ onHand: { gt: 0 } }, { held: { gt: 0 } }] } } },
+        { rowsStockTransfer_source: { some: pending } },
+        { rowsStockTransfer_destination: { some: pending } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (inUse) throw new AppError('branch.stock');
+  const deletedAt = await databaseNow(scope.tx);
   await scope.tx.branch.update({ where: { id }, data: { deletedAt }, select: { id: true } });
   await writeAudit(scope, {
     action: 'branch.close',
