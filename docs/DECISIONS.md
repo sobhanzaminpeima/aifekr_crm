@@ -333,6 +333,12 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-28 · Stage 11, abandoned carts
+
+- Limit reminders to one per browser cart. Require a separate unchecked opt-in with a mobile number. Simulate delivery inside the private cart. Clear the number and consent on cancellation, emptying, checkout or delivery.
+- Start a two-hour delay on consent and restart it on quantity changes. Respect 21:00–09:00 in the business time zone plus the configured follow-up quiet hours. Recheck at execution so changes in policy or clock cannot bypass quiet hours.
+- Use the cart revision for the outbox key under the existing business lock. Only the cart ID and revision enter the queue. This invalidates stale work without depending on timestamp order. Allow the buyer to cancel from an older tab.
+
 ### 2026-12-28 · Stage 11, storefront
 
 - Serve a single selected branch per business. Reuse business.edit for publication and pricing from the branch. The store uses plain text, three fixed themes and no buyer scripts. Quarantined files stay private.
