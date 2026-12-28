@@ -57,6 +57,7 @@ export default async function EditDraft({ params }: { params: Promise<{ id: stri
       <DraftForm
         id={order.id}
         version={order.version}
+        branchId={order.branchId}
         business={found.business}
         currency={currency}
         goods={goods.slice(0, 12).map(({ id: productId, name }) => ({ id: productId, name }))}

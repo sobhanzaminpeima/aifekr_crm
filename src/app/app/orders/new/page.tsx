@@ -63,6 +63,7 @@ export default async function NewOrder({
         <NewOrderForm
           business={found.business}
           contactId={customer.id}
+          branchId={customer.branchId}
           currency={setting.currency}
           goods={goods}
           handHint={handHint(found.access, setting.handLimit, t)}

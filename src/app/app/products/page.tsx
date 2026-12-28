@@ -74,6 +74,11 @@ export default async function Products({
         {bring && <ButtonLink href="/app/products/import">{t('shop.import.title')}</ButtonLink>}
         {add}
       </Head>
+      {rows[0] && (
+        <p className="text-sm text-secondary">
+          {t('shop.branch')} · {rows[0].branch.name}
+        </p>
+      )}
       <nav aria-label={t('shop.products')} className="flex flex-wrap gap-x-5 gap-y-1">
         {edit && <TextLink href="/app/products/categories">{t('shop.categories')}</TextLink>}
         {price && <TextLink href="/app/products/discounts">{t('shop.discounts')}</TextLink>}

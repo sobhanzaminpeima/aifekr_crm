@@ -113,7 +113,7 @@ export type GridChange = { variantId: string } & (
 /** What was typed in the grid of a product. The nonce makes a repeat harmless. */
 export async function saveGrid(
   business: string,
-  input: { productId: string; nonce: string; changes: GridChange[] },
+  input: { productId: string; branchId: string; nonce: string; changes: GridChange[] },
 ): Promise<string | void> {
   return shopAnswer(business, async (s) => {
     const stock = input.changes.flatMap((one) =>
@@ -122,7 +122,8 @@ export async function saveGrid(
     const prices = input.changes.flatMap((one) =>
       'price' in one ? [{ variantId: one.variantId, price: one.price }] : [],
     );
-    if (stock.length) await countStock(s, { nonce: input.nonce, items: stock });
+    if (stock.length)
+      await countStock(s, { branchId: input.branchId, nonce: input.nonce, items: stock });
     if (prices.length) await editVariants(s, { productId: input.productId, changes: prices });
   });
 }

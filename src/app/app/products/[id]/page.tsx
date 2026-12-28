@@ -9,6 +9,7 @@ import { Table } from '@/components/ui/table';
 import { TextField } from '@/components/ui/text-field';
 import { DateText, Ltr, MoneyText, NumberText } from '@/components/ui/values';
 import { allows } from '@/lib/access';
+import { modulesOn } from '@/lib/business/modules';
 import { isForPilot } from '@/lib/developer';
 import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
@@ -47,6 +48,7 @@ export default async function ProductPage({
         zone: await zoneFor(scope),
         categories: await categories(scope),
         taxes: await taxRates(scope),
+        branches: allows(access, 'stock.view') && (await modulesOn(scope)).has('branches'),
         moves: allows(access, 'stock.view') ? await movements(scope, id) : null,
         edit: allows(access, 'product.edit'),
         price: allows(access, 'price.change'),
@@ -66,7 +68,13 @@ export default async function ProductPage({
     amount === null ? null : <MoneyText value={{ amount, currency }} t={t} />;
   const titleOf = (values: readonly string[]) => values.join('، ') || product.name;
   const held = variants.reduce((sum, one) => sum + one.held, 0);
-  const grid = gridOf(product, ({ onHand }) => onHand);
+  // Global price editors change the base. Other readers see the price actually charged here.
+  const grid = gridOf(
+    price
+      ? product
+      : { ...product, variants: variants.map((v) => ({ ...v, price: v.override ?? v.price })) },
+    ({ onHand }) => onHand,
+  );
   const showsStock = product.trackStock;
   const one = edit && variants.find((variant) => variant.id === chosen);
   const revision = (
@@ -89,6 +97,9 @@ export default async function ProductPage({
               : null
         }
       >
+        {found.branches && (
+          <ButtonLink href={page + '/branches'}>{t('shop.branches.title')}</ButtonLink>
+        )}
         <ButtonLink href={'/app/products/labels?product=' + product.id}>
           {t('shop.labels.title')}
         </ButtonLink>
@@ -107,11 +118,17 @@ export default async function ProductPage({
       <Section title={showsStock ? t('shop.grid') : t('shop.price')}>
         {showsStock && (
           <div className="grid gap-1 text-sm text-secondary">
-            <p>{t('shop.gridHint')}</p>
+            <p>
+              {product.branch.name} · {t('shop.gridHint')}
+              {price && variants.some((v) => v.override !== null) && (
+                <> · {t('shop.branches.base')}</>
+              )}
+            </p>
             {held > 0 && <p>{t('shop.heldNow', { count: held })}</p>}
           </div>
         )}
         <ProductGrid
+          branchId={product.branch.id}
           business={business}
           productId={product.id}
           {...grid}
@@ -347,6 +364,11 @@ export default async function ProductPage({
                   key: 'what',
                   header: t('shop.variant'),
                   cell: ({ variant }) => titleOf(variant.values),
+                },
+                {
+                  key: 'branch',
+                  header: t('shop.branch'),
+                  cell: ({ warehouse }) => warehouse.branch.name,
                 },
                 {
                   key: 'why',

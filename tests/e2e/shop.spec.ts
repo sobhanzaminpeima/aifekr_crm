@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { addBranch } from '../../src/lib/business/branches';
+import { requestTransfer } from '../../src/lib/shop/transfers';
 import { ownServer, prepareShop } from './shop-office';
 import { choose } from './support';
 
@@ -171,3 +173,53 @@ test('the sample file can be read back, and says what it would do', async ({ pag
   await main.getByRole('button', { name: 'ورود به فروشگاه' }).click();
   await expect(main.getByRole('link', { name: 'تازه کردن' })).toBeVisible();
 });
+
+for (const [width, theme] of [
+  [360, 'dark'],
+  [1440, 'light'],
+] as const)
+  test(`branch count, price and approved transfer at ${width}`, async ({ page, context }) => {
+    test.setTimeout(90_000);
+    let path = '';
+    const check = await prepare(page, context, width, theme, async (shop) => {
+      const { id, variantId } = await shop.goods(4);
+      path = '/app/products/' + id;
+      const destination = await shop.as(shop.boss, (s) => addBranch(s, { name: 'شمال' }));
+      const requester = await shop.member({ role: 'storekeeper' });
+      await shop.as(requester, (s) =>
+        requestTransfer(s, {
+          nonce: crypto.randomUUID(),
+          source: shop.branchId,
+          destination,
+          lines: [{ variantId, quantity: 3 }],
+        }),
+      );
+    });
+    const main = page.getByRole('main');
+    const button = (name: string) => main.getByRole('button', { name, exact: true });
+    await page.goto(path);
+    await main.getByRole('link', { name: 'موجودی و قیمت شعبه‌ها' }).click();
+    await expect(main.getByText('موجودی ۴ · رزرو ۰ · آزاد ۴')).toBeVisible();
+    await check('transfer-source');
+    await button('تأیید و ارسال کالا').click();
+    await expect(main.getByText('موجودی ۱ · رزرو ۰ · آزاد ۱')).toBeVisible();
+    await main.getByRole('combobox', { name: 'شعبه', exact: true }).selectOption({ label: 'شمال' });
+    await button('نمایش شعبه').click();
+    await expect(main.getByText('موجودی ۰ · رزرو ۰ · آزاد ۰')).toBeVisible();
+    await main.getByLabel(/تعداد تحویل‌گرفته/).fill('۲');
+    await button('ثبت نهایی دریافت').click();
+    await expect(main.getByText(/تحویل ۲ · کسری ۱/)).toBeVisible();
+    await main.getByText('تغییر قیمت این شعبه').click();
+    await main.locator('input[name="price"]').fill('۸۵۰۰۰');
+    await button('ثبت قیمت شعبه').click();
+    await expect(main.getByText(/قیمت این شعبه ·/)).toContainText('۸۵٬۰۰۰');
+    await main.getByText('شمارش موجودی').click();
+    await main.getByLabel('تعداد در انبار').fill('۵');
+    await button('ثبت شمارش').click();
+    await expect(main.getByText('موجودی ۵ · رزرو ۰ · آزاد ۵')).toBeVisible();
+    await main.getByLabel('تعداد برای انتقال').fill('۱');
+    await button('ثبت درخواست انتقال').click();
+    await expect(main.getByText('در انتظار تأیید')).toBeVisible();
+    await expect(button('تأیید و ارسال کالا')).toHaveCount(0);
+    await check('transfer-destination');
+  });

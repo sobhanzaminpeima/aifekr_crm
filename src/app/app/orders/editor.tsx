@@ -17,6 +17,7 @@ import { findGoods, openGoods, sumOrder, type Goods, type OrderInput, type Sum }
 type Line = { variantId: string; title: string; quantity: number };
 export type OrderEditorProps = {
   business: string;
+  branchId: string;
   currency: CurrencyCode;
   goods: { id: string; name: string }[];
   initial?: { lines: Line[]; code: string; hand: OrderInput['hand']; shipping: string };
@@ -53,6 +54,7 @@ export function OrderEditor(props: OrderEditorProps) {
   const latest = useRef(0);
 
   const input: OrderInput = {
+    branchId: props.branchId,
     lines: lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
     code: code.trim(),
     hand: kind && value.trim() ? { kind, value } : null,
@@ -224,7 +226,7 @@ export function OrderEditor(props: OrderEditorProps) {
                   className="aria-pressed:border-accent aria-pressed:bg-accent-soft"
                   onClick={() =>
                     act(async () => {
-                      const found = await openGoods(business, id);
+                      const found = await openGoods(business, id, props.branchId);
                       setOpen(found);
                       if (!found) return t('shop.problems.gone');
                     })
