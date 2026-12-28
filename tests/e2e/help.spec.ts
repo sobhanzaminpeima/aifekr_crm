@@ -41,12 +41,9 @@ test.afterAll(() => {
   else server.kill();
 });
 
-test('the help and the legal drafts read well on a phone and a desktop', async ({
-  page,
-  context,
-}) => {
-  const pages = ['help', 'help/start', 'help/telegram', 'help/staff', 'help/approvals', 'help/api'];
-  for (const path of [...pages, 'privacy', 'terms', 'status', 'signin'])
+const pages = ['help', 'help/start', 'help/telegram', 'help/staff', 'help/approvals', 'help/api'];
+for (const path of [...pages, 'privacy', 'terms', 'status', 'signin']) {
+  test(`public page /${path} on a phone and a desktop`, async ({ page, context }) => {
     for (const theme of ['light', 'dark'])
       for (const width of [360, 1440]) {
         await choose(context, APP, { theme });
@@ -60,6 +57,11 @@ test('the help and the legal drafts read well on a phone and a desktop', async (
           fullPage: true,
         });
       }
+  });
+}
+test('legal drafts and missing help pages', async ({ page, context }) => {
+  await choose(context, APP, { theme: 'dark' });
+  await page.setViewportSize({ width: 1440, height: 900 });
   for (const path of ['privacy', 'terms']) {
     await page.goto(`/${path}`);
     await expect(page.getByText(help.legal.draft)).toBeVisible();

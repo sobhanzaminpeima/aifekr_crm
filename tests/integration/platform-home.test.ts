@@ -11,6 +11,7 @@ import { newClient } from '../support/reseller';
 type One = { businessId: string; boss: string };
 const platform = openPlatform(urls.platform, 3);
 let owner: Client;
+let redMonthly: bigint;
 let staff: Record<PlatformRole, string>;
 let [red, full, dear, cheap, spent]: [One, One, One, One, One] = Array(5) as never;
 
@@ -19,7 +20,7 @@ const as = <T>(role: PlatformRole, fn: (scope: PlatformScope) => Promise<T>) =>
 const change = ({ businessId }: One, sql: string, more: unknown[] = []) =>
   inBusiness(owner, businessId, () => owner.query(sql, [businessId, ...more]));
 // Long ago, so that the money of this month in other tests stays as it is.
-const pays = (one: One, monthly: number) =>
+const pays = (one: One, monthly: bigint) =>
   change(
     one,
     `insert into "SubscriptionEvent" ("businessId", kind, "planId", monthly, before, currency, "createdAt")
@@ -61,17 +62,27 @@ beforeAll(async () => {
     `insert into "BusinessSignal" ("businessId", kind, day, data) values ($1, 'health', current_date, $2)`,
     [JSON.stringify(health)],
   );
-  await pays(red, 7_000_000);
+  // The brief interleaves regions and shows ten rows. Earlier suites can leave
+  // more than five red Iranian businesses. Give this fixture a unique first rank.
+  const [prior] = await as(
+    'owner',
+    ({ tx }) => tx.$queryRaw<{ highest: bigint }[]>`
+    select coalesce(max(e.monthly), 0)::bigint as highest
+    from "SubscriptionEvent" e join "Business" b on b.id = e."businessId"
+    where b.region = 'iran'`,
+  );
+  redMonthly = prior!.highest + 7_000_000n;
+  await pays(red, redMonthly);
   // Four of five people of its own limit.
   for (let i = 0; i < 3; i += 1) await newMember(owner, full.businessId, { role: 'seller' });
   await change(
     full,
     `insert into "SubscriptionLimit" ("businessId", name, value, "updatedAt") values ($1, 'users', 5, now())`,
   );
-  await pays(dear, 1_000);
+  await pays(dear, 1_000n);
   await run(dear, 1_500);
   await run(dear, 400, '20 days');
-  await pays(cheap, 1_000);
+  await pays(cheap, 1_000n);
   await run(cheap, 900);
   // Its cost is older than what the question looks at.
   await run(spent, 9_000, '40 days');
@@ -116,7 +127,7 @@ it('the adviser gives the same numbers as a second, independent question', async
   expect(brief.costly.map(({ id }) => id)).not.toContain(spent.businessId);
   expect(brief.leaving).toContainEqual({
     id: red.businessId,
-    monthly: '7000000',
+    monthly: redMonthly.toString(),
     reasons: ['nobody_active'],
   });
   expect(brief.upgrade).toContainEqual({ id: full.businessId, what: 'users', used: 4, limit: 5 });

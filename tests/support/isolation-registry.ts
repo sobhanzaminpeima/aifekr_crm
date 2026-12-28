@@ -113,6 +113,18 @@ export const SUPPORT: Record<string, string> = {
   ProductOption: 'open',
   ProductVariant: 'open',
   Discount: 'open',
+  Store: 'Private commerce data, unavailable to support.',
+  StorePage: 'Private commerce data, unavailable to support.',
+  BranchPrice: 'Private commerce data, unavailable to support.',
+  StockTransfer: 'Private commerce data, unavailable to support.',
+  StockTransferLine: 'Private commerce data, unavailable to support.',
+  Till: 'Private commerce data, unavailable to support.',
+  TillShift: 'Private commerce data, unavailable to support.',
+  TillEntry: 'Private commerce data, unavailable to support.',
+  TillConflict: 'Private commerce data, unavailable to support.',
+  ShippingZone: 'Private commerce data, unavailable to support.',
+  Parcel: 'Private commerce data, unavailable to support.',
+  ParcelEvent: 'Private commerce data, unavailable to support.',
   Warehouse: 'open',
   StockItem: 'open',
   StockMovement: 'open',
@@ -309,6 +321,7 @@ export async function addSignInRows(client: Client, userId: string) {
 
 /** Indexes of tenant tables that do not start with businessId. Primary keys need no entry. */
 export const OTHER_INDEXES = [
+  'Store_slug_key', // a shop address must be unique across businesses
   'Membership_userId_idx', // own memberships, before a business is chosen
   'Invitation_phone_idx', // invitations_of looks over all businesses
   'SupportAccess_staffId_status_idx', // the platform looks over all businesses
@@ -554,10 +567,68 @@ export const FIXTURES: Record<string, Fixture> = {
       `insert into "Discount" ("businessId",id,title,kind,value,currency) values ($1,$1,'Test','amount',1000,'IRR')`,
       [b],
     ),
-  Warehouse: (c, b) =>
-    c.query(`insert into "Warehouse" ("businessId",id,"branchId",name) values ($1,$1,$1,'Test')`, [
-      b,
-    ]),
+  Warehouse: (c, b, u) =>
+    c.query(
+      `insert into "Warehouse" ("businessId",id,"branchId",name) values ($1,$1,$1,'Test'),($1,$2,$1,'Second')`,
+      [b, u],
+    ),
+  Store: (c, b) =>
+    c.query(
+      `insert into "Store" ("businessId",id,slug,name) values ($1,$1,$1::uuid::text,'Test')`,
+      [b],
+    ),
+  StorePage: (c, b) =>
+    c.query(
+      `insert into "StorePage" ("businessId",id,"storeId",slug,title,body) values ($1,$1,$1,'home','Test','Test')`,
+      [b],
+    ),
+  BranchPrice: (c, b) =>
+    c.query(
+      `insert into "BranchPrice" ("businessId",id,"branchId","variantId",price,currency) values ($1,$1,$1,$1,10,'IRR')`,
+      [b],
+    ),
+  StockTransfer: (c, b, u) =>
+    c.query(
+      `insert into "StockTransfer" ("businessId",id,"sourceId","destinationId","requesterId",key) values ($1,$1,$1,$2,$1,'test')`,
+      [b, u],
+    ),
+  StockTransferLine: (c, b) =>
+    c.query(
+      `insert into "StockTransferLine" ("businessId",id,"transferId","variantId",quantity) values ($1,$1,$1,$1,1)`,
+      [b],
+    ),
+  Till: (c, b) =>
+    c.query(`insert into "Till" ("businessId",id,"branchId",name) values ($1,$1,$1,'Test')`, [b]),
+  TillShift: (c, b) =>
+    c.query(
+      `insert into "TillShift" ("businessId",id,"tillId","cashierId",currency) values ($1,$1,$1,$1,'IRR')`,
+      [b],
+    ),
+  TillEntry: (c, b) =>
+    c.query(
+      `insert into "TillEntry" ("businessId",id,"shiftId","actorId",key,position,kind,method,amount,currency) values ($1,$1,$1,$1,'test',1,'opening','cash',10,'IRR')`,
+      [b],
+    ),
+  TillConflict: (c, b) =>
+    c.query(
+      `insert into "TillConflict" ("businessId",id,"orderId","variantId",missing) values ($1,$1,$1,$1,1)`,
+      [b],
+    ),
+  ShippingZone: (c, b) =>
+    c.query(
+      `insert into "ShippingZone" ("businessId",id,"branchId",name,places,fee,currency,days) values ($1,$1,$1,'Test','[]',10,'IRR',1)`,
+      [b],
+    ),
+  Parcel: (c, b) =>
+    c.query(
+      `insert into "Parcel" ("businessId",id,"orderId",carrier,key) values ($1,$1,$1,'manual','test')`,
+      [b],
+    ),
+  ParcelEvent: (c, b) =>
+    c.query(
+      `insert into "ParcelEvent" ("businessId",id,"parcelId",position,key,state) values ($1,$1,$1,1,'test','ready')`,
+      [b],
+    ),
   StockItem: (c, b) =>
     c.query(
       `insert into "StockItem" ("businessId",id,"warehouseId","variantId") values ($1,$1,$1,$1)`,

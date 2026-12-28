@@ -322,47 +322,100 @@ for (const theme of ['light', 'dark'])
     });
   }
 
-/** Many visitors with ever new names and addresses. True when the channel says stop. */
-async function flood(origin: string, body: string): Promise<boolean> {
-  const { send, ...rest } = JSON.parse(body) as { send: object; token: string };
-  let stopped = false;
-  for (let round = 0; round < 40 && !stopped; round++) {
-    const answers = await Promise.all(
-      Array.from({ length: 10 }, (_, i) =>
-        fetch(`${address}/api/widget/chat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain',
-            Origin: origin,
-            'X-Forwarded-For': `198.51.${round}.${i + 1}`,
-          },
-          body: JSON.stringify({
-            ...rest,
-            token: newToken(),
-            send: { ...send, nonce: crypto.randomUUID() },
-          }),
-        }),
-      ),
+const site = 'http://localhost:3158';
+async function connectWidget(page: Page) {
+  await page.goto('/app/inbox');
+  await page.locator('input[name=label]:visible').fill('سایت نمونه');
+  await page.getByLabel('نشانی سایت').fill(site);
+  await page.locator('select[name=branchId]:visible').selectOption({
+    index: (await page.locator('select[name=branchId]:visible option').count()) - 1,
+  });
+  await page.getByRole('button', { name: 'اتصال چت وب' }).click();
+  await expect(page.locator('code')).toBeVisible();
+  return page.locator('code').innerText();
+}
+async function serveWidget(snippet: string) {
+  const shop = createServer((_request, response) => {
+    response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    response.end('<!doctype html><html lang="fa" dir="rtl"><body>' + snippet + '</body></html>');
+  });
+  await new Promise<void>((resolve, reject) =>
+    shop.once('error', reject).listen(3158, 'localhost', resolve),
+  );
+
+  return shop;
+}
+
+// The channel allows 300 sends per minute. Exercise the whole window independently
+// of the UI checks. A premature rejection or any other error must fail the test.
+test('the web widget limits a channel even across different visitors and addresses', async ({
+  page,
+  context,
+  browser,
+}) => {
+  test.setTimeout(90_000); // 30 seconds for setup and teardown plus the channel window.
+  await prepare(page, context, 360, 'light');
+  const shop = await serveWidget(await connectWidget(page));
+  // The inbox polls and re-renders incoming conversations. It has its own UI test.
+  await page.close();
+  const guest = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  try {
+    await guest.goto(site);
+    await guest.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
+    await guest.getByLabel('متن پیام').fill('سفارش من آماده است؟');
+    const posted = guest.waitForResponse(
+      (r) => r.url().endsWith('/api/widget/chat') && !!r.request().postData()?.includes('nonce'),
     );
-    stopped = answers.some(({ status }) => status === 429);
+    const start = performance.now();
+    await guest.getByRole('button', { name: 'ارسال', exact: true }).click();
+    const response = await posted;
+    expect(response.status()).toBe(200);
+    const body = response.request().postData()!;
+    await guest.close();
+    await flood(site, body);
+    expect(performance.now() - start).toBeLessThan(60_000);
+  } finally {
+    if (!guest.isClosed()) await guest.close();
+    shop.close();
   }
-  return stopped;
+});
+
+/** Each send uses a fresh visitor, address and nonce on the same channel. */
+async function flood(origin: string, body: string) {
+  const { send, ...rest } = JSON.parse(body) as { send: object; token: string };
+  async function visit(i: number) {
+    const response = await fetch(`${address}/api/widget/chat`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        'Content-Type': 'text/plain',
+        Origin: origin,
+        'X-Forwarded-For': `198.51.${Math.floor(i / 10)}.${(i % 10) + 1}`,
+      },
+      body: JSON.stringify({
+        ...rest,
+        token: newToken(),
+        send: { ...send, nonce: crypto.randomUUID() },
+      }),
+    });
+    await response.arrayBuffer();
+    return response.status;
+  }
+  // The browser already sent one. Only one visitor in the final batch may be refused.
+  for (let round = 0; round < 30; round++) {
+    const statuses = await Promise.all(Array.from({ length: 10 }, (_, i) => visit(round * 10 + i)));
+    const expected = Array<number>(10).fill(200);
+    if (round === 29) expected[9] = 429;
+    expect(statuses.toSorted()).toEqual(expected);
+  }
+  expect(await visit(300)).toBe(429);
 }
 
 for (const theme of ['light', 'dark'])
   for (const width of [360, 1440]) {
     test(`web widget and inbox at ${width} in ${theme}`, async ({ page, context, browser }) => {
       const check = await prepare(page, context, width, theme);
-      const site = 'http://localhost:3158';
-      await page.goto('/app/inbox');
-      await page.locator('input[name=label]:visible').fill('سایت نمونه');
-      await page.getByLabel('نشانی سایت').fill(site);
-      await page.locator('select[name=branchId]:visible').selectOption({
-        index: (await page.locator('select[name=branchId]:visible option').count()) - 1,
-      });
-      await page.getByRole('button', { name: 'اتصال چت وب' }).click();
-      await expect(page.locator('code')).toBeVisible();
-      const snippet = await page.locator('code').innerText();
+      const snippet = await connectWidget(page);
       await check('widget-setup');
       await page.locator('summary').filter({ hasText: 'ساعت کاری و پاسخ‌ها' }).click();
       await page.getByLabel('پاسخ خارج از ساعت کاری').fill('پیام شما دریافت شد.');
@@ -372,15 +425,7 @@ for (const theme of ['light', 'dark'])
       await expect(page).toHaveURL(/hours=1/);
       const guest = await browser.newPage({ viewport: { width, height: 740 } });
       const other = await browser.newPage();
-      const shop = createServer((_request, response) => {
-        response.setHeader('Content-Type', 'text/html; charset=utf-8');
-        response.end(
-          '<!doctype html><html lang="fa" dir="rtl"><body>' + snippet + '</body></html>',
-        );
-      });
-      await new Promise<void>((resolve, reject) =>
-        shop.once('error', reject).listen(3158, 'localhost', resolve),
-      );
+      const shop = await serveWidget(snippet);
       try {
         for (const tab of [guest, other]) {
           await tab.goto(site);
@@ -429,24 +474,26 @@ for (const theme of ['light', 'dark'])
         await guest.getByRole('button', { name: 'ارسال', exact: true }).click();
         await expect(page.getByText('chat.pdf', { exact: false })).toBeVisible({ timeout: 12000 });
         await check('inbox');
-        await page.locator('summary').filter({ hasText: 'وضعیت کانال‌ها' }).click();
-        const panel = page.locator('details').filter({ hasText: 'وضعیت کانال‌ها' });
-        const testToken = newToken();
-        await panel.locator('input[name=label]').fill('ربات نمونه');
-        await panel.locator('input[name=token]').fill(testToken);
-        await panel.getByRole('button', { name: 'ثبت کانال آزمایشی' }).click();
-        await expect(page).toHaveURL(/status=1/);
-        await expect(page.getByText(/ربات نمونه/)).toBeVisible();
-        expect((await page.content()).includes(testToken)).toBe(false);
-        await check('channels');
-        if (width === 360 && theme === 'light') {
-          expect(await flood(site, (await posted).request().postData()!)).toBe(true);
-        }
       } finally {
         await guest.close();
         await other.close();
         shop.close();
       }
+    });
+
+    test(`channel status and token privacy at ${width} in ${theme}`, async ({ page, context }) => {
+      const check = await prepare(page, context, width, theme);
+      await connectWidget(page);
+      await page.locator('summary').filter({ hasText: 'وضعیت کانال‌ها' }).click();
+      const panel = page.locator('details').filter({ hasText: 'وضعیت کانال‌ها' });
+      const testToken = newToken();
+      await panel.locator('input[name=label]').fill('ربات نمونه');
+      await panel.locator('input[name=token]').fill(testToken);
+      await panel.getByRole('button', { name: 'ثبت کانال آزمایشی' }).click();
+      await expect(page).toHaveURL(/status=1/);
+      await expect(page.getByText(/ربات نمونه/)).toBeVisible();
+      expect((await page.content()).includes(testToken)).toBe(false);
+      await check('channels');
     });
   }
 
@@ -582,7 +629,18 @@ for (const [width, theme] of [
     await expect(page.getByRole('heading', { name: 'نرگس احمدی' })).toBeVisible();
     const customer = page.url();
     await page.goto('/app/pilot/data');
-    await button('ساختن نسخه همین حالا').click();
+    // The action archives every business table before refreshing the list of copies.
+    const [copy] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/app/pilot/data' &&
+          response.request().method() === 'POST' &&
+          !!response.request().headers()['next-action'],
+      ),
+      button('ساختن نسخه همین حالا').click(),
+    ]);
+    expect(copy.status()).toBe(200);
+    expect(await copy.finished()).toBeNull();
     await expect(page.getByText('۱ مشتری', { exact: false }).first()).toBeVisible();
 
     await page.goto(customer);
