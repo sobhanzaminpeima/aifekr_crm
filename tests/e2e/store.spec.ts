@@ -138,6 +138,16 @@ for (const theme of ['light', 'dark'] as const)
         await tab.getByText('افزودن به سبد').click();
         await expect(tab.locator('h1')).toHaveText('سبد خرید');
         await inspect('cart');
+        const consent = tab.getByRole('checkbox', { name: /یادآوری آزمایشی/ });
+        await expect(consent).not.toBeChecked();
+        await tab.getByLabel('شماره برای یادآوری').fill('۰۹۱۲۱۲۳۴۵۶۷');
+        await consent.check();
+        await tab.getByRole('button', { name: 'فعال کردن یادآوری' }).click();
+        await expect(tab.getByText('یادآوری این سبد فعال است.')).toBeVisible();
+        await inspect('reminder');
+        await tab.getByRole('button', { name: 'لغو یادآوری' }).click();
+        await expect(consent).not.toBeChecked();
+        await expect(tab.getByLabel('شماره برای یادآوری')).toHaveValue('');
         await tab.getByLabel('نام گیرنده').fill('نگار');
         await tab.getByLabel('شمارهٔ موبایل').fill('09121234567');
         await tab.getByRole('button', { name: /ثبت سفارش و پرداخت/ }).click();

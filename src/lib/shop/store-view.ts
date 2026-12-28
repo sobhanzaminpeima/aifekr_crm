@@ -175,6 +175,7 @@ export async function renderStore(
       where: { branchId, deletedAt: null, currency },
       orderBy: { name: 'asc' },
     });
+    const message = z.object({ reminder: z.string() }).safeParse(cart?.draft).data?.reminder;
     const view = cart && !cart.orderId ? await basket(s, cart.id, branchId, route) : null;
     main =
       !cart || !view || (!view.lines.length && !view.gone.length)
@@ -190,6 +191,45 @@ export async function renderStore(
                   </div>
                 </article>`,
             )}
+            ${
+              cart.reminded
+                ? message
+                  ? html`<aside>${message}</aside>`
+                  : ''
+                : html`<section class="box">
+                    <h2>${w.reminder}</h2>
+                    <form method="post" action="/reminder">
+                      <input type="hidden" name="version" value="${cart.version}" /><input
+                        type="hidden"
+                        name="route"
+                        value="${route}"
+                      />
+                      ${
+                        cart.consentedAt
+                          ? html`<p>${w.enabledReminder}</p>
+                              <button name="mode" value="stop">${w.stopReminder}</button>`
+                          : html`<p>${w.reminderHint}</p>
+                              <label
+                                >${w.reminderPhone}<input
+                                  type="tel"
+                                  name="phone"
+                                  autocomplete="off"
+                                  required
+                                  maxlength="40"
+                              /></label>
+                              <label class="line"
+                                ><input
+                                  type="checkbox"
+                                  required
+                                  name="consent"
+                                  value="yes"
+                                />${w.consent}</label
+                              >
+                              <button name="mode" value="start">${w.startReminder}</button>`
+                      }
+                    </form>
+                  </section>`
+            }
             <form class="box" action="/cart">
               <label
                 >${w.delivery}<select name="route">

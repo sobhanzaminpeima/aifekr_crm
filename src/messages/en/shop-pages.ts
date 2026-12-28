@@ -1,6 +1,16 @@
 /** The pages of the shop for the people of the business. What a buyer reads in a chat is in shop.ts. */
 export const shop = {
   web: {
+    reminder: 'Optional cart reminder',
+    reminderPhone: 'Number for the reminder',
+    consent: 'I agree to one simulated reminder if I leave my cart.',
+    reminderHint:
+      'After two hours of inactivity, once in this cart. Quiet from 21:00 to 09:00 in store time. No real SMS.',
+    startReminder: 'Enable reminder',
+    enabledReminder: 'Reminder enabled for this cart.',
+    stopReminder: 'Cancel reminder',
+    reminderMessage:
+      'Test reminder. You left items in your cart. Check prices and availability before continuing.',
     name: 'Store name',
     slug: 'Latin slug',
     intro: 'Introduction',
