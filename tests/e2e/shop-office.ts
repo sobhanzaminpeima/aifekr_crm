@@ -8,7 +8,7 @@ import { newShop, type Shop } from '../support/shop';
 import { choose, expectAccessible, expectNoSideScroll } from './support';
 
 /** A server of the build for one file of tests, at an address where secure cookies work. */
-export function ownServer(port: number): string {
+export function ownServer(port: number, options: Record<string, string> = {}): string {
   const address = 'http://localhost:' + port;
   test.use({ baseURL: address });
   let server: ChildProcess;
@@ -19,6 +19,7 @@ export function ownServer(port: number): string {
       {
         env: {
           ...process.env,
+          ...options,
           CRM_APP_URL: address,
           CRM_SHOWCASE: 'on',
           CRM_DATABASE_URL: urls.app,
