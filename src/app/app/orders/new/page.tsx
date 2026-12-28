@@ -10,6 +10,7 @@ import { isForPilot } from '@/lib/developer';
 import { getT } from '@/lib/i18n/server';
 import { products } from '@/lib/shop/catalog';
 import { shopSetting } from '@/lib/shop/setting';
+import { zoneChoices } from '@/lib/shop/shipping';
 import { forCustomer } from '../../deals/work';
 import { Head } from '../../products/parts';
 import { Blocked } from '../../settings/blocked';
@@ -31,6 +32,7 @@ export default async function NewOrder({
   const q = typeof query.q === 'string' ? query.q.slice(0, 200) : '';
   const { why, found } = await look(async (scope, { access }) => {
     await authorize(scope, 'order.edit');
+    const customer = customerId ? await forCustomer(scope, customerId) : null;
     const goods = await products(scope, { status: 'active' });
     const setting = await shopSetting(scope);
     return {
@@ -38,7 +40,8 @@ export default async function NewOrder({
       access,
       goods: goods.slice(0, SHOWN).map(({ id, name }) => ({ id, name })),
       setting: { currency: setting.currency, handLimit: setting.handLimit },
-      customer: customerId ? await forCustomer(scope, customerId) : null,
+      customer,
+      zones: customer ? await zoneChoices(scope, customer.branchId) : [],
       people: customerId ? [] : (await contacts(scope, q)).slice(0, SHOWN),
       add: allows(access, 'customer.edit'),
     };
@@ -63,8 +66,10 @@ export default async function NewOrder({
         <NewOrderForm
           business={found.business}
           contactId={customer.id}
+          branchId={customer.branchId}
           currency={setting.currency}
           goods={goods}
+          zones={found.zones}
           handHint={handHint(found.access, setting.handLimit, t)}
         />
       </div>

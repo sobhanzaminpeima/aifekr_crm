@@ -16,6 +16,8 @@ import { AppError } from '@/lib/errors';
 import { getT } from '@/lib/i18n/server';
 import { payWay } from '@/lib/payment';
 import { formatMoney } from '@/lib/money';
+import { tracking } from '@/lib/shop/parcels';
+import { parcelState } from '@/lib/shop/carrier';
 import { EXPIRED, orderById } from '@/lib/shop/orders';
 import { dayIn, formatDay, formatTime } from '@/lib/time';
 import { zoneFor } from '../../deals/work';
@@ -77,6 +79,7 @@ export default async function OrderPage({
       return {
         business: scope.businessId,
         order: await orderById(scope, id),
+        parcel: await tracking(scope, id),
         zone: await zoneFor(scope),
         customers: allows(access, 'customer.view'),
         chats: allows(access, 'conversation.view'),
@@ -92,7 +95,8 @@ export default async function OrderPage({
   if (why) return <Blocked why={why} />;
   if (!found) notFound();
   const t = await getT();
-  const { order, business, zone } = found;
+  const { order, business, zone, parcel } = found;
+  const pickup = order.delivery === 'pickup';
   const { status, currency, may, lines } = order;
   const money = (amount: bigint) => <MoneyText value={{ amount, currency }} t={t} />;
   const revision = (
@@ -114,7 +118,7 @@ export default async function OrderPage({
       {revision}
       <div>
         <SubmitButton variant={step === 'confirm' ? 'secondary' : 'primary'}>
-          {t(`shop.orders.${step}`)}
+          {step === 'deliver' && pickup ? t('shop.freight.collect') : t(`shop.orders.${step}`)}
         </SubmitButton>
       </div>
       {hint && <p className="text-sm text-secondary">{hint}</p>}
@@ -202,23 +206,55 @@ export default async function OrderPage({
           </p>
         )}
         {may.edit && status === 'draft' && next('place', t('shop.orders.placeHint'))}
-        {may.edit && status === 'confirmed' && (
-          <Form action={moveOrder.bind(null, business, 'send')} className="max-w-md">
-            {revision}
-            <TextField
-              name="shipmentCode"
-              kind="code"
-              label={t('shop.orders.shipmentCode')}
-              hint={t('shop.orders.shipmentHint')}
-              maxLength={40}
-              autoComplete="off"
-            />
-            <div>
-              <SubmitButton>{t('shop.orders.send')}</SubmitButton>
+        {may.edit &&
+          status === 'confirmed' &&
+          (pickup ? (
+            next('deliver')
+          ) : parcel ? (
+            <Form action={moveOrder.bind(null, business, 'send')}>
+              {revision}
+              <div>
+                <SubmitButton>{t('shop.orders.send')}</SubmitButton>
+              </div>
+            </Form>
+          ) : (
+            <div className="grid max-w-md gap-3">
+              <h3 className="font-medium">{t('shop.freight.pack')}</h3>
+              <Form action={moveOrder.bind(null, business, 'prepare')}>
+                {revision}
+                <TextField
+                  name="shipmentCode"
+                  kind="code"
+                  label={t('shop.orders.shipmentCode')}
+                  hint={t('shop.freight.hint')}
+                  maxLength={40}
+                  autoComplete="off"
+                />
+                <div>
+                  <SubmitButton>{t('shop.freight.prepare')}</SubmitButton>
+                </div>
+              </Form>
+              <Form action={moveOrder.bind(null, business, 'simulate')}>
+                {revision}
+                <div>
+                  <SubmitButton variant="quiet">{t('shop.freight.simulate')}</SubmitButton>
+                </div>
+              </Form>
             </div>
-          </Form>
+          ))}
+        {may.edit && status === 'sent' && (
+          <>
+            {parcel?.state === 'sent' && (
+              <Form action={moveOrder.bind(null, business, 'lastLeg')}>
+                {revision}
+                <div>
+                  <SubmitButton variant="secondary">{t('shop.freight.lastLeg')}</SubmitButton>
+                </div>
+              </Form>
+            )}
+            {next('deliver')}
+          </>
         )}
-        {may.edit && status === 'sent' && next('deliver')}
         {may.pay && open > 0n && !isOver && status !== 'draft' && (
           <details open={status === 'waiting'}>
             <summary className={summary}>{t('shop.orders.recordPayment')}</summary>
@@ -268,7 +304,7 @@ export default async function OrderPage({
           </details>
         )}
         {may.edit && status === 'waiting' && next('confirm', t('shop.orders.confirmHint'))}
-        {order.shipmentCode && (
+        {!parcel && order.shipmentCode && (
           <p>
             {t('shop.orders.shipmentCode')}: <Ltr>{order.shipmentCode}</Ltr>
           </p>
@@ -325,7 +361,48 @@ export default async function OrderPage({
         <Totals order={order} t={t} />
       </Section>
 
+      {parcel && (
+        <Section
+          title={t('shop.freight.history')}
+          actions={
+            may.seesContact &&
+            !isOver && (
+              <ButtonLink href={'/app/orders/' + order.id + '/label'}>
+                {t('shop.freight.label')}
+              </ButtonLink>
+            )
+          }
+        >
+          <p>
+            {t(parcel.carrier === 'test' ? 'shop.freight.test' : 'shop.freight.manual')} ·{' '}
+            {t('shop.freight.code')} · <Ltr>{parcel.trackingCode}</Ltr>
+          </p>
+          <ol className="divide-y divide-border">
+            {parcel.events.map((event) => (
+              <li
+                key={event.position}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <span>{t(`shop.freight.${parcelState.parse(event.state)}`)}</span>
+                <span className="text-sm text-secondary">
+                  <DateText value={event.createdAt} zone={zone} t={t} withTime />
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
       <Section title={t('shop.orders.delivery')}>
+        {pickup && (
+          <p>
+            {t('shop.freight.where')} · {order.branch.name}
+          </p>
+        )}
+        {order.zone && (
+          <p>
+            {t('shop.freight.destination')} · {order.zone.name}
+          </p>
+        )}
         <div className="grid gap-1">
           <p className="wrap-anywhere">{order.name}</p>
           {may.seesContact ? (
@@ -335,12 +412,14 @@ export default async function OrderPage({
                   <Ltr>{order.phone}</Ltr>
                 </p>
               )}
-              <p className="whitespace-pre-line wrap-anywhere">
-                {order.address || (
-                  <span className="text-secondary">{t('shop.orders.noAddress')}</span>
-                )}
-              </p>
-              {order.postalCode && (
+              {!pickup && (
+                <p className="whitespace-pre-line wrap-anywhere">
+                  {order.address || (
+                    <span className="text-secondary">{t('shop.orders.noAddress')}</span>
+                  )}
+                </p>
+              )}
+              {!pickup && order.postalCode && (
                 <p>
                   {t('shop.orders.postalCode')}: <Ltr>{order.postalCode}</Ltr>
                 </p>

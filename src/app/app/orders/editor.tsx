@@ -17,9 +17,24 @@ import { findGoods, openGoods, sumOrder, type Goods, type OrderInput, type Sum }
 type Line = { variantId: string; title: string; quantity: number };
 export type OrderEditorProps = {
   business: string;
+  branchId: string;
   currency: CurrencyCode;
   goods: { id: string; name: string }[];
-  initial?: { lines: Line[]; code: string; hand: OrderInput['hand']; shipping: string };
+  zones: {
+    id: string;
+    name: string;
+    places: string[];
+    fee: bigint;
+    freeFrom: bigint | null;
+    days: number;
+  }[];
+  initial?: {
+    route: string;
+    lines: Line[];
+    code: string;
+    hand: OrderInput['hand'];
+    shipping: string;
+  };
   /** «تا ۱۰٪ بدون اجازه‌ی جداگانه»; without it this person may give nothing by hand. */
   handHint: string | null;
   /** The buttons at the end. They get what is chosen and the total that the person sees. */
@@ -45,6 +60,8 @@ export function OrderEditor(props: OrderEditorProps) {
   const [code, setCode] = useState(initial?.code ?? '');
   const [kind, setKind] = useState<'' | 'percent' | 'amount'>(initial?.hand?.kind ?? '');
   const [value, setValue] = useState(initial?.hand?.value ?? '');
+  const [route, setRoute] = useState(initial?.route ?? 'shipping');
+  const selected = props.zones.find((zone) => zone.id === route);
   const [shipping, setShipping] = useState(initial?.shipping ?? '');
   /** `of` says for which choice this was calculated: an older one is never shown as the price of now. */
   const [answer, setAnswer] = useState<{ of: string; sum?: Sum; problem?: string }>();
@@ -53,10 +70,12 @@ export function OrderEditor(props: OrderEditorProps) {
   const latest = useRef(0);
 
   const input: OrderInput = {
+    branchId: props.branchId,
     lines: lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
     code: code.trim(),
     hand: kind && value.trim() ? { kind, value } : null,
-    shipping: shipping.trim(),
+    route,
+    shipping: route === 'shipping' ? shipping.trim() : '',
   };
   const key = JSON.stringify([input, again]);
   const isNow = answer?.of === key;
@@ -309,16 +328,46 @@ export function OrderEditor(props: OrderEditorProps) {
             )}
           </div>
         )}
-        <TextField
-          name="shipping"
-          kind="amount"
-          unit={currency === 'IRR' ? ui('ui.amount.unit') : currency}
-          label={t('shop.setting.shippingFee')}
-          hint={t('shop.orders.shippingHint')}
-          value={shipping}
-          onChange={({ target }) => setShipping(target.value)}
-          autoComplete="off"
+        <SelectField
+          name="route"
+          required
+          label={t('shop.freight.method')}
+          value={route}
+          onChange={(event) => setRoute(event.target.value)}
+          options={[
+            { value: 'shipping', label: t('shop.freight.usual') },
+            { value: 'pickup', label: t('shop.freight.pickup') },
+            ...props.zones.map((zone) => ({ value: zone.id, label: zone.name })),
+            ...(route !== 'shipping' && route !== 'pickup' && !selected
+              ? [{ value: route, label: t('shop.freight.unavailable') }]
+              : []),
+          ]}
         />
+        {selected && (
+          <div className="grid gap-1 text-sm text-secondary">
+            <p className="wrap-anywhere">{selected.places.join('، ')}</p>
+            <p>
+              {money(selected.fee)} · {t('shop.freight.eta', { days: selected.days })}
+            </p>
+            {selected.freeFrom !== null && (
+              <p>
+                {t('shop.freight.threshold')} · {money(selected.freeFrom)}
+              </p>
+            )}
+          </div>
+        )}
+        {route === 'shipping' && (
+          <TextField
+            name="shipping"
+            kind="amount"
+            unit={currency === 'IRR' ? ui('ui.amount.unit') : currency}
+            label={t('shop.setting.shippingFee')}
+            hint={t('shop.orders.shippingHint')}
+            value={shipping}
+            onChange={({ target }) => setShipping(target.value)}
+            autoComplete="off"
+          />
+        )}
       </section>
 
       <section className="grid max-w-xl gap-4">

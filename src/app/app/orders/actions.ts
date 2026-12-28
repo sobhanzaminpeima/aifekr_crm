@@ -17,6 +17,8 @@ import {
   editDelivery,
   editDraft,
   placeOrder,
+  prepareParcel,
+  outForDelivery,
   sendOrder,
 } from '@/lib/shop/orders';
 import { recordPayment } from '@/lib/shop/payments';
@@ -31,7 +33,8 @@ const page = (id: string, done: string) => `/app/orders/${id}?done=${done}`;
 const METHODS = ['cash', 'card', 'transfer'] as const;
 const methodIn = (read: Reader) => METHODS.find((one) => one === read.text('method')) ?? 'transfer';
 
-export type OrderStepName = 'place' | 'confirm' | 'send' | 'deliver' | 'copy';
+export type OrderStepName =
+  'place' | 'confirm' | 'send' | 'deliver' | 'copy' | 'prepare' | 'simulate' | 'lastLeg';
 /** The next step of an order. */
 export async function moveOrder(
   business: string,
@@ -49,6 +52,17 @@ export async function moveOrder(
       }
       case 'confirm':
         await confirmOrder(scope, revision);
+        return page(id, 'saved');
+      case 'prepare':
+      case 'simulate':
+        await prepareParcel(scope, {
+          ...revision,
+          carrier: step === 'simulate' ? 'test' : 'manual',
+          shipmentCode: read.code('shipmentCode'),
+        });
+        return page(id, 'saved');
+      case 'lastLeg':
+        await outForDelivery(scope, revision);
         return page(id, 'saved');
       case 'send':
         await sendOrder(scope, { ...revision, shipmentCode: read.code('shipmentCode') });
@@ -144,12 +158,17 @@ export async function takeBack(business: string, data: FormData): Promise<FormRe
 type Line = { variantId: string; quantity: number };
 /** What is chosen in the editor of an order. Its prices never come from the browser. */
 export type OrderInput = {
+  branchId: string;
   lines: Line[];
   code: string;
   hand: { kind: 'percent' | 'amount'; value: string } | null;
   shipping: string;
+  route: string;
 };
-function wanted({ lines, code, hand, shipping }: OrderInput, currency: CurrencyCode) {
+function wanted(
+  { branchId, lines, code, hand, shipping, route }: OrderInput,
+  currency: CurrencyCode,
+) {
   const form = new FormData();
   form.set('handValue', hand?.value ?? '');
   form.set('shipping', shipping);
@@ -165,7 +184,11 @@ function wanted({ lines, code, hand, shipping }: OrderInput, currency: CurrencyC
           ? read.money('handValue', currency)
           : BigInt(read.percent('handValue')),
     },
-    shipping: read.mayBe('shipping', (name) => read.money(name, currency)) ?? undefined,
+    branchId,
+    shipping: {
+      route,
+      amount: read.mayBe('shipping', (name) => read.money(name, currency)) ?? undefined,
+    },
   };
 }
 
