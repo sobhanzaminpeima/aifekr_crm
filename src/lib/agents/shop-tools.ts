@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { authorize, type Action } from '@/lib/access';
 import { requireModule } from '@/lib/business/modules';
 import type { TenantScope } from '@/lib/db';
+import { customerForWork } from '@/lib/crm/sales';
 import { AppError } from '@/lib/errors';
 import { formatMoney, type CurrencyCode } from '@/lib/money';
 import { buyerProduct, buyerProducts, buyerVariant, isThere } from '@/lib/shop/buyer';
@@ -34,20 +35,24 @@ type Tool<Input extends z.ZodType> = {
   input: Input;
   run: (s: TenantScope, input: z.output<Input>) => Promise<object>;
 };
+const contactId = z.uuid().optional();
+const forBuyer = async (scope: TenantScope, id?: string) =>
+  id ? (await customerForWork(scope, id)).branchId : undefined;
 const tool = <Input extends z.ZodType>(definition: Tool<Input>) => definition;
 
 export const lookups = {
   find_product: tool({
     permission: 'product.view',
     risk: 'read',
-    input: z.strictObject({ text: z.string().min(1).max(80) }),
-    async run(s, { text }) {
+    input: z.strictObject({ contactId, text: z.string().min(1).max(80) }),
+    async run(s, { contactId: customer, text }) {
+      const branchId = await forBuyer(s, customer);
       const { t } = await wordsFor(s);
       const { lowStock } = await shopSetting(s);
       const found = await buyerProducts(s, { text, take: 5 });
       const products = [];
       for (const { id } of found.slice(0, 5)) {
-        const product = await buyerProduct(s, id);
+        const product = await buyerProduct(s, id, branchId);
         if (!product) continue;
         products.push({
           productId: id,
@@ -67,11 +72,15 @@ export const lookups = {
   check_variant: tool({
     permission: 'product.view',
     risk: 'read',
-    input: z.strictObject({ variantId: z.uuid(), quantity: z.int().min(1).max(99).default(1) }),
-    async run(s, { variantId, quantity }) {
+    input: z.strictObject({
+      contactId,
+      variantId: z.uuid(),
+      quantity: z.int().min(1).max(99).default(1),
+    }),
+    async run(s, { contactId: customer, variantId, quantity }) {
       const { t } = await wordsFor(s);
       const { lowStock } = await shopSetting(s);
-      const found = await buyerVariant(s, variantId);
+      const found = await buyerVariant(s, variantId, await forBuyer(s, customer));
       if (!found) return { isSold: false };
       const { product, variant } = found;
       return {
@@ -86,10 +95,14 @@ export const lookups = {
   build_cart: tool({
     permission: 'product.view',
     risk: 'read',
-    input: z.strictObject({ lines: orderLines, code: code(24).nullable().default(null) }),
-    async run(s, { lines, code: typed }) {
+    input: z.strictObject({
+      contactId,
+      lines: orderLines,
+      code: code(24).nullable().default(null),
+    }),
+    async run(s, { contactId: customer, lines, code: typed }) {
       const { t } = await wordsFor(s);
-      const found = await quote(s, lines, { code: typed });
+      const found = await quote(s, lines, { branchId: await forBuyer(s, customer), code: typed });
       const { currency } = found;
       return {
         lines: found.lines.map((one) => ({
@@ -130,10 +143,11 @@ export async function lookUp(s: TenantScope, agent: string, name: string, raw: u
 /** What a person has to read before saying yes: names and money instead of numbers of rows. */
 export async function orderPreview(
   s: TenantScope,
-  wanted: { lines: z.output<typeof orderLines>; total: string },
+  wanted: { contactId: string; lines: z.output<typeof orderLines>; total: string },
 ) {
   const { t } = await wordsFor(s);
-  const { lines, total, currency } = await quote(s, wanted.lines);
+  const { branchId } = await customerForWork(s, wanted.contactId);
+  const { lines, total, currency } = await quote(s, wanted.lines, { branchId });
   return {
     lines: lines.map(
       ({ title, quantity, unitPrice }) =>

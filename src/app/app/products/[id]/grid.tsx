@@ -8,6 +8,7 @@ import { saveGrid, type GridChange } from '../actions';
 type ProductGridProps = {
   business: string;
   productId: string;
+  branchId: string;
   rows: { id: string; name: string }[];
   columns: { id: string; name: string }[];
   cells: VariantCells;
@@ -18,7 +19,7 @@ type ProductGridProps = {
 };
 
 export function ProductGrid(props: ProductGridProps) {
-  const { business, productId, variantAt, readOnly, cells, ...grid } = props;
+  const { business, productId, branchId, variantAt, readOnly, cells, ...grid } = props;
   // One for each saved state: pressing twice counts once.
   const [nonce, setNonce] = useState(() => crypto.randomUUID());
   return (
@@ -32,6 +33,7 @@ export function ProductGrid(props: ProductGridProps) {
           : async (changes) => {
               const problem = await saveGrid(business, {
                 productId,
+                branchId,
                 nonce,
                 changes: changes.flatMap((change): GridChange[] => {
                   const { row, column, field, value } = change;

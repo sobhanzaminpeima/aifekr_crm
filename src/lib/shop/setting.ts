@@ -20,19 +20,33 @@ export async function shopSetting({ tx, businessId }: TenantScope) {
   return { ...made, currency: currencyOf(made.currency) };
 }
 
-/** The one place of the stock now. The tables already know the place of every piece, for more later. */
+/** The original place for imports and operations without an explicit branch. */
 export async function defaultWarehouse(scope: TenantScope) {
   const { tx, businessId } = scope;
   const where = { isDefault: true, deletedAt: null };
   const select = { id: true, branchId: true, name: true } as const;
   const found = await tx.warehouse.findFirst({ where, select });
-  if (found) return found;
+  if (found && (await tx.branch.count({ where: { id: found.branchId, deletedAt: null } })))
+    return found;
   const branch = await tx.branch.findFirst({
     where: { deletedAt: null },
     orderBy: { id: 'asc' },
     select: { id: true, name: true },
   });
   if (!branch) throw new AppError('not_found');
+  if (found) {
+    // Its original branch closed. Reuse the next branch's shelf, including any existing goods.
+    const existing = await tx.warehouse.findFirst({
+      where: { branchId: branch.id, deletedAt: null },
+      select,
+      orderBy: { id: 'asc' },
+    });
+    if (existing) return existing;
+    return tx.warehouse.create({
+      data: { businessId, branchId: branch.id, name: branch.name },
+      select,
+    });
+  }
   await tx.warehouse.createMany({
     data: [{ businessId, branchId: branch.id, name: branch.name, isDefault: true }],
     skipDuplicates: true,

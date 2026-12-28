@@ -43,6 +43,7 @@ const PROBLEMS = {
   'business.industry': { key: 'business.problems.industry', field: 'industry' },
   'branch.name_taken': { key: 'business.problems.branch_name_taken', field: 'name' },
   'branch.too_many': { key: 'business.problems.branch_too_many' },
+  'branch.stock': { key: 'business.problems.branch_stock' },
   'branch.last': { key: 'business.problems.branch_last' },
   'branch.only_place': { key: 'business.problems.branch_only_place' },
   'module.off': { key: 'business.problems.module_off' },

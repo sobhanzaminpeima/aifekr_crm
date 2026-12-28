@@ -6,6 +6,7 @@ import { requireMember } from '@/lib/accounts/server';
 import { withTenant, type TenantScope } from '@/lib/db';
 import { isForPilot } from '@/lib/developer';
 import type { CurrencyCode } from '@/lib/money';
+import { catalogueBranch } from '@/lib/shop/branches';
 import { productById, products, titleOf } from '@/lib/shop/catalog';
 import { gridOf } from '@/lib/shop/grid';
 import {
@@ -217,10 +218,11 @@ export async function sumOrder(
 ): Promise<Sum | { message: string; lines?: undefined }> {
   let sum: Sum | undefined;
   const problem = await shopWork(business, async (scope, t) => {
-    await look(scope, 'order.edit');
+    const { access } = await look(scope, 'order.edit');
+    const branch = await catalogueBranch(scope, access, input.branchId);
     const { currency } = await readSetting(scope);
     const { lines, ...rest } = wanted(input, currency);
-    const found = await quote(scope, lines, rest);
+    const found = await quote(scope, lines, { ...rest, branchId: branch.id });
     const taxAdded = found.lines.reduce((all, one) => (one.taxIncluded ? all : all + one.tax), 0n);
     sum = {
       lines: found.lines.map(({ variantId, title, unitPrice, free, quantity }) => ({
@@ -275,10 +277,15 @@ export async function findGoods(business: string, q: string) {
   return (rows ?? []).slice(0, 12).map(({ id, name }) => ({ id, name }));
 }
 /** The variants of one product with what can still be promised of each. */
-export async function openGoods(business: string, productId: string): Promise<Goods | null> {
+export async function openGoods(
+  business: string,
+  productId: string,
+  branchId: string,
+): Promise<Goods | null> {
   return reading(business, async (scope) => {
-    const product = await productById(scope, productId);
+    const product = await productById(scope, productId, branchId);
     if (product.status !== 'active') return null;
+    for (const variant of product.variants) variant.price = variant.override ?? variant.price;
     return {
       id: product.id,
       name: product.name,

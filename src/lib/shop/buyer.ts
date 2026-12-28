@@ -1,6 +1,6 @@
 import { literal } from './catalog';
 import { shopSetting } from './setting';
-import { freeStock } from './stock';
+import { offer } from './stock';
 import type { TenantScope } from '@/lib/db';
 import { searchText } from '@/lib/text/normalize';
 
@@ -59,7 +59,7 @@ export async function buyerProducts(
 }
 
 /** One product with its options and, for every variant that is sold, whether it is there. */
-export async function buyerProduct(scope: TenantScope, id: string) {
+export async function buyerProduct(scope: TenantScope, id: string, branchId?: string) {
   const { currency } = await shopSetting(scope);
   const row = await scope.tx.product.findFirst({
     where: { id, ...sold(currency) },
@@ -81,15 +81,15 @@ export async function buyerProduct(scope: TenantScope, id: string) {
     },
   });
   if (!row) return null;
-  const free = await freeStock(
-    scope,
-    row.variants.map((variant) => variant.id),
-  );
+  const ids = row.variants.map((variant) => variant.id);
+  const { free, prices } = await offer(scope, ids, currency, branchId);
   return {
     ...row,
     currency,
     variants: row.variants.map((variant) => ({
       ...variant,
+      price: prices.get(variant.id) ?? variant.price,
+      compareAt: prices.has(variant.id) ? null : variant.compareAt,
       /** Null: as many as wanted. */
       free: row.trackStock ? (free.get(variant.id) ?? 0) : null,
     })),
@@ -99,12 +99,12 @@ export type BuyerProduct = NonNullable<Awaited<ReturnType<typeof buyerProduct>>>
 export const isThere = ({ free }: { free: number | null }): boolean => free === null || free > 0;
 
 /** The product of a variant, for a button that knows only the variant. */
-export async function buyerVariant(scope: TenantScope, variantId: string) {
+export async function buyerVariant(scope: TenantScope, variantId: string, branchId?: string) {
   const row = await scope.tx.productVariant.findFirst({
     where: { id: variantId },
     select: { productId: true },
   });
-  const product = row && (await buyerProduct(scope, row.productId));
+  const product = row && (await buyerProduct(scope, row.productId, branchId));
   const variant = product?.variants.find((one) => one.id === variantId);
   return product && variant ? { product, variant } : null;
 }

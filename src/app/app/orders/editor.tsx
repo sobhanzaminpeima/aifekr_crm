@@ -243,7 +243,7 @@ export function OrderEditor(props: OrderEditorProps) {
                   className="aria-pressed:border-accent aria-pressed:bg-accent-soft"
                   onClick={() =>
                     act(async () => {
-                      const found = await openGoods(business, id);
+                      const found = await openGoods(business, id, props.branchId);
                       setOpen(found);
                       if (!found) return t('shop.problems.gone');
                     })

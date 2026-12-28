@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import { allows, authorize } from '@/lib/access';
+import { requireModule } from '@/lib/business/modules';
 import { writeAudit } from '@/lib/audit';
 import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { formatNumber } from '@/lib/text/digits';
 import { searchText } from '@/lib/text/normalize';
+import { catalogueBranch, findWarehouse } from './branches';
 import { amount, audited, begin, code, currencyOf, line, lines, look, price } from './common';
 import { stepOf } from './pricing';
 import { shopSetting } from './setting';
@@ -464,7 +466,7 @@ type Totals = {
 };
 /** The list: the newest first, with the prices from and to and what is left. */
 export async function products(scope: TenantScope, raw: z.input<typeof filter> = {}) {
-  await look(scope, 'product.view');
+  const { access } = await look(scope, 'product.view');
   const { q, status: wanted, categoryId, before } = filter.parse(raw);
   const { tx } = scope;
   const found = q.trim() && {
@@ -501,15 +503,17 @@ export async function products(scope: TenantScope, raw: z.input<typeof filter> =
       category: { select: { name: true } },
     },
   });
+  const branch = await catalogueBranch(scope, access);
+  const warehouse = await findWarehouse(scope, branch.id);
   const totals = await tx.$queryRaw<Totals[]>`
-    select v."productId"::text, count(*)::int as "variants", min(v."price") as "low",
-      max(v."price") as "high", coalesce(sum(s."onHand"), 0)::int as "onHand",
+    select v."productId"::text, count(*)::int as "variants", min(coalesce(p.price,v.price)) as "low",
+      max(coalesce(p.price,v.price)) as "high", coalesce(sum(s."onHand"), 0)::int as "onHand",
       coalesce(sum(greatest(s."onHand" - s."held", 0)), 0)::int as "free",
       count(*) filter (where coalesce(s."onHand" - s."held", 0) <= 0)::int as "missing"
     from "ProductVariant" v
-      left join "Warehouse" w on w."businessId" = v."businessId" and w."isDefault"
-        and w."deletedAt" is null
-      left join "StockItem" s on s."businessId" = v."businessId" and s."warehouseId" = w."id"
+      left join "BranchPrice" p on p."businessId" = v."businessId" and p."variantId" = v."id"
+        and p."branchId" = ${branch.id}::uuid and p."deletedAt" is null
+      left join "StockItem" s on s."businessId" = v."businessId" and s."warehouseId" = ${warehouse?.id ?? null}::uuid
         and s."variantId" = v."id"
     where v."productId" = any(${rows.map((row) => row.id)}::uuid[]) and v."enabled"
     group by 1`;
@@ -520,6 +524,7 @@ export async function products(scope: TenantScope, raw: z.input<typeof filter> =
       ...row,
       currency: currencyOf(currency),
       category: category?.name ?? null,
+      branch,
       low,
       high,
       variants,
@@ -530,7 +535,7 @@ export async function products(scope: TenantScope, raw: z.input<typeof filter> =
 }
 
 /** The page of one product. What the goods have cost is only for people who work with the stock. */
-export async function productById(scope: TenantScope, productId: string) {
+export async function productById(scope: TenantScope, productId: string, branchId?: string) {
   const { access } = await look(scope, 'product.view');
   const { tx } = scope;
   const row = await tx.product.findFirst({
@@ -552,19 +557,29 @@ export async function productById(scope: TenantScope, productId: string) {
     },
   });
   if (!row) throw new AppError('not_found');
+  const branch = await catalogueBranch(scope, access, branchId);
+  const warehouse = await findWarehouse(scope, branch.id);
   const stock = new Map(
-    (
-      await tx.stockItem.findMany({
-        where: { variant: { productId: row.id }, warehouse: { isDefault: true, deletedAt: null } },
-        select: { variantId: true, onHand: true, held: true, averageCost: true },
-      })
+    (warehouse
+      ? await tx.stockItem.findMany({
+          where: { variant: { productId: row.id }, warehouseId: warehouse.id },
+          select: { variantId: true, onHand: true, held: true, averageCost: true },
+        })
+      : []
     ).map((item) => [item.variantId, item]),
   );
+  const prices = await scope.tx.branchPrice.findMany({
+    where: { branchId: branch.id, variant: { productId: row.id } },
+    select: { variantId: true, version: true, price: true, currency: true, deletedAt: true },
+  });
+  const byId = new Map(prices.map((row) => [row.variantId, row]));
   const seesCost = allows(access, 'stock.view');
   return {
     ...row,
+    branch,
     currency: currencyOf(row.currency),
     variants: row.variants.map(({ cost, ...variant }) => {
+      const local = byId.get(variant.id);
       const { onHand = 0, held = 0, averageCost = null } = stock.get(variant.id) ?? {};
       return {
         id: variant.id,
@@ -572,6 +587,8 @@ export async function productById(scope: TenantScope, productId: string) {
         sku: variant.sku,
         barcode: variant.barcode,
         price: variant.price,
+        priceVersion: local?.version ?? 0,
+        override: local && !local.deletedAt && local.currency === row.currency ? local.price : null,
         compareAt: variant.compareAt,
         enabled: variant.enabled,
         onHand,
@@ -719,4 +736,29 @@ export function percentText(rate: number | bigint, locale: 'fa' | 'en'): string 
     part &&
     (locale === 'fa' ? '٫' : '.') + [...part].map((d) => formatNumber(Number(d), locale)).join('');
   return shown + rest + (locale === 'fa' ? '٪' : '%');
+}
+
+/** Only branches the person can work in may be selected, including as a transfer destination. */
+export async function inventory(scope: TenantScope, productId: string, branchId?: string) {
+  const { access, grant } = await look(scope, 'stock.view');
+  await requireModule(scope, 'branches');
+  const product = await productById(scope, productId, branchId);
+  const branches = await scope.tx.branch.findMany({
+    where: {
+      deletedAt: null,
+      ...(grant.branches === 'all' ? {} : { id: { in: [...grant.branches] } }),
+    },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
+  return {
+    branches,
+    branch: product.branch,
+    name: product.name,
+    currency: product.currency,
+    tracked: product.trackStock,
+    edit: allows(access, 'stock.edit') && product.trackStock,
+    price: allows(access, 'price.change') && product.status !== 'archived',
+    variants: product.variants.filter((v) => v.enabled),
+  };
 }
