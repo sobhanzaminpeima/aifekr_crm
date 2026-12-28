@@ -7,7 +7,7 @@ import { securityHeaders } from '@/lib/http/security-headers';
 import { mayAsk } from '@/lib/shop/pay-page';
 import { storeHost } from '@/lib/shop/store-host';
 import { renderStore } from '@/lib/shop/store-view';
-import { adjust, checkout } from '@/lib/shop/web-cart';
+import { adjust, checkout, reminderChoice, choice } from '@/lib/shop/web-cart';
 import { shop } from '@/messages/fa/shop-pages';
 
 const settings = {
@@ -49,6 +49,18 @@ async function serve(request: NextRequest) {
       const data = await request.formData();
       const field = (k: string) => z.string().max(600).parse(data.get(k));
       const version = z.coerce.number().int().parse(field('version'));
+      if (path === '/reminder') {
+        const input = choice.parse(
+          data.get('mode') === 'stop'
+            ? { mode: 'stop' }
+            : { mode: data.get('mode'), consent: data.get('consent'), phone: data.get('phone') },
+        );
+        await withTenant(ctx, (s) => reminderChoice(s, address, token, version, input));
+        const target = new URL('/cart', origin);
+        const route = data.get('route');
+        if (z.uuid().safeParse(route).success) target.searchParams.set('route', String(route));
+        return NextResponse.redirect(target, { status: 303, headers });
+      }
       if (path === '/cart') {
         await withTenant(ctx, (s) =>
           adjust(s, address, token, field('variant'), Number(field('delta')), version),

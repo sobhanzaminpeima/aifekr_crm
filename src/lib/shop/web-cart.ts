@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { hashToken, isToken } from '@/lib/accounts/token';
 import { lockBusiness } from '@/lib/business/lock';
-import type { TenantScope } from '@/lib/db';
+import { parsePhone } from '@/lib/phone';
+import { afterInactivity, scheduleCart, stopped } from './cart-reminders';
+import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { payWay } from '@/lib/payment';
 import { cartLines, MAX_LINES, MAX_PIECES } from './cart';
@@ -54,7 +56,58 @@ export async function adjust(
     await tx.cartLine.createMany({
       data: [{ businessId, cartId: id, variantId, quantity, seenPrice: item.variant.price }],
     });
-  await tx.cart.updateMany({ where: { id }, data: { version: { increment: 1 } } });
+  const empty = quantity === 0 && lines.length === 1;
+  const due =
+    !empty && cart?.consentedAt && cart.phone && !cart.reminded
+      ? afterInactivity(await databaseNow(tx))
+      : null;
+  await tx.cart.updateMany({
+    where: { id },
+    data: { ...(empty ? { ...stopped, draft: {} } : { remindAt: due }), version: { increment: 1 } },
+  });
+  if (due) await scheduleCart(s, id, version + 1, due);
+}
+export const choice = z.discriminatedUnion('mode', [
+  z.strictObject({ mode: z.literal('stop') }),
+  z.strictObject({
+    mode: z.literal('start'),
+    consent: z.literal('yes'),
+    phone: z.string().max(40),
+  }),
+]);
+export async function reminderChoice(
+  s: TenantScope,
+  address: Address,
+  token: string,
+  version: number,
+  raw: z.input<typeof choice>,
+) {
+  const input = choice.parse(raw);
+  await lockBusiness(s);
+  const { cart } = await visit(s, address, token);
+  if (!cart || cart.orderId) throw new AppError('not_found');
+  const where = { id: cart.id };
+  if (input.mode === 'stop') {
+    if (cart.consentedAt)
+      await s.tx.cart.updateMany({ where, data: { ...stopped, version: { increment: 1 } } });
+    return;
+  }
+  if (
+    cart.version !== version ||
+    cart.reminded ||
+    cart.consentedAt ||
+    !(await s.tx.cartLine.count({ where: { cartId: cart.id } }))
+  )
+    throw new AppError('crm.conflict');
+  const phone = parsePhone(input.phone);
+  if (!phone.ok || phone.kind !== 'mobile') throw new AppError('shop.invalid');
+  const consentedAt = await databaseNow(s.tx);
+  const remindAt = afterInactivity(consentedAt);
+  await s.tx.cart.updateMany({
+    where,
+    data: { phone: phone.e164, consentedAt, remindAt, version: { increment: 1 } },
+  });
+  await scheduleCart(s, cart.id, version + 1, remindAt);
 }
 const purchase = z.object({
   version: z.int(),
@@ -103,7 +156,7 @@ export async function checkout(
   const order = await placeCore(s, draft, (await shopSetting(s)).holdMinutes);
   await tx.cart.updateMany({
     where: { id: cart.id },
-    data: { orderId: order.id, version: { increment: 1 } },
+    data: { ...stopped, draft: {}, orderId: order.id, version: { increment: 1 } },
   });
   if (order.total === 0n) await confirmCore(s, order, false);
   const payment = order.total > 0n ? (await openPayment(s, order, 'test')).token : null;

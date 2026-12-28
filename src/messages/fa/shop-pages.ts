@@ -1,6 +1,16 @@
 /** The pages of the shop for the people of the business. What a buyer reads in a chat is in shop.ts. */
 export const shop = {
   web: {
+    reminder: 'یادآوری اختیاری سبد',
+    reminderPhone: 'شماره برای یادآوری',
+    consent: 'اگر سبدم را رها کردم، با یک یادآوری آزمایشی موافقم.',
+    reminderHint:
+      'پس از دو ساعت بی‌فعالیتی، حداکثر یک بار در همین سبد. از ۲۱ تا ۹ به وقت فروشگاه یادآوری نمی‌شود. پیامک واقعی نمی‌فرستیم.',
+    startReminder: 'فعال کردن یادآوری',
+    enabledReminder: 'یادآوری این سبد فعال است.',
+    stopReminder: 'لغو یادآوری',
+    reminderMessage:
+      'یادآوری آزمایشی شما: کالاهایی در سبد مانده‌اند. برای ادامه، موجودی و قیمت را بررسی کنید.',
     name: 'نام فروشگاه',
     slug: 'شناسهٔ لاتین',
     intro: 'معرفی کوتاه',

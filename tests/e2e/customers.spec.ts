@@ -461,9 +461,15 @@ for (const theme of ['light', 'dark'])
         await guest.reload();
         await guest.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
         await expect(guest.getByText(/بفرمایید/)).toBeVisible();
-        const otherResult = other.waitForResponse((r) => r.url().endsWith('/api/widget/chat'));
+        // An in-flight poll from the old document can finish during reload.
+        // Bind the assertion to the first chat request from the new document.
+        const freshPoll = other
+          .waitForEvent('framenavigated', (frame) => frame === other.mainFrame())
+          .then(() => other.waitForRequest((r) => r.url().endsWith('/api/widget/chat')));
         await other.reload();
-        expect(await (await otherResult).json()).toEqual([]);
+        const otherResult = await (await freshPoll).response();
+        expect(otherResult?.status()).toBe(200);
+        expect(await otherResult!.json()).toEqual([]);
         await other.getByRole('button', { name: /گفت‌وگوی آنلاین/ }).click();
         await expect(other.getByText(/بفرمایید/)).toHaveCount(0);
         await guest.locator('input[type=file]').setInputFiles({
