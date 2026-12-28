@@ -70,6 +70,9 @@ for (const theme of ['light', 'dark'])
       await button('تبدیل به فاکتور').click();
       await expect(page).toHaveURL(/\/app\/invoices\/[\w-]{36}/);
       const invoicePath = new URL(page.url()).pathname;
+      // The redirect updates the URL before the streamed invoice replaces the loading state.
+      await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(main.getByRole('link', { name: 'ویرایش', exact: true })).toBeVisible();
       await check('invoice-draft');
       await main.getByRole('link', { name: 'ویرایش', exact: true }).click();
       await expect(page).toHaveURL(/edit$/);
