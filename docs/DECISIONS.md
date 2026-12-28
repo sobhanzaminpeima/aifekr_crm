@@ -339,3 +339,10 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - Keep the existing Cart, Order and inventory. Sales have a per-business key independent of receipt number. Keep the current nonnegative stock checks until the conflict service can account for shortages. Transfer approval and movements belong together in slice 2.
 - A till is the physical drawer. Each shift fixes its currency. Cash in is positive, cash out negative and a closing marker moves zero. Store the count separately. Allocate positions under the parent lock in the writing service. An entry key identifies one payment component. Parcel events also have explicit positions.
 - Restrict new tables to the tenant role with column-specific changes. Keep support out until there is an explicit support use case. No service permissions are added in this slice.
+
+### 2026-12-28 · Stage 11, branches
+
+- A branch uses one sales warehouse. Derive it from the branch on the authorized customer, order or conversation. Never take an independent warehouse id from a browser. Keep the existing default for imports. An empty branch has zero free pieces. Create its shelf on the first write under the business lock.
+- A branch price overrides a variant's base price before discounts, tax and shipping. Zero is a valid price. Only the existing price.change permission can set it. Reset by soft deletion and keep the version so a stale tab cannot overwrite a new price. The global price editor still edits base prices.
+- The requester needs stock.edit at both ends. Another owner, manager or branch manager with stock.edit at the source approves or refuses. Dispatch is atomic with approval. At the destination a person with stock.edit counts the delivery once. A missing unit stays on the transfer as a shortage. Each received unit takes the cost recorded at dispatch.
+- Order transitions by state and version under the business lock. Request keys identify the requester, route and quantities. Ledger keys identify a line and direction. Neither clock nor id determines whether a step can run. A branch with pieces, reservations or open transfers stays open.
