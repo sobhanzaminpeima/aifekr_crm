@@ -5,6 +5,7 @@ import { careEvent, dailyEvent, exportEvent } from './daily';
 import { defineEvent, type EventHandler } from './define-event';
 import { automationEvent, happenedEvent, webhookEvent } from './happened';
 import {
+  cartReminderEvent,
   expireEvent,
   ownPaymentEvent,
   paymentCheckEvent,
@@ -38,6 +39,7 @@ export const EVENTS: EventHandler[] = [
   dailyEvent,
   careEvent,
   exportEvent,
+  cartReminderEvent,
   expireEvent,
   paymentCheckEvent,
   ownPaymentEvent,

@@ -4,6 +4,7 @@ import { OWN_CHECK_TOPIC, recheck } from '@/lib/billing/pay';
 import { sendTax, TAX_TOPIC } from '@/lib/invoices/tax';
 import { onlineProvider } from '@/lib/payment';
 import { PRODUCT_IMPORT_TOPIC, productImportPage } from '@/lib/shop/import';
+import { CART_REMINDER, remindCart, reminderInput } from '@/lib/shop/cart-reminders';
 import { EXPIRE_TOPIC } from '@/lib/shop/orders';
 import { CHECK_TOPIC, endWaiting, reconcile } from '@/lib/shop/payments';
 import { defineEvent } from './define-event';
@@ -57,4 +58,11 @@ export const ownPaymentEvent = defineEvent({
   async handle({ payload }, { inTenant }) {
     await recheck(inTenant, ownBank(inTenant), payload.id, payload.round);
   },
+});
+
+export const cartReminderEvent = defineEvent({
+  topic: CART_REMINDER,
+  queue: 'orders',
+  payload: reminderInput,
+  handle: ({ payload }, { inTenant }) => inTenant((s) => remindCart(s, payload)),
 });
