@@ -188,7 +188,8 @@ async function misfit(s: TenantScope, data: Command): Promise<'gone' | 'price_ch
       : 'price_changed';
   }
   if (data.tool !== 'order') return null;
-  const found = await quote(s, data.lines);
+  const { branchId } = await customerForWork(s, data.contactId);
+  const found = await quote(s, data.lines, { branchId });
   if (found.gone.length > 0) return 'gone';
   return found.total === BigInt(data.total) ? null : 'price_changed';
 }

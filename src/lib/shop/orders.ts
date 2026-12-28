@@ -27,7 +27,8 @@ import { giveUseBack, takeUse } from './discounts';
 import { tellBuyer } from './notices';
 import { discountOf, ruleToJson, type Rule } from './pricing';
 import { quote, type Quote, type Wanted } from './quote';
-import { defaultWarehouse, shopSetting } from './setting';
+import { findWarehouse } from './branches';
+import { shopSetting } from './setting';
 import { byVariant, holdStock, moveStock, releaseStock, sellStock } from './stock';
 
 /**
@@ -231,7 +232,11 @@ export async function placeCore(
   const wanted = found
     .filter(({ variant }) => variant.product.trackStock)
     .map(({ id: lineId, variantId, quantity }) => ({ lineId, variantId, quantity }));
-  await holdStock(scope, (await defaultWarehouse(scope)).id, wanted);
+  if (wanted.length) {
+    const warehouse = await findWarehouse(scope, order.branchId);
+    if (!warehouse) throw new AppError('shop.sold_out');
+    await holdStock(scope, warehouse.id, wanted);
+  }
   const holdUntil =
     minutes === null ? null : new Date((await databaseNow(tx)).getTime() + minutes * 60_000);
   const row = await tx.order.update({
@@ -438,7 +443,7 @@ export async function writeOrder(
       scope,
       data.lines.map((one) => one.variantId),
     );
-  const found = await quote(scope, data.lines, data);
+  const found = await quote(scope, data.lines, { ...data, branchId: contact.branchId });
   checkQuote(found);
   await checkHand(scope, contact, data.hand, found.subtotal, found.currency);
   if (data.total !== undefined && data.total !== found.total)
@@ -527,6 +532,7 @@ export async function editDraft(scope: TenantScope, raw: z.input<typeof draftCha
   const byHand =
     data.hand !== undefined ? data.hand : data.code || !old || old.id ? null : handOf(old);
   const found = await quote(scope, data.lines ?? now, {
+    branchId: order.branchId,
     code,
     hand: byHand,
     shipping: data.shipping ?? (data.lines ? undefined : order.shipping),
@@ -597,11 +603,12 @@ export async function placeOrder(
   const found = order.pricesAgreed
     ? null
     : await quote(scope, now, {
+        branchId: order.branchId,
         code: old?.code ?? null,
         hand: old && !old.id ? handOf(old) : null,
         shipping: order.shipping,
       });
-  const { gone } = found ?? (await quote(scope, now));
+  const { gone } = found ?? (await quote(scope, now, { branchId: order.branchId }));
   if (gone.length > 0) throw new AppError('shop.gone');
   // What a customer has accepted in a quote stays, whatever the goods cost today.
   if (found && (found.total !== order.total || found.rule?.id !== (old?.id ?? undefined))) {
@@ -708,7 +715,7 @@ export async function copyOrder(scope: TenantScope, orderId: string) {
     await customerForWork(scope, now?.mergedIntoId ?? order.contactId),
   );
   const all = await currentLines(scope, order.id);
-  const found = await quote(scope, all);
+  const found = await quote(scope, all, { branchId: contact.branchId });
   const gone = new Set(found.gone);
   const left = all.filter(({ variantId }) => !gone.has(variantId));
   if (left.length === 0) throw new AppError('shop.gone');

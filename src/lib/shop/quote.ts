@@ -5,7 +5,7 @@ import { titleOf } from './catalog';
 import { rulesFor, type CodeProblem, type FoundRule } from './discounts';
 import { bestRule, priceOrder, subtotalOf, type LineAmounts, type Rule } from './pricing';
 import { shippingFor, shopSetting } from './setting';
-import { freeStock } from './stock';
+import { offer } from './stock';
 
 export type Wanted = { variantId: string; quantity: number };
 export type QuoteLine = LineAmounts & {
@@ -47,6 +47,7 @@ export function gather(wanted: readonly Wanted[]): Wanted[] {
 }
 
 type Options = {
+  branchId?: string;
   code?: string | null;
   /** What a colleague gives. It takes the place of every other discount. */
   hand?: Rule | null;
@@ -57,7 +58,7 @@ type Options = {
 export async function quote(
   scope: TenantScope,
   wanted: readonly Wanted[],
-  { code = null, hand = null, shipping }: Options = {},
+  { branchId, code = null, hand = null, shipping }: Options = {},
 ): Promise<Quote> {
   const { tx } = scope;
   const all = gather(wanted);
@@ -85,7 +86,8 @@ export async function quote(
     },
   });
   const of = new Map(found.map((variant) => [variant.id, variant]));
-  const free = await freeStock(scope, [...of.keys()]);
+  const ids = [...of.keys()];
+  const { free, prices } = await offer(scope, ids, currency, branchId);
   const lines = all.flatMap(({ variantId, quantity }) => {
     const variant = of.get(variantId);
     if (!variant) return [];
@@ -97,7 +99,7 @@ export async function quote(
         productId: product.id,
         title: titleOf(product.name, variant.values),
         sku: variant.sku,
-        unitPrice: variant.price,
+        unitPrice: prices.get(variantId) ?? variant.price,
         taxRate: product.taxRate?.rate ?? 0,
         taxIncluded: product.taxRate?.included ?? false,
         tracked: product.trackStock,

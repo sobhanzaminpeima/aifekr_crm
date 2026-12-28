@@ -3,6 +3,7 @@ import { onlyAllowed } from '@/lib/access/records';
 import { writeAudit } from '@/lib/audit';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { branchPrices, catalogueBranch, findWarehouse, warehouseFor } from './branches';
 import { begin, look, mayBeLine, price } from './common';
 import { averageCost } from './cost';
 import { defaultWarehouse, shopSetting } from './setting';
@@ -12,7 +13,8 @@ import { defaultWarehouse, shopSetting } from './setting';
 // cause that comes twice counts once. Whoever changes several variants takes them in the order of
 // their ids, so that two of them never wait for each other.
 
-export type MovementKind = 'receive' | 'count' | 'sale' | 'cancel' | 'return';
+export type MovementKind =
+  'receive' | 'count' | 'sale' | 'cancel' | 'return' | 'transfer_out' | 'transfer_in';
 type Movement = {
   warehouseId: string;
   variantId: string;
@@ -57,7 +59,8 @@ export async function moveStock(scope: TenantScope, movement: Movement) {
   const item = await lockItem(scope, warehouseId, variantId);
   if (await tx.stockMovement.count({ where: { key } })) return null;
   const onHand = item.onHand + quantity;
-  if (onHand < 0) throw new AppError('shop.sold_out');
+  if (onHand < 0 || (kind === 'transfer_out' && onHand < item.held))
+    throw new AppError('shop.sold_out');
   const unitCost = quantity > 0 ? (movement.unitCost ?? item.averageCost) : item.averageCost;
   const average = averageCost(item.onHand, item.averageCost, quantity, unitCost);
   await tx.stockItem.updateMany({
@@ -167,19 +170,41 @@ export async function sellStock(scope: TenantScope, orderId: string): Promise<vo
   }
 }
 
-/** What is free of each variant in all places. A variant without a row was never there. */
-export async function freeStock(
-  { tx }: TenantScope,
+/** Free pieces in one branch. No warehouse means nothing to promise. */
+async function freeStock(
+  scope: TenantScope,
   variantIds: readonly string[],
+  branchId?: string,
 ): Promise<Map<string, number>> {
-  const rows = await tx.stockItem.findMany({
-    where: { variantId: { in: [...variantIds] }, warehouse: { isDefault: true, deletedAt: null } },
+  const warehouse = await findWarehouse(scope, branchId);
+  if (!warehouse) return new Map();
+  const rows = await scope.tx.stockItem.findMany({
+    where: { variantId: { in: [...variantIds] }, warehouseId: warehouse.id },
     select: { variantId: true, onHand: true, held: true },
   });
   return new Map(rows.map((row) => [row.variantId, Math.max(0, row.onHand - row.held)]));
 }
 
+/** Staff are scoped even when a caller omits the branch. Buyer channels supply their own record. */
+export async function offer(
+  scope: TenantScope,
+  ids: string[],
+  currency: string,
+  requested?: string,
+) {
+  let branchId = requested;
+  if (scope.actor.type === 'user') {
+    const { access } = await look(scope, 'product.view');
+    if (requested !== undefined || access.branches !== 'all')
+      branchId = (await catalogueBranch(scope, access, requested)).id;
+  }
+  const free = await freeStock(scope, ids, branchId);
+  const prices = await branchPrices(scope, branchId, ids, currency);
+  return { free, prices };
+}
+
 const count = z.strictObject({
+  branchId: z.uuid().optional(),
   /** One for each time that somebody presses the button, so a repeat does not count twice. */
   nonce: z.uuid(),
   note: mayBeLine(200).default(''),
@@ -199,8 +224,12 @@ const count = z.strictObject({
 /** Goods came in, or somebody has counted. */
 export async function countStock(scope: TenantScope, raw: z.input<typeof count>): Promise<number> {
   const { grant } = await begin(scope, 'stock.edit');
-  const { nonce, note, items } = count.parse(raw);
-  const warehouse = onlyAllowed({ ...grant, owner: null }, await defaultWarehouse(scope));
+  const { branchId, nonce, note, items } = count.parse(raw);
+  if (branchId) onlyAllowed(grant, { branchId });
+  const warehouse = onlyAllowed(
+    grant,
+    branchId ? await warehouseFor(scope, branchId) : await defaultWarehouse(scope),
+  );
   const { currency } = await shopSetting(scope);
   const known = await scope.tx.productVariant.findMany({
     where: { id: { in: items.map((item) => item.variantId) }, product: { trackStock: true } },
@@ -251,6 +280,7 @@ export async function movements(scope: TenantScope, productId: string) {
       quantity: true,
       onHand: true,
       note: true,
+      warehouse: { select: { branch: { select: { name: true } } } },
       variant: { select: { values: true, sku: true } },
       order: { select: { id: true, number: true } },
     },

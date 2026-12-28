@@ -402,7 +402,7 @@ const priceLines = ({ t, money }: Turn, variants: BuyerProduct['variants']) => {
 /** The product, and then one question for each of its options. `path` is what was chosen: "0-3". */
 async function showProduct(turn: Turn, id: string, path: string, page: number) {
   const { t, scope } = turn;
-  const product = await buyerProduct(scope, id);
+  const product = await buyerProduct(scope, id, turn.thread.branchId);
   if (!product) return turn.tell(t('shopBot.gone'), [toMenu(turn)]);
   const indexes = path === '' ? [] : path.split('-').map(Number);
   const chosen = indexes.map((index, level) => product.options[level]?.values[index]);
@@ -480,7 +480,7 @@ async function showVariant(
 async function addToCart(turn: Turn, variantId: string) {
   const { t, scope, cart } = turn;
   const { tx, businessId } = scope;
-  const found = await buyerVariant(scope, variantId);
+  const found = await buyerVariant(scope, variantId, turn.thread.branchId);
   if (!found) return turn.tell(t('shopBot.gone'), [toMenu(turn)]);
   const { product, variant } = found;
   const title = titleOf(product.name, variant.values);
@@ -559,7 +559,7 @@ const isIncluded = (sums: Sums) =>
 
 async function showCart(turn: Turn, isNewCode = false) {
   const { t, scope, cart } = turn;
-  const view = await lookAtCart(scope, cart);
+  const view = await lookAtCart(scope, cart, turn.thread.branchId);
   if (view.lines.length === 0) {
     if (cart.code) await setCart(turn, { code: null });
     return turn.tell(joined(view.hadGone && t('shopBot.removedGone'), t('shopBot.cartEmpty')), [
@@ -595,7 +595,7 @@ async function showCart(turn: Turn, isNewCode = false) {
 
 async function showEdit(turn: Turn, page: number) {
   const { t, scope, cart, number } = turn;
-  const view = await lookAtCart(scope, cart);
+  const view = await lookAtCart(scope, cart, turn.thread.branchId);
   const items = view.lines
     .map((line, index) =>
       button(`${line.title} (${number(line.quantity)})`, `l:${view.lineIds[index]}`),
@@ -620,7 +620,7 @@ const ownLine = ({ scope, cart }: Turn, id: string) =>
 async function showLine(turn: Turn, id: string) {
   const { t, scope, number } = turn;
   const line = await ownLine(turn, id);
-  const found = line && (await buyerVariant(scope, line.variantId));
+  const found = line && (await buyerVariant(scope, line.variantId, turn.thread.branchId));
   if (!line || !found) return showCart(turn);
   turn.tell(
     t('shopBot.lineNow', {
@@ -647,7 +647,7 @@ async function changeLine(turn: Turn, id: string, by: number) {
     await tx.cartLine.deleteMany({ where: { id } });
     return showCart(turn);
   }
-  const found = await buyerVariant(scope, line.variantId);
+  const found = await buyerVariant(scope, line.variantId, turn.thread.branchId);
   const free = found?.variant.free ?? null;
   if (by > 0 && ((free !== null && next > free) || next > MAX_PIECES)) {
     turn.tell(
@@ -670,7 +670,7 @@ async function changeLine(turn: Turn, id: string, by: number) {
 
 async function startBuying(turn: Turn) {
   const { t, scope, cart, thread } = turn;
-  const view = await lookAtCart(scope, cart);
+  const view = await lookAtCart(scope, cart, turn.thread.branchId);
   if (view.lines.length === 0 || view.short.length > 0 || view.hadGone) return showCart(turn);
   const known = draftOf(turn);
   const last = known.address
@@ -705,7 +705,7 @@ async function showCheck(turn: Turn, before?: bigint) {
   const { t, scope, cart, money } = turn;
   const to = draftOf(turn);
   if (!to.name || !to.phone || !to.address) return startBuying(turn);
-  const view = await lookAtCart(scope, cart);
+  const view = await lookAtCart(scope, cart, turn.thread.branchId);
   if (view.lines.length === 0 || view.short.length > 0 || view.problem) return showCart(turn);
   await setCart(turn, { step: 'confirm', shownTotal: view.total });
   turn.tell(
@@ -750,7 +750,7 @@ async function placeCart(turn: Turn, seen: bigint) {
   );
   if (!to.name || !to.phone || !to.address) return startBuying(turn);
   const isNews = lines.length > 0 && cart.shownTotal !== seen;
-  const view = await lookAtCart(scope, cart);
+  const view = await lookAtCart(scope, cart, turn.thread.branchId);
   if (isNews || view.total !== seen || view.changed.length > 0 || view.hadGone) {
     // The prices count as seen now, so this message has to say what is new.
     if (view.changed.length > 0 || view.hadGone) turn.tell(joined(...news(turn, view)));

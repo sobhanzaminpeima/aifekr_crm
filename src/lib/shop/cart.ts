@@ -40,10 +40,14 @@ export type CartView = Quote & {
  * The cart at the prices of now. What is no longer sold leaves it. The buyer hears of every new price
  * once, because after this it counts as seen.
  */
-export async function lookAtCart(scope: TenantScope, cart: OpenCart): Promise<CartView> {
+export async function lookAtCart(
+  scope: TenantScope,
+  cart: OpenCart,
+  branchId?: string,
+): Promise<CartView> {
   const { tx } = scope;
   const lines = await cartLines(scope, cart.id);
-  const found = await quote(scope, lines, { code: cart.code });
+  const found = await quote(scope, lines, { branchId, code: cart.code });
   if (found.gone.length > 0)
     await tx.cartLine.deleteMany({ where: { cartId: cart.id, variantId: { in: found.gone } } });
   const of = new Map(lines.map((line) => [line.variantId, line]));
