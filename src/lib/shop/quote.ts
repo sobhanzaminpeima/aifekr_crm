@@ -2,6 +2,7 @@ import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import type { CurrencyCode } from '@/lib/money';
 import { titleOf } from './catalog';
+import { orderFreight, type FreightInput } from './shipping';
 import { rulesFor, type CodeProblem, type FoundRule } from './discounts';
 import { bestRule, priceOrder, subtotalOf, type LineAmounts, type Rule } from './pricing';
 import { shippingFor, shopSetting } from './setting';
@@ -22,6 +23,8 @@ export type QuoteLine = LineAmounts & {
   free: number | null;
 };
 export type Quote = {
+  delivery: string;
+  zoneId: string | null;
   currency: CurrencyCode;
   lines: QuoteLine[];
   /** What was wanted and is no longer sold. */
@@ -47,17 +50,18 @@ export function gather(wanted: readonly Wanted[]): Wanted[] {
 }
 
 type Options = {
+  branchId?: string;
   code?: string | null;
   /** What a colleague gives. It takes the place of every other discount. */
   hand?: Rule | null;
   /** Instead of the fee of the settings. */
-  shipping?: bigint;
+  shipping?: FreightInput;
 };
 /** What these goods cost now, with everything read from the database: never from a buyer or a model. */
 export async function quote(
   scope: TenantScope,
   wanted: readonly Wanted[],
-  { code = null, hand = null, shipping }: Options = {},
+  { branchId, code = null, hand = null, shipping }: Options = {},
 ): Promise<Quote> {
   const { tx } = scope;
   const all = gather(wanted);
@@ -114,14 +118,17 @@ export async function quote(
     const own = code && !wrong ? rules.find((one) => one.code) : undefined;
     problem = wrong ?? (own?.minOrder && goods < own.minOrder ? 'too_small' : null);
   }
+  const freight = await orderFreight(scope, goods, currency, branchId, shipping);
   const amounts = priceOrder(
     lines,
     rule,
-    lines.length === 0 ? 0n : (shipping ?? shippingFor(goods, setting)),
+    lines.length === 0 ? 0n : (freight.fee ?? shippingFor(goods, setting)),
     currency,
   );
   return {
     ...amounts,
+    delivery: freight.delivery,
+    zoneId: freight.zoneId,
     currency,
     rule,
     problem,
