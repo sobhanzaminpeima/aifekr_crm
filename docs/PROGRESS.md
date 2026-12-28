@@ -18,6 +18,10 @@ Update at the end of each stage.
 | 10b | gate passed | 2026-12-27 | Mac gate a0bda78, 1248 unit, 856 integration, 178 production and 257 preview browser tests. Invented resellers only. Apply the resellers_and_care migration. See docs/plans/10b-evidence.md. | Needs the owner: contract and terms for resellers, prices. Stage 12: ask for the proof of a domain again from time to time, real DNS and certificate. Later: online payment for resellers, sale of single modules, playground with a real model. |
 | 11 | in progress | 2026-12-27 | Slice 1 only. Commerce tables and database tests. No live store or POS. See docs/plans/11.md. |
 
+## Stage 11 · shipping update, 28 December 2026
+
+Slice 3 adds branch shipping zones, free thresholds, collection, printable parcel labels and staff tracking on the existing commerce schema. The shipping adapters are manual and simulated. The store, till, offline sales, buyer tracking, independent review and the final Mac gate remain open. See `docs/plans/11.md` for slice checkpoints.
+
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.
 
