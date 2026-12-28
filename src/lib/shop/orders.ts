@@ -47,7 +47,7 @@ export const STATUSES = [
   'cancelled',
 ] as const;
 export type OrderStatus = (typeof STATUSES)[number];
-export const CHANNELS = ['manual', 'telegram', 'agent'] as const;
+export const CHANNELS = ['manual', 'telegram', 'agent', 'store'] as const;
 export type OrderChannel = (typeof CHANNELS)[number];
 export const EXPIRE_TOPIC = 'order.expire';
 

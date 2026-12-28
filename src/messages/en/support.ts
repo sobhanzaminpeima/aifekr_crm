@@ -170,6 +170,9 @@ export const support = {
       ignore: 'Deposit set aside or taken back',
     },
     shop: {
+      store: 'Store edited',
+      page: 'Store page edited',
+      proved: 'Store domain proved',
       zoneAdd: 'Shipping zone added',
       zoneEdit: 'Shipping zone updated',
       zoneArchive: 'Shipping zone archived',
