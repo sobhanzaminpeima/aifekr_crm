@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:https';
 import { createServer as createProxy, request } from 'node:http';
 import { expect, test } from '@playwright/test';
+import { newToken } from '../../src/lib/accounts/token';
+import { connectChannel } from '../../src/lib/channels/receipts';
 import { configure, savePage } from '../../src/lib/shop/store';
 import { ownServer, prepareShop } from './shop-office';
 import { expectAccessible, expectNoSideScroll } from './support';
@@ -64,7 +66,8 @@ for (const theme of ['light', 'dark'] as const)
       playwright,
     }) => {
       test.setTimeout(100000);
-      let host = '';
+      let host = '',
+        channel = '';
       const check = await prepareShop(
         server,
         'store',
@@ -78,6 +81,14 @@ for (const theme of ['light', 'dark'] as const)
           activeHost = host;
           await shop.goods(3);
           await shop.as(shop.boss, async (s) => {
+            channel = (
+              await connectChannel(s, {
+                medium: 'web',
+                origins: ['https://' + host],
+                label: 'test',
+                branchId: shop.branchId,
+              })
+            ).id;
             await configure(s, {
               version: 0,
               name: 'آوا',
@@ -159,6 +170,45 @@ for (const theme of ['light', 'dark'] as const)
         await tab.goto(root + '/track');
         await expect(tab.getByText('در حال آماده‌سازی')).toBeVisible();
         await inspect('track');
+        await tab.getByRole('button', { name: 'دریافت کد یک‌بارمصرف گفت‌وگو' }).click();
+        const code = await tab.locator('article code').innerText();
+        expect(code).toMatch(/^ASK-1001-[\w-]{43}$/);
+        expect(tab.url()).toBe(root + '/track');
+        await expectNoSideScroll(tab);
+        await expectAccessible(tab);
+        const token = newToken();
+        const chat = async (visitor: string, body?: string) => {
+          const response = await local.post(server + '/api/widget/chat', {
+            headers: { 'Content-Type': 'text/plain', Origin: root },
+            data: JSON.stringify({
+              businessId: host.split('.')[0],
+              id: channel,
+              token: visitor,
+              ...(body && { send: { nonce: crypto.randomUUID(), body } }),
+            }),
+          });
+          expect(response.status()).toBe(200);
+          return response.json();
+        };
+        expect(await chat(token, code)).toEqual([
+          { position: 1, own: true, body: 'پیگیری سفارش ۱۰۰۱' },
+        ]);
+        await page.goto('/app/inbox');
+        await page.getByRole('link', { name: /بازدیدکننده/ }).click();
+        await page.getByRole('button', { name: /بررسی پاسخ یا ارجاع/ }).click();
+        const confirm = page.getByRole('button', { name: 'تأیید و ارسال وضعیت سفارش' });
+        await expect(confirm).toBeVisible();
+        await expect(page.getByText('سفارش ۱۰۰۱، در حال آماده‌سازی')).toBeVisible();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await check('inquiry');
+        expect(await chat(token)).toHaveLength(1);
+        await confirm.click();
+        await expect(confirm).toHaveCount(0);
+        expect(await chat(token)).toEqual([
+          { position: 1, own: true, body: 'پیگیری سفارش ۱۰۰۱' },
+          { position: 2, own: false, body: 'سفارش ۱۰۰۱، در حال آماده‌سازی' },
+        ]);
+        expect(await chat(newToken())).toEqual([]);
         const map = await local.get(server + '/sitemap.xml', { headers: { host } });
         expect(await map.text()).toContain(root + '/p/about');
       } finally {
