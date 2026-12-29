@@ -186,3 +186,24 @@ it('checks branch prices again and keeps a held basket until the cashier clears 
   await close();
   expect(await a.shelf(variantId)).toMatchObject({ onHand: 1, held: 0 });
 });
+
+it('accepts identical retries but refuses a changed tender, revision or drawer movement', async () => {
+  const { as, cashier, shiftId, pay, buy, system } = await setup();
+  const id = await buy();
+  const changed = (patch: Partial<typeof pay>) => as(cashier, (s) => sell(s, { ...pay, ...patch }));
+  await expect(changed({ cash: pay.card, card: pay.cash })).rejects.toThrow('crm.conflict');
+  await expect(changed({ version: pay.version + 1 })).rejects.toThrow('crm.conflict');
+  await expect(changed({ total: pay.total + 10n })).rejects.toThrow('crm.conflict');
+  expect(await buy()).toBe(id);
+  const nonce = uuid();
+  const move = (kind: 'in' | 'out' | 'close', value: bigint) =>
+    as(cashier, (s) => countTill(s, shiftId, kind, value, nonce));
+  await Promise.all([move('in', 100n), move('in', 100n)]);
+  await expect(move('out', 100n)).rejects.toThrow('crm.conflict');
+  await expect(move('in', 200n)).rejects.toThrow('crm.conflict');
+  await expect(move('close', 100n)).rejects.toThrow('crm.conflict');
+  const entries = await system((s) =>
+    s.tx.tillEntry.findMany({ where: { shiftId }, orderBy: { position: 'asc' } }),
+  );
+  expect(entries.map((e) => e.amount)).toEqual([1000000n, pay.cash, pay.card, pay.transfer, 100n]);
+});

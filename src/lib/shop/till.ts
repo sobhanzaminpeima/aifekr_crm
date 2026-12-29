@@ -123,7 +123,16 @@ export async function countTill(
   const { append, currency, shift } = await drawer(s, shiftId, true);
   const counted = price(amount.parse(value), currency);
   const key = 'count:' + z.uuid().parse(nonce);
-  if (await s.tx.tillEntry.count({ where: { shiftId, key } })) return;
+  const prior = await s.tx.tillEntry.findFirst({
+    where: { key },
+    select: { shiftId: true, kind: true, amount: true },
+  });
+  const signed = mode === 'out' ? -counted : counted;
+  if (prior) {
+    if (prior.shiftId !== shiftId || prior.kind !== mode || prior.amount !== signed)
+      throw new AppError('crm.conflict');
+    return;
+  }
   const expected = await cashInDrawer(s, shiftId);
   if (mode === 'close') {
     if (await s.tx.cart.count({ where: { channel: 'pos', code: shiftId, step: 'offline' } }))
@@ -148,6 +157,6 @@ export async function countTill(
   } else {
     if (!counted || !['in', 'out'].includes(mode) || (mode === 'out' && counted > expected))
       throw new AppError('shop.amount');
-    await append(mode, 'cash', mode === 'in' ? counted : -counted, key);
+    await append(mode, 'cash', signed, key);
   }
 }

@@ -62,7 +62,23 @@ export async function sell(s: TenantScope, raw: z.input<typeof payment>) {
   const { tx } = s;
   const cart = await tx.cart.findFirst({ where: { openKey: saleKey, channel: 'pos' } });
   if (!cart) throw new AppError('not_found');
-  if (cart.orderId) return cart.orderId;
+  if (cart.orderId) {
+    // Compare with the original sale, even after a refund or a price change.
+    const entries = await tx.tillEntry.findMany({
+      where: { shiftId, orderId: cart.orderId, kind: 'sale' },
+      select: { method: true, amount: true },
+    });
+    const paid = new Map(entries.map((e) => [e.method, e.amount]));
+    if (
+      cart.version !== version + 1 ||
+      total !== entries.reduce((sum, e) => sum + e.amount, 0n) ||
+      (['cash', 'card', 'transfer'] as const).some(
+        (method) => input[method] !== (paid.get(method) ?? 0n),
+      )
+    )
+      throw new AppError('crm.conflict');
+    return cart.orderId;
+  }
   if (cart.version !== version || cart.step !== 'held') throw new AppError('crm.conflict');
   const lines = orderLines.parse(cart.draft);
   await sweepExpired(
