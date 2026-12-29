@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { databaseNow, type TenantScope } from '@/lib/db';
-import { readThread } from '@/lib/channels/delivery';
+import { hashToken } from '@/lib/accounts/token';
+import { statusQuestion } from '@/lib/shop/inquiry';
+import { readThread, reply } from '@/lib/channels/delivery';
 import { controls, propose } from '@/lib/agents/actions';
 import { usage } from '@/lib/agents/ledger';
 import { gateway, offline } from '@/lib/agents/gateway';
-import { answer } from '@/lib/agents/run';
-import { knowledge, addKnowledge } from '@/lib/agents/knowledge';
+import { answer, replySource } from '@/lib/agents/run';
+import { addKnowledge } from '@/lib/agents/knowledge';
 import { AppError } from '@/lib/errors';
 import { startWork } from '@/lib/staff/work';
 import { profile } from './setup';
@@ -29,18 +31,47 @@ export async function advice(s: TenantScope, thread: Thread) {
   const policy = await controls(s, 'responder');
   const ran = await s.tx.agentRun.findFirst({ where: { eventKey: 'respond:' + msg.id } });
   const eligible = !policy.stopped && !sensitive(msg.body) && !(await usage(s)).full;
-  const matches = eligible && ran?.outcome === 'suggested' ? await knowledge(s, msg.body) : [];
-  const source = matches.length === 1 ? matches[0] : null;
+  const inquiry = !!statusQuestion(msg.body);
+  const context = { conversationId: thread.id, messageId: msg.id };
+  const source =
+    eligible &&
+    ran?.outcome === 'suggested' &&
+    ran.steps.includes(inquiry ? 'order_status' : 'knowledge')
+      ? await replySource(s, context, msg.body)
+      : undefined;
   const recorder = await controls(s, 'recorder');
   return {
     id: msg.id,
     source,
+    inquiry,
+    confirmation:
+      inquiry && source ? hashToken(JSON.stringify([thread.id, msg.id, source.body])) : null,
     voice: team?.voice,
-    question: eligible && !ran && msg.body.length < 10 ? team?.template.reply : null,
+    question: eligible && !inquiry && !ran && msg.body.length < 10 ? team?.template.reply : null,
     fields: recorder.stopped ? [] : extract(msg.body, msg.id),
     canAsk: !ran && !policy.stopped,
   };
 }
+/** A person confirms the exact suggestion. Recheck the latest message, rights, proof,
+ * policy and status under the same business lock used to append a reply. */
+export async function sendOrderStatus(
+  s: TenantScope,
+  conversationId: string,
+  messageId: string,
+  confirmation: string,
+) {
+  await startWork(s, 'agent.edit');
+  const tip = await advice(s, await readThread(s, conversationId));
+  if (
+    !tip?.source ||
+    !tip.confirmation ||
+    tip.id !== messageId ||
+    tip.confirmation !== confirmation
+  )
+    throw new AppError('crm.conflict');
+  return reply(s, { conversationId, nonce: messageId, body: tip.source.body });
+}
+
 export async function assist(
   s: TenantScope,
   conversationId: string,
@@ -53,7 +84,7 @@ export async function assist(
   const msg = latest(thread);
   if (!msg || msg.id !== id) throw new AppError('crm.conflict');
   if (mode === 'correct') {
-    if (sensitive(msg.body)) throw new AppError('access.denied');
+    if (sensitive(msg.body) || statusQuestion(msg.body)) throw new AppError('access.denied');
     return addKnowledge(s, { title: msg.body, body, source: 'correction:' + id }, true);
   }
   if (mode === 'record') {

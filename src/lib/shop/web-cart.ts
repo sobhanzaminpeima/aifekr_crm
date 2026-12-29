@@ -165,7 +165,7 @@ export async function checkout(
 export async function receipt(s: TenantScope, address: Address, token: string) {
   const { cart } = await visit(s, address, token);
   if (!cart?.orderId) return null;
-  return s.tx.order.findFirst({
+  const order = await s.tx.order.findFirst({
     where: { id: cart.orderId, channel: 'store' },
     select: {
       number: true,
@@ -177,4 +177,5 @@ export async function receipt(s: TenantScope, address: Address, token: string) {
       rowsParcel_order: { select: { state: true } },
     },
   });
+  return order && { ...order, receiptVersion: cart.version };
 }

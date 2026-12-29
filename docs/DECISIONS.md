@@ -333,6 +333,13 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-29 · Stage 11, order inquiries
+
+- Use the responder in the shared inbox for web chat, Telegram, SMS and email. A whole order-status question takes precedence over the knowledge base. The shop tool accepts no model arguments. Its context comes from the authenticated conversation and the latest unanswered inbound message by position. The original purchase conversation can ask about a single placed order or name one of its own by number. An ambiguous request goes to a person.
+- The private web receipt can issue a random single-use code for a question on another channel. The closed store cart keeps a digest for 15 minutes. Under the business lock the first valid submission replaces the digest with the conversation and message binding until the original expiry. A replacement revokes either state. Keep the browser cookie private. A phone, name, order number, shipping label or matched contact proves nothing by itself.
+- Show a colleague the current fulfillment state and, while in transit, the shipment code. Check the module, responder controls, permissions, branch, proof and exact answer again before sending to that same thread. Use the existing human reply path with the inbound message as its retry key. Keep personal answers out of reusable knowledge and out of model output. No automatic agent execution or external transport.
+- No schema changes. To retire this path, remove code issuance and the order tool together, let outstanding codes expire and keep the inbox history.
+
 ### 2026-12-29 · Stage 11, disconnected cash sales
 
 - Prepare one device per open shift while online. A server-side Cart keeps the branch prices and tax settings, the device hash and the next expected position. The active page holds a copy of the catalogue in memory. No customer details, card data or sign-in tokens enter IndexedDB. Discounts, bank transfers, cards, returns and live stock require the online till.

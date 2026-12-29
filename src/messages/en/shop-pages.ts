@@ -114,6 +114,9 @@ export const shop = {
     publish: 'Publication',
     home: 'Home',
     cart: 'Basket',
+    inquiry: 'Get a single-use chat code',
+    inquiryHelp:
+      'To ask about this order, send just this code in a private conversation with the shop. It expires in 15 minutes. A new code replaces the previous code and request.',
     track: 'Track order',
     cat: 'Category',
     all: 'Everything',

@@ -8,6 +8,7 @@ import { formatMoney, type CurrencyCode } from '@/lib/money';
 import { buyerProduct, buyerProducts, buyerVariant, isThere } from '@/lib/shop/buyer';
 import { titleOf } from '@/lib/shop/catalog';
 import { code, orderLines } from '@/lib/shop/common';
+import { orderStatus, type InquiryContext } from '@/lib/shop/order-status';
 import { wordsFor } from '@/lib/shop/notices';
 import { quote } from '@/lib/shop/quote';
 import { shopSetting } from '@/lib/shop/setting';
@@ -33,7 +34,7 @@ type Tool<Input extends z.ZodType> = {
   permission: Action;
   risk: 'read';
   input: Input;
-  run: (s: TenantScope, input: z.output<Input>) => Promise<object>;
+  run: (s: TenantScope, input: z.output<Input>, context?: InquiryContext) => Promise<object>;
 };
 const contactId = z.uuid().optional();
 const forBuyer = async (scope: TenantScope, id?: string) =>
@@ -41,6 +42,16 @@ const forBuyer = async (scope: TenantScope, id?: string) =>
 const tool = <Input extends z.ZodType>(definition: Tool<Input>) => definition;
 
 export const lookups = {
+  order_status: tool({
+    permission: 'order.view',
+    risk: 'read',
+    // Only the inbox supplies context. Never accept a thread, contact or order in tool arguments.
+    input: z.strictObject({}),
+    async run(s, _input, context) {
+      if (!context) throw new AppError('access.denied');
+      return { reply: await orderStatus(s, context) };
+    },
+  }),
   find_product: tool({
     permission: 'product.view',
     risk: 'read',
@@ -129,7 +140,14 @@ export const isLookup = (name: string): name is Lookup => Object.hasOwn(lookups,
  * The one way for an assistant to look something up: with the rights of the person it works for, and
  * not while it is stopped. What it asks for is checked like the form of a stranger.
  */
-export async function lookUp(s: TenantScope, agent: string, name: string, raw: unknown) {
+export async function lookUp(
+  s: TenantScope,
+  agent: string,
+  name: string,
+  raw: unknown,
+  context?: InquiryContext,
+) {
+  if (name === 'order_status' && agent !== 'responder') throw new AppError('access.denied');
   if (!isLookup(name)) throw new AppError('not_found');
   const { permission, input, run } = lookups[name] as Tool<z.ZodType>;
   const { stopped } = await controls(s, agent);
@@ -137,7 +155,7 @@ export async function lookUp(s: TenantScope, agent: string, name: string, raw: u
   await authorize(s, 'agent.edit');
   await authorize(s, permission);
   await requireModule(s, 'shop');
-  return run(s, input.parse(raw));
+  return run(s, input.parse(raw), context);
 }
 
 /** What a person has to read before saying yes: names and money instead of numbers of rows. */

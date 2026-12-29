@@ -171,6 +171,8 @@ export const support = {
     },
     shop: {
       store: 'Store edited',
+      inquiryIssue: 'Single-use order inquiry code issued',
+      inquiryBind: 'Order inquiry code verified for one message',
       page: 'Store page edited',
       proved: 'Store domain proved',
       zoneAdd: 'Shipping zone added',

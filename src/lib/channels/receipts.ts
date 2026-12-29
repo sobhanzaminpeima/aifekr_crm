@@ -2,6 +2,7 @@ import { accessOf } from '@/lib/access';
 import { botCommand } from '@/lib/agents/bot';
 import { telegramInbound } from './telegram';
 import { notifyAndRespond } from './hours';
+import { bindInquiry, inquiryText, readInquiry, statusQuestion } from '@/lib/shop/inquiry';
 import { isShopOpen, shopTurn, type Incoming } from '@/lib/shop/bot';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -311,12 +312,13 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
     // Whoever has left the shop and presses "start" again wants its answers again. Advertising stays off.
     const isBack =
       hasShop && thread.optedOut && content.type === 'text' && /^\/start\b/.test(content.body);
-    await tx.inboxMessage.create({
+    const inquiry = content.type === 'text' ? readInquiry(content.body) : null;
+    const message = await tx.inboxMessage.create({
       data: {
         businessId,
         conversationId,
         dedupe,
-        content,
+        content: inquiry ? { type: 'text', body: await inquiryText(s, inquiry.number) } : content,
         position: thread.nextPosition,
         direction: 'in',
         status: 'received',
@@ -344,11 +346,15 @@ export async function processReceipt(s: TenantScope, connectionId: string, expec
         optedOut,
       },
     });
+    if (inquiry && !optedOut && !thread.humanOnly)
+      await bindInquiry(s, thread, message.id, inquiry);
     await announce(s, 'message.received', conversationId, thread.nextPosition);
     const incoming: Incoming =
       content.type === 'text' ? { kind: 'text', body: content.body } : { kind: 'other' };
     const isForShop =
       hasShop &&
+      !inquiry &&
+      !(content.type === 'text' && statusQuestion(content.body)) &&
       !optedOut &&
       !thread.humanOnly &&
       (await orTakeBack(s, () => shopTurn(s, thread, incoming, messageId)));

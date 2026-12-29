@@ -402,12 +402,23 @@ export default async function Inbox({
                 {tip.question && <p>{tip.question}</p>}
                 {tip.source && (
                   <>
-                    <p>{tip.source.body}</p>
+                    <p dir="auto" className="whitespace-pre-wrap">
+                      {tip.source.body}
+                    </p>
                     <p>
                       {t('agents.source')} · {tip.source.source}
                     </p>
+                    {tip.confirmation && (
+                      <Form action={submitInbox.bind(null, business, 'orderStatus')}>
+                        <input type="hidden" name="id" value={thread.id} />
+                        <input type="hidden" name="message" value={tip.id} />
+                        <input type="hidden" name="confirmation" value={tip.confirmation} />
+                        <SubmitButton>{t('agents.sendStatus')}</SubmitButton>
+                      </Form>
+                    )}
                   </>
                 )}
+                {tip.inquiry && !tip.source && <p>{t('agents.orderHelp')}</p>}
                 {tip.canAsk && (
                   <Form action={submitInbox.bind(null, business, 'analyse')}>
                     <input type="hidden" name="id" value={thread.id} />
@@ -442,7 +453,7 @@ export default async function Inbox({
                     <TextLink href="/app/agents">{t('agents.openQueue')}</TextLink>
                   </>
                 )}
-                {found.correct && (
+                {found.correct && !tip.inquiry && (
                   <details>
                     <summary className="min-h-control cursor-pointer">{t('agents.wrong')}</summary>
                     <Form action={submitInbox.bind(null, business, 'correct')}>
@@ -475,7 +486,11 @@ export default async function Inbox({
                   label={t('crm.message')}
                   pick={t('crm.pickReply')}
                   replies={[
-                    ...(tip?.source ? [tip.source.body] : tip?.question ? [tip.question] : []),
+                    ...(tip?.source && !tip.inquiry
+                      ? [tip.source.body]
+                      : tip?.question
+                        ? [tip.question]
+                        : []),
                     ...thread.replies,
                   ]}
                 />

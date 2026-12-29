@@ -1,5 +1,5 @@
 'use server';
-import { assist } from '@/lib/team/assist';
+import { assist, sendOrderStatus } from '@/lib/team/assist';
 import { setHours, changeThread } from '@/lib/channels/hours';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
@@ -15,7 +15,16 @@ import { problemText } from '@/app/app/products/work';
 export async function submitInbox(
   businessId: string,
   mode:
-    'channel' | 'hours' | 'change' | 'web' | 'reply' | 'resend' | 'analyse' | 'record' | 'correct',
+    | 'channel'
+    | 'hours'
+    | 'change'
+    | 'web'
+    | 'reply'
+    | 'resend'
+    | 'orderStatus'
+    | 'analyse'
+    | 'record'
+    | 'correct',
   form: FormData,
 ) {
   if (!isForPilot()) notFound();
@@ -76,6 +85,8 @@ export async function submitInbox(
             mode,
             mode === 'analyse' ? '' : get('body'),
           );
+        else if (mode === 'orderStatus')
+          await sendOrderStatus(s, conversationId, get('message'), get('confirmation'));
         else if (mode === 'change')
           await changeThread(s, conversationId, Number(get('version')), {
             state: get('state'),
