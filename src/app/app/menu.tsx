@@ -10,6 +10,7 @@ import {
   Package,
   ReceiptText,
   ShoppingBag,
+  Barcode,
   UsersRound,
   Workflow,
 } from 'lucide-react';
@@ -66,6 +67,14 @@ const ENTRIES: readonly MenuEntry[] = [
     label: (t) => t('shop.orders.title'),
     icon: <ShoppingBag aria-hidden />,
     action: 'order.view',
+    module: 'shop',
+  },
+  {
+    href: '/app/till',
+    group: 'main',
+    label: (t) => t('shop.orders.channels.pos'),
+    icon: <Barcode aria-hidden />,
+    action: 'pos.sell',
     module: 'shop',
   },
   {

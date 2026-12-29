@@ -333,6 +333,13 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-29 · Stage 11, online till
+
+- Store a held basket in the existing tenant Cart under a shift and sale UUID. Each edit checks the revision. Holding leaves stock available to other channels. Payment re-quotes branch prices and uses the normal stock hold, payment, confirmation and collection services in one transaction. The same sale key returns its receipt on retry.
+- Require the cashier's own open shift and branch. Selling requires pos.sell. Counting, cash movements and closing require pos.close_shift. A return and its refund require order.cancel and payment.refund in addition to selling. A manager can use a later shift at the same branch. This preserves the existing cashier role.
+- Record manual tender amounts without contacting a bank. Allocate ledger positions under the business lock. Only cash entries affect the expected drawer balance. Counted minus expected is the signed difference. A held sale must be finished or emptied before closing.
+- To withdraw the feature, remove the menu entry and route together. Preserve orders, tenders and append-only shift records.
+
 ### 2026-12-28 · Stage 11, abandoned carts
 
 - Limit reminders to one per browser cart. Require a separate unchecked opt-in with a mobile number. Simulate delivery inside the private cart. Clear the number and consent on cancellation, emptying, checkout or delivery.

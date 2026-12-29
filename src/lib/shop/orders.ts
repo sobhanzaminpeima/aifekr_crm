@@ -47,7 +47,7 @@ export const STATUSES = [
   'cancelled',
 ] as const;
 export type OrderStatus = (typeof STATUSES)[number];
-export const CHANNELS = ['manual', 'telegram', 'agent', 'store'] as const;
+export const CHANNELS = ['manual', 'telegram', 'agent', 'store', 'pos'] as const;
 export type OrderChannel = (typeof CHANNELS)[number];
 export const EXPIRE_TOPIC = 'order.expire';
 
@@ -163,6 +163,8 @@ export function readRule(json: unknown) {
 
 type Source = {
   channel: OrderChannel;
+  shiftId?: string;
+  saleKey?: string;
   branchId: string;
   ownerId: string;
   contactId: string | null;
@@ -702,6 +704,10 @@ export async function sendOrder(scope: TenantScope, raw: z.input<typeof sending>
 }
 export async function deliverOrder(scope: TenantScope, raw: z.input<typeof revision>) {
   const { order } = await openOrder(scope, 'order.edit', raw);
+  return deliverCore(scope, order);
+}
+/** The caller holds the order and has checked the right to hand it over. */
+export async function deliverCore(scope: TenantScope, order: Row) {
   const pickup = order.delivery === 'pickup';
   if (order.status !== (pickup ? 'confirmed' : 'sent')) throw new AppError('crm.conflict');
   if (!pickup) await progressParcel(scope, order, 'delivered');
