@@ -8,8 +8,29 @@ import { authorize } from '@/lib/access';
 import { AppError } from '@/lib/errors';
 import { controls } from './actions';
 import { usage } from './ledger';
+import { statusQuestion } from '@/lib/shop/inquiry';
+import { statusReply, type InquiryContext } from '@/lib/shop/order-status';
+import { lookUp } from './shop-tools';
 import { knowledge } from './knowledge';
 import type { Result } from './gateway';
+
+export async function replySource(s: TenantScope, context: InquiryContext, body: string) {
+  if (statusQuestion(body)) {
+    try {
+      const result = await lookUp(s, 'responder', 'order_status', {}, context);
+      return z.strictObject({ reply: statusReply.nullable() }).parse(result).reply ?? undefined;
+    } catch (error) {
+      if (
+        error instanceof AppError &&
+        ['access.denied', 'not_found', 'module.off', 'agent.stopped'].includes(error.code)
+      )
+        return undefined;
+      throw error;
+    }
+  }
+  const matches = await knowledge(s, body);
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 export async function answer(
   s: TenantScope,
@@ -44,9 +65,8 @@ export async function answer(
     !policy.stopped &&
     !balance.full &&
     result.ok;
-  // Only approved content matching the whole question is returned. Model output never chooses a customer or executable tool.
-  const matches = can ? await knowledge(s, query.body) : [];
-  const source = matches.length === 1 ? matches[0] : undefined;
+  const inquiry = query && statusQuestion(query.body);
+  const source = can ? await replySource(s, { conversationId, messageId }, query.body) : undefined;
   const outcome = source
     ? 'suggested'
     : policy.stopped
@@ -71,7 +91,9 @@ export async function answer(
       eventKey,
       model: result.ok ? result.model : 'none',
       outcome,
-      steps: source ? ['scope', 'knowledge', 'suggest'] : ['scope', 'handover'],
+      steps: source
+        ? ['scope', inquiry ? 'order_status' : 'knowledge', 'suggest']
+        : ['scope', 'handover'],
       tokens: result.ok ? result.tokens : 0,
       cost: result.ok ? BigInt(result.cost) : 0n,
       elapsed: result.ok ? result.elapsed : 0,
