@@ -16,11 +16,11 @@ Update at the end of each stage.
 | 09 | gate passed | 2026-12-26 | Mac gate 40fb273, 1183 unit, 709 integration, 160 production and 257 preview browser tests. A payment in the public sandbox of Zarinpal from start to end. Apply the invoices migration. See docs/plans/09-evidence.md. | Needs the owner: merchant ids and a written yes for real payments, tax adviser, lawyer. |
 | 10 | gate passed | 2026-12-26 | Mac gate d9ccb75, 1214 unit, 779 integration, 170 production and 257 preview browser tests. Test bank and simulated Telegram only. Apply the automation_and_subscription migration. See docs/plans/10-evidence.md. | Needs the owner: final prices and refund rule, account and merchant id of ours, lawyer's text. The sale of single modules is not built. Coupons came with 10b. |
 | 10b | gate passed | 2026-12-27 | Mac gate a0bda78, 1248 unit, 856 integration, 178 production and 257 preview browser tests. Invented resellers only. Apply the resellers_and_care migration. See docs/plans/10b-evidence.md. | Needs the owner: contract and terms for resellers, prices. Stage 12: ask for the proof of a domain again from time to time, real DNS and certificate. Later: online payment for resellers, sale of single modules, playground with a real model. |
-| 11 | in progress | 2026-12-28 | Slices 1–5. Commerce schema, branch stock and transfers, shipping, test storefront and opt-in cart reminders. See docs/plans/11.md. | Slices 6–9, independent review and the Mac gate remain. |
+| 11 | in progress | 2026-12-29 | Slices 1–6. Commerce schema, branch stock and transfers, shipping, test storefront, opt-in cart reminders and online till. See docs/plans/11.md. | Slices 7–9, independent review and the Mac gate remain. |
 
 ## Stage 11 · shipping update, 28 December 2026
 
-Slice 3 adds branch shipping zones, free thresholds, collection, printable parcel labels and staff tracking on the existing commerce schema. The shipping adapters are manual and simulated. Slice 4 adds a private buyer receipt. The till, offline sales, independent review and the final Mac gate remain open. See `docs/plans/11.md` for slice checkpoints.
+Slice 3 adds branch shipping zones, free thresholds, collection, printable parcel labels and staff tracking on the existing commerce schema. The shipping adapters are manual and simulated. Slice 4 adds a private buyer receipt. Slice 6 adds the online till. Offline sales, independent review and the final Mac gate remain open. See `docs/plans/11.md` for slice checkpoints.
 
 ## Credentials still needed
 None up to stage 03. Later: see the table in `START-HERE.md`.
