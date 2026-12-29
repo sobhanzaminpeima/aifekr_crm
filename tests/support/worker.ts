@@ -62,12 +62,19 @@ export const readEvent = (db: Database, businessId: string, eventId: string) =>
   );
 
 /** Ends the wait before the next attempt, or the lease of a dead worker. */
-export const makeDue = (db: Database, businessId: string, eventId: string) =>
+export const makeDue = (
+  db: Database,
+  businessId: string,
+  eventId: string,
+  attempts: number,
+  status: 'pending' | 'processing' = 'pending',
+) =>
   db.withTenant(
     { businessId, actor },
     ({ tx }) => tx.$executeRaw`
       update "OutboxEvent" set "nextAttemptAt" = now() - interval '1 second'
-      where "id" = ${eventId}::uuid`,
+      where "id" = ${eventId}::uuid
+        and status = ${status}::"OutboxStatus" and attempts = ${attempts}::int`,
   );
 
 /** TRUNCATE is the only way to empty a table of all businesses: row-level security binds DELETE. */
