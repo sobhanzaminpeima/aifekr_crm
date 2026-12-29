@@ -387,3 +387,8 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - A branch price overrides a variant's base price before discounts, tax and shipping. Zero is a valid price. Only the existing price.change permission can set it. Reset by soft deletion and keep the version so a stale tab cannot overwrite a new price. The global price editor still edits base prices.
 - The requester needs stock.edit at both ends. Another owner, manager or branch manager with stock.edit at the source approves or refuses. Dispatch is atomic with approval. At the destination a person with stock.edit counts the delivery once. A missing unit stays on the transfer as a shortage. Each received unit takes the cost recorded at dispatch.
 - Order transitions by state and version under the business lock. Request keys identify the requester, route and quantities. Ledger keys identify a line and direction. Neither clock nor id determines whether a step can run. A branch with pieces, reservations or open transfers stays open.
+
+### 2026-12-30 · Stage 11, commerce review
+
+- Compare a repeated POS payment with the sold basket revision and original sale lines in the drawer. Do not quote again after prices or stock have changed. A deposit or withdrawal key identifies one shift, direction and signed amount. Refuse conflicting retries and leave the ledger untouched.
+- Measure decoded document bytes and resource requests on the test storefront in Chromium. Keep the small fixture under 32 KiB per HTML document with no extra resources. This budget leaves room for copy changes while catching a bundled client or large embedded payload. Keep the one-time inquiry code out of review screenshots.
