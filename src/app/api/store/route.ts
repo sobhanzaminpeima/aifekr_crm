@@ -6,6 +6,7 @@ import { AppError } from '@/lib/errors';
 import { securityHeaders } from '@/lib/http/security-headers';
 import { mayAsk } from '@/lib/shop/pay-page';
 import { storeHost } from '@/lib/shop/store-host';
+import { issueInquiry } from '@/lib/shop/inquiry';
 import { renderStore } from '@/lib/shop/store-view';
 import { adjust, checkout, reminderChoice, choice } from '@/lib/shop/web-cart';
 import { shop } from '@/messages/fa/shop-pages';
@@ -37,6 +38,32 @@ async function serve(request: NextRequest) {
   };
   const token = read(basket) || newToken();
   const ctx = { businessId: address.businessId, actor: { type: 'system' as const, id: 'store' } };
+  const page = async (issueVersion?: number) => {
+    const tracking = read(track);
+    const body = await withTenant(ctx, async (s) =>
+      renderStore(s, {
+        address,
+        path,
+        token,
+        tracking,
+        payment: read(pay),
+        q: request.nextUrl.searchParams,
+        nonce,
+        ...(issueVersion !== undefined && {
+          inquiry: await issueInquiry(s, address, tracking, issueVersion),
+        }),
+      }),
+    );
+    headers['Content-Type'] =
+      (path === '/sitemap.xml'
+        ? 'application/xml'
+        : path === '/robots.txt'
+          ? 'text/plain'
+          : 'text/html') + '; charset=utf-8';
+    const response = new NextResponse(body, { headers });
+    if (!read(basket)) response.cookies.set(basket, token, settings);
+    return response;
+  };
   try {
     if (request.method === 'POST') {
       if (
@@ -49,6 +76,7 @@ async function serve(request: NextRequest) {
       const data = await request.formData();
       const field = (k: string) => z.string().max(600).parse(data.get(k));
       const version = z.coerce.number().int().parse(field('version'));
+      if (path === '/track') return await page(version);
       if (path === '/reminder') {
         const input = choice.parse(
           data.get('mode') === 'stop'
@@ -93,26 +121,7 @@ async function serve(request: NextRequest) {
       }
       return new NextResponse(null, { status: 404, headers });
     }
-    const body = await withTenant(ctx, (s) =>
-      renderStore(s, {
-        address,
-        path,
-        token,
-        tracking: read(track),
-        payment: read(pay),
-        q: request.nextUrl.searchParams,
-        nonce,
-      }),
-    );
-    headers['Content-Type'] =
-      (path === '/sitemap.xml'
-        ? 'application/xml'
-        : path === '/robots.txt'
-          ? 'text/plain'
-          : 'text/html') + '; charset=utf-8';
-    const response = new NextResponse(body, { headers });
-    if (!read(basket)) response.cookies.set(basket, token, settings);
-    return response;
+    return await page();
   } catch (error) {
     if (error instanceof AppError || error instanceof z.ZodError) {
       const missing = error instanceof AppError && error.code === 'not_found';

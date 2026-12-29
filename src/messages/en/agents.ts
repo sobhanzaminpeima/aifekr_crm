@@ -56,6 +56,11 @@ export const agents = {
   unknown: 'Ask about unanswered messages, tasks, sales or approvals.',
   daily: 'Daily report',
 
+  receiptRequest: 'Track order {number}',
+  orderSource: 'Order and parcel status',
+  sendStatus: 'Confirm and send order status',
+  orderHelp:
+    'For online purchases, the buyer can get a single-use code from the tracking page in the purchase browser and send just that code here.',
   suggestReply: 'Check for an answer or hand over',
   wrong: 'Report an incorrect answer and suggest a correction',
   pendingReview: 'Submit for knowledge review',

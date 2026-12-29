@@ -57,12 +57,13 @@ type RequestView = {
   q: URLSearchParams;
   token: string;
   tracking: string;
+  inquiry?: string;
   payment: string;
   nonce: string;
 };
 export async function renderStore(
   s: TenantScope,
-  { address, path, q, token, tracking, payment, nonce }: RequestView,
+  { address, path, q, token, tracking, payment, nonce, inquiry }: RequestView,
 ) {
   const { shop, cart } = await visit(s, address, token);
   const { currency } = await shopSetting(s);
@@ -265,6 +266,15 @@ export async function renderStore(
           <p>${order.number} · <bdi>${order.trackingCode}</bdi></p>
           <p>${formatMoney({ amount: order.total, currency: currencyOf(order.currency) }, t)}</p>
           ${order.rowsParcel_order.map((p) => html`<p>${words.freight[parcelState.parse(p.state)]} · ${order.shipmentCode}</p>`)}
+          ${
+            !!inquiry &&
+            html`<p>${w.inquiryHelp}</p>
+              <p><code dir="ltr">${inquiry}</code></p>`
+          }
+          <form method="post" action="/track">
+            <input type="hidden" name="version" value="${order.receiptVersion}" />
+            <button>${w.inquiry}</button>
+          </form>
           ${order.status === 'waiting' && payment && html`<a href="${process.env.CRM_APP_URL! + '/pay/' + s.businessId + '/' + payment}">${w.pay}</a>`}
         </article>`
       : html`<p>${w.noOrder}</p>`;
