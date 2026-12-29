@@ -126,6 +126,8 @@ export async function countTill(
   if (await s.tx.tillEntry.count({ where: { shiftId, key } })) return;
   const expected = await cashInDrawer(s, shiftId);
   if (mode === 'close') {
+    if (await s.tx.cart.count({ where: { channel: 'pos', code: shiftId, step: 'offline' } }))
+      throw new AppError('shop.till_pending');
     if (
       await s.tx.cart.count({
         where: { channel: 'pos', code: shiftId, step: 'held', orderId: null },

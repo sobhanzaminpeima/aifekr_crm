@@ -5,7 +5,7 @@ import { AppError } from '@/lib/errors';
 import { amount, orderLines } from './common';
 import { delivery, deliverCore, insertOrder, lockOrder, placeCore, sweepExpired } from './orders';
 import { recordOnOrder } from './payments';
-import { quote } from './quote';
+import { quote, type Quote } from './quote';
 import { recordRefund, returnGoods } from './returns';
 import { drawer } from './till';
 
@@ -56,7 +56,8 @@ const payment = revision.extend({ cash: amount, card: amount, transfer: amount, 
 export async function sell(s: TenantScope, raw: z.input<typeof payment>) {
   const input = payment.parse(raw);
   const { shiftId, sale, version, total } = input;
-  const { append, branchId, ownerId, currency } = await drawer(s, shiftId);
+  const desk = await drawer(s, shiftId);
+  const { branchId, currency } = desk;
   const saleKey = keyOf(shiftId, sale);
   const { tx } = s;
   const cart = await tx.cart.findFirst({ where: { openKey: saleKey, channel: 'pos' } });
@@ -73,6 +74,28 @@ export async function sell(s: TenantScope, raw: z.input<typeof payment>) {
     throw new AppError('shop.price_changed');
   if (!total || input.cash + input.card + input.transfer !== total)
     throw new AppError('shop.amount');
+  const order = await postSale(s, desk, saleKey, found, input);
+  await tx.cart.updateMany({
+    where: { id: cart.id },
+    data: { orderId: order.id, step: 'sold', version: { increment: 1 } },
+  });
+  return order.id;
+}
+
+/** One payment, receipt and stock path for both till modes. Caller holds the checked drawer. */
+export async function postSale(
+  s: TenantScope,
+  desk: Awaited<ReturnType<typeof drawer>>,
+  saleKey: string,
+  found: Quote,
+  input: { cash: bigint; card: bigint; transfer: bigint },
+) {
+  const {
+    branchId,
+    ownerId,
+    append,
+    shift: { id: shiftId },
+  } = desk;
   const draft = await insertOrder(
     s,
     { channel: 'pos', saleKey, shiftId, branchId, ownerId, contactId: null },
@@ -96,11 +119,7 @@ export async function sell(s: TenantScope, raw: z.input<typeof payment>) {
   }
   if (order.status !== 'confirmed') throw new AppError('shop.sold_out');
   await deliverCore(s, order);
-  await tx.cart.updateMany({
-    where: { id: cart.id },
-    data: { orderId: order.id, step: 'sold', version: { increment: 1 } },
-  });
-  return order.id;
+  return order;
 }
 
 const back = z.strictObject({

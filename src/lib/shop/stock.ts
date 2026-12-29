@@ -121,6 +121,34 @@ export async function holdStock(
   }
 }
 
+/** Cash already changed hands. Keep existing reservations intact. Only the available
+ * pieces leave the stock ledger. Each remaining piece is an explicit manager discrepancy. */
+export async function holdRecordedSale(
+  s: TenantScope,
+  warehouseId: string,
+  orderId: string,
+  wanted: readonly Wanted[],
+) {
+  const available: Wanted[] = [];
+  for (const line of byVariant(wanted)) {
+    const item = await lockItem(s, warehouseId, line.variantId);
+    const quantity = Math.min(line.quantity, Math.max(0, item.onHand - item.held));
+    if (quantity) available.push({ ...line, quantity });
+    if (quantity < line.quantity)
+      await s.tx.tillConflict.createMany({
+        data: [
+          {
+            businessId: s.businessId,
+            orderId,
+            variantId: line.variantId,
+            missing: line.quantity - quantity,
+          },
+        ],
+      });
+  }
+  await holdStock(s, warehouseId, available);
+}
+
 const openHolds = ({ tx }: TenantScope, orderId: string) =>
   tx.stockHold.findMany({
     where: { state: 'held', line: { orderId } },

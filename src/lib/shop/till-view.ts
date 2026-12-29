@@ -36,7 +36,21 @@ export async function tillView(
   const shift = params.shift
     ? shifts.find((x) => x.id === params.shift)
     : shifts.find((x) => !x.closedAt);
+  const conflicts =
+    access.actions.has('stock.edit') && access.actions.has('pos.close_shift')
+      ? await tx.tillConflict.findMany({
+          where: { state: 'open', order: { branchId: branch.id, channel: 'pos' } },
+          select: {
+            id: true,
+            missing: true,
+            order: { select: { number: true } },
+            variant: { select: { sku: true, product: { select: { name: true } } } },
+          },
+          orderBy: { order: { number: 'asc' } },
+        })
+      : [];
   const base = {
+    conflicts,
     businessId,
     branch,
     branches,
@@ -47,6 +61,9 @@ export async function tillView(
   };
   if (!shift) return { ...base, desk: null };
   const shiftId = shift.id;
+  const hasQueue = !!(await tx.cart.count({
+    where: { channel: 'pos', code: shiftId, step: 'offline' },
+  }));
   const entries = await tx.tillEntry.findMany({
     where: { shiftId },
     orderBy: { position: 'asc' },
@@ -137,5 +154,8 @@ export async function tillView(
         })
       : null;
 
-  return { ...base, desk: { shift, entries, held, current, basket, sale, matches, receipt, q } };
+  return {
+    ...base,
+    desk: { hasQueue, shift, entries, held, current, basket, sale, matches, receipt, q },
+  };
 }

@@ -32,7 +32,14 @@ import { freightInput, routeOf } from './shipping';
 import { quote, type Quote, type Wanted } from './quote';
 import { findWarehouse } from './branches';
 import { shopSetting } from './setting';
-import { byVariant, holdStock, moveStock, releaseStock, sellStock } from './stock';
+import {
+  byVariant,
+  holdRecordedSale,
+  holdStock,
+  moveStock,
+  releaseStock,
+  sellStock,
+} from './stock';
 
 /**
  * The way of an order. `waiting` holds the pieces until it is paid or confirmed, `confirmed` has sold
@@ -242,7 +249,9 @@ export async function placeCore(
   if (wanted.length) {
     const warehouse = await findWarehouse(scope, order.branchId);
     if (!warehouse) throw new AppError('shop.sold_out');
-    await holdStock(scope, warehouse.id, wanted);
+    if (order.channel === 'pos' && order.saleKey?.startsWith('offline:'))
+      await holdRecordedSale(scope, warehouse.id, order.id, wanted);
+    else await holdStock(scope, warehouse.id, wanted);
   }
   const holdUntil =
     minutes === null ? null : new Date((await databaseNow(tx)).getTime() + minutes * 60_000);
