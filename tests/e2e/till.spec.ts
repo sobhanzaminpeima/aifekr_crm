@@ -41,6 +41,7 @@ for (const theme of ['light', 'dark'])
       await main.getByLabel('تعداد مرجوعی').fill('۱');
       await main.getByLabel('علت مرجوعی').fill('نمونه');
       await main.locator('select[name=method]').selectOption('card');
+      await check('return');
       await button('ثبت مرجوعی و بازپرداخت').click();
       await expect(
         main

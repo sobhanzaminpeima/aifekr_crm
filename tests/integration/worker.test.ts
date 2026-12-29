@@ -94,7 +94,8 @@ describe('events', () => {
       });
       expect(failed.lastError).toBe('Error');
       expect(failed.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + 5000);
-      await makeDue(db, a, eventId);
+      expect(await makeDue(db, a, eventId, attempts - 1)).toBe(0);
+      expect(await makeDue(db, a, eventId, attempts)).toBe(1);
     }
     expect(await untilStatus(eventId, 'done')).toMatchObject({ attempts: 3, lastError: null });
     expect(new Set(keys).size).toBe(1);
@@ -116,7 +117,9 @@ describe('events', () => {
     const { eventId } = await addEvent(db, a, 'test.broken');
     await until(async () => {
       const event = await readEvent(db, a, eventId);
-      if (event.status === 'pending' && event.attempts > 0) await makeDue(db, a, eventId);
+      // A poll may race a claim. Never expire the next attempt's active lease.
+      if (event.status === 'pending' && event.attempts > 0)
+        await makeDue(db, a, eventId, event.attempts);
       expect(event.status).toBe('dead');
     });
     expect(await readEvent(db, a, eventId)).toMatchObject({
@@ -297,7 +300,8 @@ describe('a real worker process', () => {
     // The lease of the dead worker still runs, so nobody takes the event yet.
     await until(() => expect(other.lines.some((l) => l.msg === 'worker started')).toBe(true));
     expect((await readEvent(db, a, eventId)).attempts).toBe(1);
-    await makeDue(db, a, eventId);
+    expect(await makeDue(db, a, eventId, 1)).toBe(0);
+    expect(await makeDue(db, a, eventId, 1, 'processing')).toBe(1);
     expect((await untilStatus(eventId, 'done')).attempts).toBe(2);
     const effects = await db.withTenant({ businessId: a, actor }, ({ tx }) =>
       tx.auditLog.count({ where: { action: 'effect', targetId: id } }),

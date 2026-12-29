@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { addBranch } from '../../src/lib/business/branches';
+import { createOrder } from '../../src/lib/shop/orders';
 import { requestTransfer } from '../../src/lib/shop/transfers';
 import { ownServer, prepareShop } from './shop-office';
 import { choose } from './support';
@@ -175,15 +176,26 @@ test('the sample file can be read back, and says what it would do', async ({ pag
 });
 
 for (const [width, theme] of [
+  [360, 'light'],
+  [1440, 'dark'],
   [360, 'dark'],
   [1440, 'light'],
 ] as const)
-  test(`branch count, price and approved transfer at ${width}`, async ({ page, context }) => {
+  test(`branch count, price and approved transfer at ${width} in ${theme}`, async ({
+    page,
+    context,
+  }) => {
     test.setTimeout(90_000);
     let path = '';
+    let editPath = '';
     const check = await prepare(page, context, width, theme, async (shop) => {
       const { id, variantId } = await shop.goods(4);
       path = '/app/products/' + id;
+      const contact = await shop.customer();
+      const draft = await shop.as(shop.boss, (s) =>
+        createOrder(s, { contactId: contact.id, lines: [{ variantId, quantity: 1 }] }),
+      );
+      editPath = '/app/orders/' + draft.id + '/edit';
       const destination = await shop.as(shop.boss, (s) => addBranch(s, { name: 'شمال' }));
       const requester = await shop.member({ role: 'storekeeper' });
       await shop.as(requester, (s) =>
@@ -197,6 +209,9 @@ for (const [width, theme] of [
     });
     const main = page.getByRole('main');
     const button = (name: string) => main.getByRole('button', { name, exact: true });
+    await page.goto(editPath);
+    await expect(main.getByLabel('روش تحویل')).toBeVisible();
+    await check('draft-delivery');
     await page.goto(path);
     await main.getByRole('link', { name: 'موجودی و قیمت شعبه‌ها' }).click();
     await expect(main.getByText('موجودی ۴ · رزرو ۰ · آزاد ۴')).toBeVisible();

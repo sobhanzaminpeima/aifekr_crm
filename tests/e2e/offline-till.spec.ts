@@ -113,7 +113,7 @@ for (const theme of ['light', 'dark'])
       await button('پایان کار بدون اینترنت').click();
       await expect(main.getByRole('heading', { name: 'کسری فروش‌های آفلاین' })).toBeVisible();
       await expect(main.getByText('تعداد کسری ۱', { exact: true })).toBeVisible();
-      if (count === 1) await check('conflict');
+      await check('conflict');
       await main.getByLabel('نتیجهٔ بررسی').fill('شمارش شد');
       await button('ثبت نتیجه و بستن تعارض').click();
       await expect(main.getByRole('heading', { name: 'کسری فروش‌های آفلاین' })).toHaveCount(0);
