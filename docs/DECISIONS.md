@@ -333,6 +333,13 @@ Seed the pipeline and custom form once in the owner's transaction, retaining a v
 - 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
 - 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
 
+### 2026-12-29 · Stage 11, disconnected cash sales
+
+- Prepare one device per open shift while online. A server-side Cart keeps the branch prices and tax settings, the device hash and the next expected position. The active page holds a copy of the catalogue in memory. No customer details, card data or sign-in tokens enter IndexedDB. Discounts, bank transfers, cards, returns and live stock require the online till.
+- Key the durable browser queue by business, membership and shift. Allocate each sale position and save its lines and total together. Accept only the next position. Replaying an identical earlier sale returns the original receipt. Remove the local head only after a matching acknowledgement. Completing a session seals the local queue and checks the server position before releasing the shift. The server cannot recover a device whose only unsent copy was erased.
+- Preserve the database's nonnegative stock constraints. Sell the free pieces through the same hold and ledger as other channels. Keep the full cash amount and record any remaining units in TillConflict. Never take another order's reservation. The branch manager reviews shortages and can record a decision after a count. This action makes no second stock movement.
+- To retire the feature, stop starting new sessions, drain existing queues and retain recorded orders and the conflict history.
+
 ### 2026-12-29 · Stage 11, online till
 
 - Store a held basket in the existing tenant Cart under a shift and sale UUID. Each edit checks the revision. Holding leaves stock available to other channels. Payment re-quotes branch prices and uses the normal stock hold, payment, confirmation and collection services in one transaction. The same sale key returns its receipt on retry.
