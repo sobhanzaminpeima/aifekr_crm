@@ -1,4 +1,5 @@
 'use server';
+import { resolveShortage } from '@/lib/shop/offline';
 import { begin } from '@/lib/shop/common';
 import { AppError } from '@/lib/errors';
 import { openTill, countTill } from '@/lib/shop/till';
@@ -67,5 +68,11 @@ export async function register(command: Command, task: Task, data: FormData) {
       url.set('receipt', String(task.number));
     } else await countTill(s, shiftId, task.kind, money('amount', currency), nonce);
     return '/app/till?' + url;
+  });
+}
+
+export async function reviewShortage(business: string, id: string, data: FormData) {
+  return shopWork(business, async (s) => {
+    await resolveShortage(s, id, reader(data).text('reason'));
   });
 }

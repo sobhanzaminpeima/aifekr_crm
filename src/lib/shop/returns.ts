@@ -4,6 +4,7 @@ import { writeAudit } from '@/lib/audit';
 import type { TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { audited, begin, currencyOf, line, price } from './common';
+import { findWarehouse } from './branches';
 import { tellBuyer } from './notices';
 import { addEvent, lockOrder, type Row } from './orders';
 import { returnValue } from './pricing';
@@ -77,9 +78,22 @@ export async function returnGoods(scope: TenantScope, raw: z.input<typeof return
       data: { returned: { increment: one.back }, version: { increment: 1 } },
     });
     const [hold] = one.holds;
-    if (restock && hold)
+    if (!restock) continue;
+    // A completely short offline line never had a stock hold. An actual returned
+    // piece still belongs in the selling branch when it is fit to sell.
+    let warehouseId = hold?.warehouseId;
+    if (
+      !warehouseId &&
+      order.channel === 'pos' &&
+      (await tx.tillConflict.count({ where: { orderId: id, variantId: one.variantId } }))
+    ) {
+      const warehouse = await findWarehouse(scope, order.branchId);
+      if (!warehouse) throw new AppError('not_found');
+      warehouseId = warehouse.id;
+    }
+    if (warehouseId)
       await moveStock(scope, {
-        warehouseId: hold.warehouseId,
+        warehouseId,
         variantId: one.variantId,
         kind: 'return',
         quantity: one.back,

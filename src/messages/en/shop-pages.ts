@@ -1,5 +1,34 @@
 /** The pages of the shop for the people of the business. What a buyer reads in a chat is in shop.ts. */
 export const shop = {
+  offline: {
+    title: 'Offline till',
+    prepare: 'Prepare cash sales',
+    resume: 'Resume and sync sales',
+    limits:
+      'Prepare on this device while connected and keep this page open. Cash only, at the prepared prices and tax rates. Live stock, discounts, card, transfer and returns are unavailable.',
+    safety:
+      'Sales stay in this browser until acknowledged. Do not clear browser data. If this page closes, reconnect and return with the same account and device.',
+    connected: 'Connected',
+    disconnected: 'Offline. Cash sales are saved on this device.',
+    waiting: 'Pending sales',
+    saved: 'Last local sale',
+    confirm: 'Record cash received',
+    sending: 'Sending',
+    sync: 'Retry sync',
+    finish: 'Finish offline sales',
+    failed: 'No confirmation. Your queue is intact. Check the connection and account and retry.',
+    unavailable:
+      'Could not prepare. Check your connection, products and browser storage. Use the original device.',
+    notSaved:
+      'Sale not saved. Check browser storage and shift status before handing over the goods.',
+    stock: 'Offline stock shortages',
+    missing: 'Missing units',
+    note: 'Review note',
+    resolve: 'Record review and close conflict',
+    explain:
+      'These sales are recorded. Missing units were not deducted. Check physical stock. Recording a review does not adjust inventory.',
+    warning: 'Sync and finish on the original device before closing this shift.',
+  },
   till: {
     branch: 'Branch',
     name: 'Till name',
@@ -442,6 +471,7 @@ export const shop = {
     none: 'Write the number of at least one label.',
   },
   problems: {
+    till_pending: 'Sync and finish on the original device before closing this shift.',
     till_held: 'Complete or clear all held sales before closing.',
     zone_exists: 'That name or destination is already in use at this branch.',
     zone_unavailable:
