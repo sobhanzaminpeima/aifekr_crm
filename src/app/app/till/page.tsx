@@ -15,7 +15,7 @@ import { zoneFor } from '../deals/work';
 import { Head } from '../products/parts';
 import { Blocked } from '../settings/blocked';
 import { look } from '../settings/work';
-import { register } from './actions';
+import { register, reviewShortage } from './actions';
 
 const methods = ['cash', 'card', 'transfer'] as const;
 const row = 'flex flex-wrap items-center justify-between gap-3 border-b border-border py-3';
@@ -114,6 +114,44 @@ export default async function Till({
           )}
         </div>
       </div>
+      {found.conflicts.length > 0 && (
+        <div className="print:hidden">
+          <Section title={t('shop.offline.stock')} text={t('shop.offline.explain')}>
+            {found.conflicts.map((c) => (
+              <Card key={c.id}>
+                <div className={row}>
+                  <strong>
+                    {c.variant.product.name} · <bdi>{c.variant.sku}</bdi>
+                  </strong>
+                  <span>
+                    {w.receipt} {num(c.order.number)}
+                  </span>
+                  <span>
+                    {t('shop.offline.missing')} {num(c.missing)}
+                  </span>
+                </div>
+                <Form action={reviewShortage.bind(null, businessId, c.id)}>
+                  <TextField
+                    name="reason"
+                    label={t('shop.offline.note')}
+                    required
+                    maxLength={300}
+                  />
+                  <SubmitButton variant="secondary">{t('shop.offline.resolve')}</SubmitButton>
+                </Form>
+              </Card>
+            ))}
+          </Section>
+        </div>
+      )}
+      {active && (
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <ButtonLink href={'/app/till/offline?branch=' + branch.id + '&shift=' + shiftId}>
+            {t('shop.offline.title')}
+          </ButtonLink>
+          {desk.hasQueue && <p>{t('shop.offline.warning')}</p>}
+        </div>
+      )}
       {!desk && <Card className="max-w-lg">{opening}</Card>}
       {desk && (
         <>
