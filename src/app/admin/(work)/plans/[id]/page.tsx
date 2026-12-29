@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { read } from '@/app/admin/run';
 import { BackLink } from '@/components/ui/back-link';
 import { Badge } from '@/components/ui/badge';
@@ -43,7 +44,6 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
       code === 'IRR' ? t('platformBusiness.plans.toman') : code,
     ]),
   ) as Record<CurrencyCode, string>;
-  const users = plan.limits.find((limit) => limit.name === 'users')!.value;
   return (
     <div className="grid max-w-3xl gap-10">
       <header className="grid gap-4">
@@ -167,14 +167,14 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
         ) : (
           <Facts
             rows={[
-              [
-                t('platformBusiness.limits.names.users'),
-                users === null ? (
+              ...plan.limits.map(({ name, value }): [string, ReactNode] => [
+                t(`platformBusiness.limits.names.${name}`),
+                value === null ? (
                   t('platformBusiness.limits.none')
                 ) : (
-                  <NumberText key="u" value={users} t={t} />
+                  <NumberText key={name} value={value} t={t} />
                 ),
-              ],
+              ]),
               [
                 t('platformBusiness.modules.title'),
                 new Intl.ListFormat(t.locale).format(

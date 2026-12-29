@@ -7,6 +7,74 @@ type Nothing = Record<string, never>;
  * messages under security.alerts. Phone numbers only masked, see maskPhone().
  */
 export type Alerts = {
+  credit_warning: Nothing;
+  /** Our own subscription, to all owners. */
+  plan_renewal: { business: string; day: string; amount: string; currency: string };
+  plan_paid: { business: string };
+  /** The invoice was paid already. That money goes back. */
+  plan_paid_twice: { business: string };
+  plan_unpaid: { business: string };
+  plan_ended: { business: string };
+  plan_trial_over: { business: string };
+  plan_paused: { business: string };
+  plan_wish_gone: { business: string; plan: string };
+  plan_pause_over: { business: string };
+  morning: { due: string; open: string; queue: string; waiting: string };
+  backup_created: Nothing;
+  /** Somebody asked for a file with everything. To all owners, at once. */
+  export_requested: Nothing;
+  export_ready: Nothing;
+  erasure_requested: Nothing;
+  erasure_cancelled: Nothing;
+  welcome: Nothing;
+  first_result: Nothing;
+  weekly: { answered: string; unanswered: string; approved: string; deals: string };
+  /** A week without an answer or a deal is never told as a success. */
+  weekly_weak: { answered: string; unanswered: string; approved: string; deals: string };
+  /** Also what the agents have finished, with the saved minutes and how they are counted. */
+  weekly_saved: Record<string, string>;
+  // The other journeys that keep customers, see src/lib/care.
+  first_steps_channel: Nothing;
+  first_steps_answer: Nothing;
+  use_falls: Nothing;
+  sorry_late: Nothing;
+  sorry_answers: Nothing;
+  monthly: Record<string, string>;
+  monthly_unanswered: Record<string, string>;
+  monthly_weak: Record<string, string>;
+  tip_automation: Nothing;
+  tip_knowledge: Nothing;
+  tip_target: Nothing;
+  anniversary: { years: string };
+  year_results: { answered: string; deals: string; day: string };
+  after_leaving: Nothing;
+  reason_fixed: Nothing;
+  /** The words of a person of ours instead of the usual ones. */
+  care_note: { text: string };
+  /** It came back to itself, ran too often, or may no longer do its work. It is off now. */
+  automation_stopped: { name: string; reason: string };
+  automation_note: { name: string; text: string };
+  target_reached: Nothing;
+  /** Three days without an answer of the receiver. */
+  webhook_off: { host: string };
+  agent_handover: Nothing;
+  inbox_received: { business: string };
+  /** An order came in, or its money. To whoever it belongs to. */
+  order_placed: { business: string; number: string };
+  order_paid: { business: string; number: string };
+  /** Money came in and the goods are gone, or the amount is wrong. A person has to act. */
+  order_problem: { business: string; number: string };
+  invoice_paid: { business: string; number: string };
+  /** More came in than the invoice costs, another amount, or nobody knows. A person has to look. */
+  invoice_problem: { business: string; number: string };
+  /** To all owners: the money of online payments goes somewhere else now, or nowhere. */
+  payment_account_changed: { business: string };
+  /** To all owners: the gateway did not take the account when a customer wanted to pay. */
+  payment_account_refused: { business: string };
+  /** Every morning with something to do: what customers owe, and what comes due. */
+  money_day: { business: string; got: string; overdue: string; due: string; cheques: string };
+  /** A buyer has left the shop in the chat and waits for a person. */
+  buyer_waits: { business: string };
   new_device: { device: string };
   password_changed: Nothing;
   password_removed: Nothing;
@@ -46,7 +114,21 @@ export type Alerts = {
   business_suspended: { business: string };
   business_closed: { business: string };
   business_opened: { business: string };
+  erasure_approved: { business: string };
   plan_changed: { business: string; plan: string };
+  /** We did not find the transfer that an owner told us of. */
+  plan_transfer_refused: { business: string; reason: string };
+  plan_refunded: { business: string };
+  credit_dispute_decided: { business: string };
+  /** The one who sells and serves did not renew the plan. */
+  provider_unpaid: { business: string; provider: string };
+  /** The owner may leave that one without asking. */
+  provider_released: { business: string; provider: string };
+  move_asked: { business: string };
+  gift_given: { business: string; units: string };
+  /** For a business that this one had recommended. */
+  referral_earned: { units: string };
+  thanks_received: { business: string };
 };
 
 /**

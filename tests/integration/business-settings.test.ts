@@ -1,5 +1,5 @@
 import type { Client } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { requireProof } from '@/lib/accounts/proof';
 import type { SignedIn } from '@/lib/accounts/session';
 import {
@@ -175,6 +175,17 @@ describe('branches', () => {
     as(s.businessId, by, (scope) => closeBranch(scope, { branchId }, proofOf(by)));
   const names = async (s: Shop) =>
     (await as(s.businessId, s.userId, branchesOf)).branches.map(({ name }) => name);
+
+  it('keeps the first branch first when the app clock is behind', async () => {
+    const s = await shop();
+    vi.setSystemTime(Date.now() - 60_000);
+    try {
+      await add(s, 'Second');
+      expect(await names(s)).toEqual(['Main', 'Second']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('are added, renamed and closed, each with an audit entry', async () => {
     const s = await shop();

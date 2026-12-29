@@ -126,6 +126,18 @@ describe('dead events', () => {
     expect(run('retry', 'all').stdout).toContain('will be tried again: 3');
     expect((await db.deadOutboxEvents(1)).total).toBe(0);
     expect(run('retry', 'all').status).toBe(1);
+
+    // After a restore: nothing that was held back goes out with the others.
+    await addMany(a, 2, 'dead', '1 day');
+    await addMany(b, 1, 'dead', '1 day');
+    await db.withTenant({ businessId: a, actor }, ({ tx }) =>
+      tx.outboxEvent.updateMany({ where: { status: 'dead' }, data: { lastError: 'restored' } }),
+    );
+    expect(run('retry', 'all').stdout).toContain('will be tried again: 1');
+    const [held] = (await db.deadOutboxEvents(5)).events;
+    expect(run('retry', held!.eventId).stdout).toContain('will be tried again: 1');
+    expect(run('close', 'restored').stdout).toContain('are closed: 1');
+    expect((await db.deadOutboxEvents(1)).total).toBe(0);
   });
 });
 

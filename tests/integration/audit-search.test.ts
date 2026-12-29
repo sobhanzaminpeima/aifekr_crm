@@ -121,17 +121,20 @@ describe('the log of a business', () => {
   it('gives names for ids, hides secrets, and offers the people of this business', async () => {
     const seller = await newMember(owner, place.businessId, { role: 'seller' });
     await owner.query('update "User" set "name" = $2 where "id" = $1', [seller, 'نگار']);
+    // A short hex string can also occur in the timestamp of every UUIDv7 in this row.
+    const secret = 'audit-only-marker';
     await as(place.boss, (scope) =>
       writeAudit(scope, {
         action: 'member.close_access',
         targetType: 'Membership',
         targetId: seller,
-        after: { recordsTo: seller, token: 'abc' },
+        after: { recordsTo: seller, token: secret },
       }),
     );
     const { rows, names } = await search();
     expect(names.get(seller)).toBe('نگار');
-    expect(JSON.stringify(rows[0])).not.toContain('abc');
+    expect(rows[0]?.after).toEqual({ recordsTo: seller, token: '[redacted]' });
+    expect(JSON.stringify(rows[0])).not.toContain(secret);
     const people = await as(place.boss, peopleInAudit);
     expect(people.map(({ userId }) => userId).sort()).toEqual([place.boss, seller].sort());
   });

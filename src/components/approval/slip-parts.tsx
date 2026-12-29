@@ -185,7 +185,7 @@ export function SlipAgain({ title, text, yes, busy, problem, onYes, onNo }: Slip
 type SlipResultProps = Omit<ComponentProps<'div'>, 'children'> & {
   yes: boolean;
   topic: string;
-  /** What came out of it: «پیام به ۳ مشتری فرستاده شد.» */
+  /** What came out of it, in one sentence. */
   text: ReactNode;
   changed?: boolean;
   busy?: boolean;

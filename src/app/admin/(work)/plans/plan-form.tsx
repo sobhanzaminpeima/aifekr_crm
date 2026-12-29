@@ -1,6 +1,7 @@
 import { Boxes } from '@/app/app/staff/place-fields';
 import { TextField } from '@/components/ui/text-field';
 import { MODULES, type ModuleName } from '@/lib/business/modules';
+import { LIMITS } from '@/lib/plans/limits';
 import type { Translate } from '@/lib/i18n/translate';
 import type { PlanPage } from '@/lib/platform/product/plans';
 import { localDigits } from '@/lib/text/digits';
@@ -12,7 +13,6 @@ type PlanFieldsProps = {
 
 /** Names, limits and modules of a plan. */
 export function PlanFields({ t, now }: PlanFieldsProps) {
-  const users = now?.limits.find(({ name }) => name === 'users')?.value;
   return (
     <>
       <TextField
@@ -39,14 +39,24 @@ export function PlanFields({ t, now }: PlanFieldsProps) {
         autoComplete="off"
         required
       />
-      <TextField
-        name="users"
-        kind="number"
-        label={t('platformBusiness.plans.users')}
-        hint={t('platformBusiness.plans.usersHint')}
-        defaultValue={users === null || users === undefined ? '' : localDigits(users, t.locale)}
-        autoComplete="off"
-      />
+      {LIMITS.map((limit) => {
+        const value = now?.limits.find(({ name }) => name === limit)?.value;
+        return (
+          <TextField
+            key={limit}
+            name={limit}
+            kind="number"
+            label={
+              limit === 'users'
+                ? t('platformBusiness.plans.users')
+                : t(`platformBusiness.limits.names.${limit}`)
+            }
+            hint={t('platformBusiness.plans.usersHint')}
+            defaultValue={typeof value === 'number' ? localDigits(value, t.locale) : ''}
+            autoComplete="off"
+          />
+        );
+      })}
       <Boxes
         name="modules"
         label={t('platformBusiness.modules.title')}

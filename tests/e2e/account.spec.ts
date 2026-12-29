@@ -191,6 +191,10 @@ test('the pages of the account, and a new number that is cancelled', async ({ pa
   await page.getByRole('menuitem', { name: 'حساب شما' }).click();
   await expect(page).toHaveURL('/app/account');
   await expect(page.getByRole('menu')).toHaveCount(0);
+  // Navigation closes the menu before the account overview finishes streaming.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'حساب شما', exact: true }),
+  ).toBeVisible();
   await good(page);
   for (const place of ['password', 'authenticator', 'codes', 'sessions', 'alerts', 'phone']) {
     await page.goto(`/app/account/${place}`);

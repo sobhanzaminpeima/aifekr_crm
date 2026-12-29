@@ -17,6 +17,7 @@ const testUrl = (name: string, url: string | undefined) => {
 export const urls = {
   owner: testUrl('CRM_DATABASE_OWNER_URL', setup.CRM_DATABASE_OWNER_URL),
   app: testUrl('CRM_DATABASE_URL', env.CRM_DATABASE_URL),
+  partner: testUrl('CRM_PARTNER_DATABASE_URL', env.CRM_PARTNER_DATABASE_URL),
   platform: testUrl('CRM_DATABASE_PLATFORM_URL', setup.CRM_DATABASE_PLATFORM_URL),
 };
 /** Name of the only sign-in role that may be a superuser. */
@@ -40,8 +41,16 @@ export const actor: Actor = { type: 'system', id: 'test' };
 /** Runs `fn` in a transaction that is always rolled back. */
 export async function rolledBack<T>(client: Client, fn: () => Promise<T>): Promise<T> {
   await client.query('begin');
+  const id = async () =>
+    (await client.query('select pg_current_xact_id()::text as id')).rows[0].id as string;
+  const mine = await id();
   try {
-    return await fn();
+    const result = await fn();
+    // A helper with a transaction of its own ends this one, and the rest would stay for ever.
+    // After a refused statement the database says nothing more in it, so it is still the same.
+    const now = await id().catch((error) => (error.code === '25P02' ? mine : null));
+    if (now !== mine) throw new Error('Something ended the transaction of the test');
+    return result;
   } finally {
     await client.query('rollback');
   }
@@ -68,7 +77,11 @@ export async function attempt(
 }
 
 /** Saves new businesses in the test database and returns their ids. */
-export async function newBusinesses(owner: Client, count: number): Promise<string[]> {
+export async function newBusinesses(
+  owner: Client,
+  count: number,
+  region: 'iran' | 'international' = 'international',
+): Promise<string[]> {
   const ids: string[] = [];
   for (let i = 0; i < count; i++) {
     const { rows } = await owner.query('select uuidv7()::text as id');
@@ -78,7 +91,7 @@ export async function newBusinesses(owner: Client, count: number): Promise<strin
     await owner.query('insert into "Business" ("id", "name", "region") values ($1, $2, $3)', [
       id,
       `Test ${i}`,
-      'international',
+      region,
     ]);
     await owner.query('commit');
     ids.push(id);
@@ -90,4 +103,19 @@ export async function newBusinesses(owner: Client, count: number): Promise<strin
 export async function newUser(owner: Client): Promise<string> {
   const { rows } = await owner.query('insert into "User" default values returning "id"::text');
   return rows[0].id;
+}
+
+/**
+ * What the database believes about a table that was nearly empty when it looked last: each value is
+ * there once. Right after a large import this is so, and a bad statement then takes minutes.
+ */
+export async function outdateStatistics(owner: Client, columns: Record<string, string[]>) {
+  for (const [table, names] of Object.entries(columns))
+    for (const name of names)
+      await owner.query(
+        `select pg_restore_attribute_stats('schemaname', 'public', 'relname', $1::text,
+          'attname', $2::text, 'inherited', false, 'null_frac', 0::real, 'avg_width', 16,
+          'n_distinct', (-1)::real)`,
+        [table, name],
+      );
 }

@@ -172,8 +172,13 @@ describe('the page of one business', () => {
     const support = await as('support', (scope) => readBusiness(scope, id));
     expect(support.owners.map((one) => one.phone)).toEqual([phone]);
     expect(support.notes.map(({ text }) => text)).toEqual(['فردا زنگ بزنیم']);
-    expect(support.limits).toEqual([
-      expect.objectContaining({ name: 'users', used: 1, own: null }),
+    expect(support.limits.map(({ name, used, own }) => [name, used, own])).toEqual([
+      ['users', 1, null],
+      ['customers', null, null],
+      ['credits', 0, null],
+      ['automations', null, null],
+      ['advice', null, null],
+      ['api_calls', null, null],
     ]);
     expect(support.counting?.id).toBe(PLAN.free);
     expect(support.rights).toMatchObject({ suspend: true, plan: false, close: false });

@@ -83,7 +83,8 @@ for (const direction of DIRECTIONS) {
     await expect(page).toHaveURL(/talk=maryam/);
     const field = page.getByRole('textbox', { name: talks.draft });
     await expect(field).toHaveValue(shop.talks.maryam.draft);
-    await tabTo(page, field, 'Control+End');
+    await tabTo(page, field, process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
+    await expect(field).toHaveJSProperty('selectionStart', shop.talks.maryam.draft.length);
     const more = ` ${shop.talks.fatemeh.messages.one}`;
     await page.keyboard.insertText(more);
     await expect(page.getByText(`(${talks.edited})`)).toBeVisible();

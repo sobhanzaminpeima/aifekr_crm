@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { writeAudit } from '@/lib/audit';
 import type { Database, TenantScope } from '@/lib/db/database';
 import { runOnce } from '@/lib/idempotency';
@@ -93,8 +93,9 @@ describe('runOnce', () => {
 });
 
 describe('outbox', () => {
-  // Other tests leave only finished events, so every claim here sees only these.
   beforeAll(async () => {
+    // What other files left waiting is theirs. It must not count here, in whatever order they run.
+    while ((await db.claimOutboxEvents(100, 60 * 60)).length > 0);
     [a, b] = (await newBusinesses(owner, 2)) as [string, string];
   });
 
@@ -114,6 +115,20 @@ describe('outbox', () => {
         where "id" = ${id}::uuid`,
     );
   const open = async (id: string) => (await inA((scope) => openEvent(scope, id)))!;
+
+  it('can claim a new event immediately even when the app clock is ahead', async () => {
+    vi.setSystemTime(Date.now() + 60_000);
+    let id: string;
+    try {
+      id = await add();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await db.claimOutboxEvents(1, 60)).toEqual([{ eventId: id, businessId: a }]);
+    expect(await inA(async (scope) => completeEvent(scope, (await openEvent(scope, id))!))).toBe(
+      true,
+    );
+  });
 
   it('keeps an event once, and only when the change is saved', async () => {
     const key = randomUUID();

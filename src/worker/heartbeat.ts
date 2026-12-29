@@ -17,6 +17,8 @@ export type QueueCounts = {
   active: number;
   delayed: number;
   failed: number;
+  /** Of the last 24 hours. A failed job stays in the list for 30 days. */
+  failedToday?: number;
 };
 
 /** Writes a sign of life that disappears by itself. `isWell` is false when the worker hangs. */

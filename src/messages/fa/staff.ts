@@ -217,7 +217,7 @@ export const staff = {
     automation: { edit: 'تغییر کارهای خودکار' },
     channel: { connect: 'وصل کردن تلگرام و کانال‌های دیگر' },
     api_key: { edit: 'ساختن کلید اتصال برنامه‌های دیگر' },
-    agent: { view: 'دیدن ایجنت‌ها', edit: 'تنظیم ایجنت‌ها' },
+    agent: { view: 'دیدن ایجنت‌ها', edit: 'تنظیم ایجنت‌ها', finance: 'کار با دستیار مالی' },
     data: { import: 'آوردن اطلاعات از فایل', export: 'گرفتن خروجی از اطلاعات' },
     customer: {
       view: 'دیدن مشتری‌ها',
@@ -237,7 +237,13 @@ export const staff = {
     price: { change: 'تغییر قیمت' },
     pos: { sell: 'فروش با صندوق', close_shift: 'بستن شیفت صندوق' },
     invoice: { view: 'دیدن فاکتورها', edit: 'ثبت و ویرایش فاکتور' },
-    payment: { view: 'دیدن پرداخت‌ها', record: 'ثبت پرداخت', refund: 'برگرداندن پول' },
+    payment: {
+      view: 'دیدن پرداخت‌ها',
+      record: 'ثبت پرداخت',
+      refund: 'برگرداندن پول',
+      link: 'ساختن لینک پرداخت',
+    },
+    contract: { view: 'دیدن قراردادها', edit: 'نوشتن و تغییر قرارداد' },
     report: { sales: 'گزارش فروش', service: 'گزارش پشتیبانی', finance: 'گزارش مالی' },
     accounting: { view: 'دیدن حسابداری', edit: 'ثبت سند حسابداری' },
     stock: { view: 'دیدن موجودی', edit: 'تغییر موجودی' },

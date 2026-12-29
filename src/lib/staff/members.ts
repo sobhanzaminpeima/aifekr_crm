@@ -5,7 +5,8 @@ import { raiseAlert } from '@/lib/alerts';
 import { writeAudit } from '@/lib/audit';
 import type { Database, TenantContext, TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
-import { requireRoomForMembers } from '@/lib/plans/limits';
+import { lockBusiness } from '@/lib/business/lock';
+import { fitPlan, requireRoomForMembers } from '@/lib/plans/limits';
 import { withdrawTooWide } from './invitations';
 import { keepingOwner } from './last-owner';
 import { findMember, type StaffMember } from './people';
@@ -110,6 +111,7 @@ export async function closeAccess(
     const { access, member } = await editable(scope, memberId);
     requireProofOf(scope, proof);
     if (!member.isActive) return member.userId;
+    await lockBusiness(scope);
 
     const receiver = await findReceiver(() => findMember(scope, access, receiverId, 'staff.edit'));
     const given = await giveRecords(scope, { from: member.userId, to: receiver.userId }, kinds);
@@ -121,6 +123,8 @@ export async function closeAccess(
       }),
     );
     await withdrawTooWide(scope, member.userId, null);
+    // Somebody who could only look because of the plan takes the free place.
+    await fitPlan(scope);
     await writeAudit(scope, {
       action: 'member.close_access',
       targetType: 'Membership',
@@ -167,6 +171,7 @@ export async function openAccess(
     select: { id: true },
   });
   await requireRoomForMembers(scope);
+  await fitPlan(scope);
   await writeAudit(scope, {
     action: 'member.open_access',
     targetType: 'Membership',

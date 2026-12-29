@@ -1,4 +1,6 @@
-# One image with two uses: `--target app` is the website, `--target worker` does the work behind it.
+# One image with several uses: `--target app` is the website, `--target worker` does the work behind it,
+# `--target copies` copies the whole platform to another storage, and `--target build` has the tools
+# that change the database. docs/RUNBOOK.md has the commands.
 # It holds no settings and no secrets: both come from the environment when a container starts.
 FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 WORKDIR /app
@@ -30,6 +32,10 @@ COPY --from=build /app/package.json /app/next.config.ts ./
 COPY --from=build /app/tools/next.mjs ./tools/next.mjs
 COPY --from=build /app/.next ./.next
 COPY --from=build /app/dist ./dist
+# The chat for websites of customers sends these two along. tests/unit/image.test.ts
+COPY --from=build /app/src/styles/tokens.css /app/src/styles/widget.css ./src/styles/
+# The papers for customers carry their font with them.
+COPY --from=build /app/src/styles/fonts/vazirmatn-regular.ttf ./src/styles/fonts/
 USER node
 
 # Give a container at least 35 seconds to stop, for example `docker stop --time 35`: on SIGTERM the
@@ -38,6 +44,22 @@ FROM runtime AS worker
 HEALTHCHECK --interval=15s --timeout=10s --start-period=20s --retries=3 \
   CMD ["node", "dist/worker-health.js"]
 CMD ["node", "dist/worker.js"]
+
+# The program that seals the copies. The package of Alpine is built with an older Go that has a known
+# weakness. Go compares each source with its public list of checksums.
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS age
+RUN CGO_ENABLED=0 GOBIN=/out go install -trimpath -ldflags=-s \
+  filippo.io/age/cmd/age@v1.4.0 filippo.io/age/cmd/age-keygen@v1.4.0
+
+# The programs of PostgreSQL must have the same main version as the server. See src/copies.
+FROM runtime AS copies
+USER root
+COPY --from=age /out/ /usr/local/bin/
+RUN apk add --no-cache postgresql18 postgresql18-contrib \
+  && mkdir /copies && chown node:node /copies
+USER node
+ENV TMPDIR=/copies
+CMD ["node", "dist/copies.js", "run"]
 
 # The last target is the one without --target. It speaks http and belongs behind a reverse proxy.
 FROM runtime AS app

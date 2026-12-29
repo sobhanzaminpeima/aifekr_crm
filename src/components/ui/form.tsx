@@ -103,10 +103,14 @@ export function Form({ action, onDone, draft, className, children }: FormProps) 
   );
 }
 
-export function SubmitButton(props: { children: ReactNode; variant?: ButtonVariant }) {
+export function SubmitButton(props: {
+  children: ReactNode;
+  variant?: ButtonVariant;
+  large?: boolean;
+}) {
   const { busy } = useContext(FormContext);
   return (
-    <Button type="submit" variant={props.variant ?? 'primary'} busy={busy}>
+    <Button type="submit" variant={props.variant ?? 'primary'} large={props.large} busy={busy}>
       {props.children}
     </Button>
   );

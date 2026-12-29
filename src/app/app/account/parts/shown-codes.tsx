@@ -9,7 +9,7 @@ import { Ltr } from '@/components/ui/values';
 
 export type CodeTexts = Record<'shownTitle' | 'shownText' | 'copy' | 'copied' | 'kept', string>;
 
-/** Recovery codes, once. They are only in the memory of this page. */
+/** Recovery codes or one key, once. They are only in the memory of this page. */
 export function ShownCodes({
   codes,
   texts,
@@ -33,7 +33,7 @@ export function ShownCodes({
       </div>
       <ol className="grid gap-2 font-mono sm:grid-cols-2">
         {codes.map((code) => (
-          <li key={code}>
+          <li key={code} className={codes.length === 1 ? 'col-span-full wrap-anywhere' : undefined}>
             <Ltr>{code}</Ltr>
           </li>
         ))}

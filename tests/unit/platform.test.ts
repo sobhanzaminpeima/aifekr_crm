@@ -116,7 +116,8 @@ describe('networks', () => {
 describe('the door of /admin', () => {
   const ON = {
     CRM_ADMIN: 'on' as const,
-    CRM_ADMIN_DATABASE_URL: 'postgresql://crm_platform:x@db.example.com:5432/crm',
+    CRM_ADMIN_DATABASE_URL:
+      'postgresql://crm_platform:x@db.example.com:5432/crm?sslmode=verify-full',
     CRM_ADMIN_ADDRESSES: '203.0.113.0/24',
   };
   const from = (address?: string) => new Headers(address ? { 'x-forwarded-for': address } : {});
@@ -185,8 +186,8 @@ describe('the proxy in front of /admin', () => {
   async function answer(path: string, env: Record<string, string>, init: object = {}) {
     for (const [name, value] of Object.entries({
       CRM_APP_URL: 'https://crm.example.com',
-      CRM_DATABASE_URL: 'postgresql://crm_app:x@db.example.com:5432/crm',
-      CRM_REDIS_URL: 'redis://redis.example.com:6379',
+      CRM_DATABASE_URL: 'postgresql://crm_app:x@db.example.com:5432/crm?sslmode=verify-full',
+      CRM_REDIS_URL: 'rediss://redis.example.com:6379',
       CRM_S3_ENDPOINT: 'https://files.example.com',
       CRM_S3_REGION: 'us-east-1',
       CRM_S3_ACCESS_KEY: 'crm-files',
@@ -202,7 +203,8 @@ describe('the proxy in front of /admin', () => {
   }
   const OPEN = {
     CRM_ADMIN: 'on',
-    CRM_ADMIN_DATABASE_URL: 'postgresql://crm_platform:x@db.example.com:5432/crm',
+    CRM_ADMIN_DATABASE_URL:
+      'postgresql://crm_platform:x@db.example.com:5432/crm?sslmode=verify-full',
     CRM_ADMIN_ADDRESSES: 'any',
   };
   const CLOSED = { CRM_ADMIN: '', CRM_ADMIN_DATABASE_URL: '', CRM_ADMIN_ADDRESSES: '' };

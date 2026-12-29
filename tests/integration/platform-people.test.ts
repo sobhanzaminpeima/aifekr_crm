@@ -518,6 +518,15 @@ describe('a proof again', () => {
     expect(await people.prove.withCode(boss.staff, boss.codes[3]!)).toEqual({ kind: 'wrong' });
   });
 
+  it('gives a new token, and a copy of the older one opens nothing', async () => {
+    const boss = await firstOwner();
+    const next = (await sessions.renew(boss.token))!;
+    expect(next).not.toBe(boss.token);
+    expect((await opened(next)).sessionId).toBe(boss.staff.sessionId);
+    expect(await sessions.open(boss.token)).toBeNull();
+    expect(await sessions.renew(boss.token)).toBeNull();
+  });
+
   it('does not take the step of another person and stops after some attempts', async () => {
     const boss = await firstOwner();
     const mina = await colleague(boss);

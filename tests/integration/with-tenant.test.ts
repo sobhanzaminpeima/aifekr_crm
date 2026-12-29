@@ -137,6 +137,18 @@ describe('withTenant', () => {
       );
       await expect(slow).rejects.toThrow(/statement timeout/);
       expect(await hasty.withTenant({ businessId: a, actor }, names)).toEqual([{ id: a }]);
+      // Only the work that says so may take longer, and the next one may not again.
+      const long = await hasty.withTenant(
+        { businessId: a, actor },
+        ({ tx }) => tx.$queryRaw`select pg_sleep(0.4)::text`,
+        { isLong: true },
+      );
+      expect(long).toHaveLength(1);
+      const again = hasty.withTenant(
+        { businessId: a, actor },
+        ({ tx }) => tx.$queryRaw`select pg_sleep(5)::text`,
+      );
+      await expect(again).rejects.toThrow(/statement timeout/);
     } finally {
       await hasty.close();
     }

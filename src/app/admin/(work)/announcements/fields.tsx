@@ -94,6 +94,11 @@ export function AnnouncementFields({ t, plans, now }: AnnouncementFieldsProps) {
         label={t('platformBusiness.announce.ownersOnly')}
         defaultChecked={now?.ownersOnly}
       />
+      <Checkbox
+        name="toResellers"
+        label={t('platformBusiness.announce.toResellers')}
+        defaultChecked={now?.toResellers}
+      />
       <DateField
         name="startDay"
         label={t('platformBusiness.announce.startDay')}

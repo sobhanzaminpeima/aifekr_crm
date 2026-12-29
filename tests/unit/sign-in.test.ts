@@ -20,6 +20,8 @@ describe('where the sign-in leads', () => {
     ['/app/customers?tab=late&q=a%20b', '/app/customers?tab=late&q=a%20b'],
     ['/app/%D8%A7', '/app/%D8%A7'],
     ['/invite', '/invite'],
+    ['/partner', '/partner'],
+    ['/partner/money?way=a', '/partner/money?way=a'],
   ])('%s stays', (wanted, path) => expect(insidePath(wanted)).toBe(path));
 
   it.each([
@@ -43,6 +45,9 @@ describe('where the sign-in leads', () => {
     '/app/%2e%2e//evil.example',
     '/app//evil.example',
     '/invite/',
+    '/partnership',
+    '/partner/../admin',
+    '/partner//evil.example',
     '/invite?next=//evil.example',
     '/invite/../signin',
     '/app/../invite',
@@ -81,6 +86,9 @@ describe('the address of a visitor', () => {
     ['1.1.1.1, 203.0.113.7', 1, '203.0.113.7'],
     ['1.1.1.1, 203.0.113.7, 10.0.0.1', 2, '203.0.113.7'],
     ['203.0.113.7', 2, null],
+    // An empty setting must not become "the first one", which the visitor writes.
+    ['1.1.1.1, 203.0.113.7', 0, '203.0.113.7'],
+    ['1.1.1.1, 203.0.113.7', NaN, '203.0.113.7'],
     ['::ffff:203.0.113.7', 1, '203.0.113.7'],
     ['2001:db8:1:2:3:4:5:6', 1, '2001:db8:1:2::/64'],
     ['2001:DB8:1:2::9', 1, '2001:db8:1:2::/64'],
@@ -222,8 +230,8 @@ describe('the SMS sender for development', () => {
   it('the server does not start with it in production', () => {
     const env = {
       CRM_APP_URL: 'https://crm.example.com',
-      CRM_DATABASE_URL: 'postgresql://crm_app:x@db.example.com/crm',
-      CRM_REDIS_URL: 'redis://redis.example.com',
+      CRM_DATABASE_URL: 'postgresql://crm_app:x@db.example.com/crm?sslmode=verify-full',
+      CRM_REDIS_URL: 'rediss://redis.example.com',
       CRM_S3_ENDPOINT: 'https://files.example.com',
       CRM_S3_REGION: 'x',
       CRM_S3_ACCESS_KEY: 'x',

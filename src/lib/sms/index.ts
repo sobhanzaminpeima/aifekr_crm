@@ -1,3 +1,5 @@
+import { database } from '@/lib/db';
+import { localSms } from './settings';
 import type { CodePurpose } from '@/lib/db';
 import type { Env } from '@/lib/env/schema';
 import type { Locale } from '@/lib/i18n/locale';
@@ -20,4 +22,8 @@ export type SmsSender = { send: (message: SmsMessage) => Promise<void> };
 
 /** null: this server has no provider. Real ones come in stage 04. */
 export const smsFromEnv = (env: Env, log: Logger): SmsSender | null =>
-  env.CRM_SMS === 'log' ? createDevelopmentSms(log) : null;
+  env.CRM_SMS === 'log'
+    ? localSms(database(), createDevelopmentSms(log), (r) =>
+        log.info({ ...r, cost: r.cost.toString() }, 'Local SMS delivery'),
+      )
+    : null;

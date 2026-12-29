@@ -140,6 +140,9 @@ it('puts all steps of a new password together', async () => {
   expect(asked).toEqual([]);
   expect(await newPassword('a password that leaked', ranges)).toEqual({ kind: 'leaked' });
 
+  for (const own of ['AIFekr-CRM-2026!', 'admin admin 1405', 'مدیر فروش ۱۴۰۵!!']) {
+    expect(await newPassword(own, ranges)).toEqual({ kind: 'leaked' });
+  }
   const ready = await newPassword(PASSWORD, ranges);
   if (ready.kind !== 'ready') throw new Error(ready.kind);
   expect(ready.leakCheck).toBe('full');

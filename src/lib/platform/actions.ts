@@ -30,11 +30,47 @@ export const PLATFORM_ACTIONS = {
   'business.limits': { roles: ['owner', 'finance'], proof: true },
   'business.modules': { roles: ['owner', 'support', 'technical'] },
   'business.note': { roles: ['owner', 'support', 'finance'] },
+  'erasure.view': { roles: ['owner'] },
+  /** Agrees to the wish of an owner. The deletion comes later and from another place. */
+  'business.erase': { roles: ['owner'], proof: true, second: true },
+  'retention.view': { roles: ['owner', 'support', 'finance'] },
   'account.view': { roles: ['owner', 'support'] },
   'account.close': { roles: ['owner', 'support'], proof: true },
   'mass.run': { roles: ['owner'], proof: true },
   /** Stopping must be easy. */
   'mass.stop': { roles: ALL },
+
+  // Resellers
+  'reseller.view': { roles: ['owner', 'support', 'finance'] },
+  /** Accepts, stops and ends a reseller, and offers terms. */
+  'reseller.edit': { roles: ['owner'], proof: true },
+  /** A line of ours in the account of a reseller. Its payments ask for money.confirm. */
+  'reseller.correct': { roles: ['owner'], proof: true },
+  /** Asks the owner of a business to go to another reseller or to us. */
+  'business.move': { roles: ['owner', 'support'], proof: true },
+
+  // Messages
+  'message.view': { roles: ['owner', 'support', 'finance'] },
+  'message.send': { roles: ['owner', 'support'] },
+  'mailing.send': { roles: ['owner', 'support'], proof: true },
+
+  // Keeping customers
+  'care.decide': { roles: ['owner', 'support'] },
+  'care.gift': { roles: ['owner', 'support'], proof: true },
+  'care.edit': { roles: ['owner'], proof: true },
+  'adviser.view': { roles: ['owner'] },
+  'coupon.edit': { roles: ['owner', 'finance'], proof: true },
+
+  // Money
+  'money.view': { roles: ['owner', 'finance'] },
+  /** Says that a transfer has arrived, or that it has not. */
+  'money.confirm': { roles: ['owner', 'finance'], proof: true },
+  'money.refund': { roles: ['owner', 'finance'], proof: true },
+  'money.refund_large': { roles: ['owner', 'finance'], proof: true, second: true },
+  'dispute.view': { roles: ['owner', 'support', 'finance'] },
+  'dispute.decide': { roles: ['owner', 'support', 'finance'], proof: true },
+  /** Things for sale and the promises about grace, trial and refund. */
+  'money.rules': { roles: ['owner'], proof: true },
 
   // Product
   'plan.view': { roles: ALL },
@@ -48,6 +84,13 @@ export const PLATFORM_ACTIONS = {
   'setting.view': { roles: ['owner', 'technical'] },
   'setting.edit': { roles: ['owner', 'technical'], proof: true },
   'health.view': { roles: ['owner', 'support', 'technical'] },
+  /** Closes /app, /partner and the API for a while. */
+  'maintenance.switch': { roles: ['owner', 'technical'], proof: true },
+  'agent.view': { roles: ['owner', 'support', 'technical'] },
+  /** Stops and starts assistants, and lowers their highest level. */
+  'agent.stop': { roles: ['owner', 'technical'], proof: true },
+  'backup.view': { roles: ['owner', 'technical'] },
+  'jobs.retry': { roles: ['owner', 'technical'], proof: true },
 
   // Support access and security
   'support.view': { roles: ['owner', 'support', 'technical'] },

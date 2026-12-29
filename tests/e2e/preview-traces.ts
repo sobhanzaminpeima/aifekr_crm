@@ -4,6 +4,7 @@ import { messagesOf } from '../../src/messages';
 import * as preview from '../../src/messages/preview';
 import { PLACE_NAMES, PLACES } from '../../src/preview/areas/names';
 import { codes } from '../../src/preview/data';
+import productWords from '../../src/lib/shop/product-words.json' with { type: 'json' };
 
 const textsOf = (node: unknown): string[] =>
   typeof node === 'string' ? [node] : Object.values(node as object).flatMap(textsOf);
@@ -15,9 +16,11 @@ const longestPart = (text: string) =>
   text.split(/\{\w+\}/).reduce((one, other) => (other.length > one.length ? other : one));
 
 const production = textsOf(messagesOf).join('\n');
+/** Titles of columns that the import of goods knows. Only exactly these say nothing about a prototype. */
+const titles = new Set(textsOf(productWords));
 const texts = textsOf(preview)
   .map(longestPart)
-  .filter((text) => text.length >= 8 && !production.includes(text));
+  .filter((text) => text.length >= 8 && !production.includes(text) && !titles.has(text));
 
 /**
  * What the prototypes and the pages of the shared parts would leave in a build: their texts, data,

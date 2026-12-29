@@ -8,6 +8,7 @@ import { AppError } from '@/lib/errors';
 import { readForm } from '@/lib/http/read-form';
 import { getT } from '@/lib/i18n/server';
 import { isCurrency, parseMoney } from '@/lib/money';
+import { LIMITS, type LimitName } from '@/lib/plans/limits';
 import { addPrice, createPlan, retirePlan, savePlan } from '@/lib/platform/product/plans';
 import { startOfDay, dayIn } from '@/lib/time';
 import { readCount, readDayField, reading, wrongField } from '../businesses/parts/fields';
@@ -18,16 +19,20 @@ const LIST = '/admin/plans';
 const text = z.string().max(2000);
 const placeOf = (plan: string) => `${LIST}/${z.uuid().parse(plan)}` as const;
 
-const content = { nameFa: text, nameEn: text, position: text, users: text, modules: text };
+const limits = Object.fromEntries(LIMITS.map((name) => [name, text])) as Record<
+  LimitName,
+  typeof text
+>;
+const content = { nameFa: text, nameEn: text, position: text, modules: text, ...limits };
 const editForm = z.strictObject(content);
 const newForm = z.strictObject({ ...content, code: text });
 
-const contentOf = ({ nameFa, nameEn, position, users, modules }: z.output<typeof editForm>) => ({
+const contentOf = ({ nameFa, nameEn, position, modules, ...typed }: z.output<typeof editForm>) => ({
   nameFa,
   nameEn,
   position: readCount(position) ?? NaN,
   // An empty field: without a limit, as its hint says.
-  limits: { users: readCount(users) ?? null },
+  limits: Object.fromEntries(LIMITS.map((name) => [name, readCount(typed[name]) ?? null])),
   modules: modules.split(',').filter(Boolean),
 });
 

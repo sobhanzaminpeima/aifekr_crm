@@ -5,17 +5,25 @@ import { Section } from '@/components/ui/card';
 import { Table } from '@/components/ui/table';
 import { Ltr, NumberText } from '@/components/ui/values';
 import { getT } from '@/lib/i18n/server';
-import { readHealth } from '@/lib/platform/product/health';
+import { mayPlatform } from '@/lib/platform/actions';
+import { readIncidents } from '@/lib/platform/operations/events';
+import { readConnections, readHealth } from '@/lib/platform/product/health';
 import { requirePlatform } from '@/lib/platform/server';
 import type { QueueCounts } from '@/worker/heartbeat';
-import { Facts, PageHead, When } from '../businesses/parts/shared';
+import { Facts, PageHead, ProvedDialog, When } from '../businesses/parts/shared';
+import { retryEvents } from './actions';
+import { Incidents } from './incidents';
 
 const SERVICES = ['database', 'redis', 'storage'] as const;
 
 /** Whether everything runs, in words and numbers. Reasons and addresses are only in the log. */
 export default async function HealthPage() {
   const staff = await requirePlatform('health.view');
-  const { found } = await read(staff, readHealth);
+  const { found } = await read(staff, async (scope) => ({
+    ...(await readHealth(scope)),
+    incidents: await readIncidents(scope),
+    connections: await readConnections(scope),
+  }));
   if (!found) return null;
   const t = await getT();
   const { services, worker, waitingEvents, deadEvents, version } = found;
@@ -35,6 +43,7 @@ export default async function HealthPage() {
           </ButtonLink>
         }
       />
+      <Incidents found={found.incidents} t={t} />
       <Section title={t('platformBusiness.health.services')}>
         <Facts
           rows={[
@@ -59,6 +68,25 @@ export default async function HealthPage() {
         />
       </Section>
       <Section
+        title={t('platformBusiness.health.connections')}
+        text={t('platformBusiness.health.connectionsText')}
+      >
+        <Facts
+          rows={found.connections.map(
+            ({ name, state }) =>
+              [
+                t(`platformBusiness.health.joined.${name}`),
+                <Badge
+                  key={name}
+                  tone={state === 'live' ? 'success' : state === 'test' ? 'warning' : 'neutral'}
+                >
+                  {t(`platformBusiness.health.joinedStates.${state}`)}
+                </Badge>,
+              ] as const,
+          )}
+        />
+      </Section>
+      <Section
         title={t('platformBusiness.health.events')}
         text={t('platformBusiness.health.eventsText')}
       >
@@ -75,6 +103,20 @@ export default async function HealthPage() {
             ? t('platformBusiness.unknown')
             : t('platformBusiness.health.dead', { count: deadEvents })}
         </p>
+        {Boolean(deadEvents) && mayPlatform(staff.role, 'jobs.retry') && (
+          <div>
+            <ProvedDialog
+              staff={staff}
+              here="/admin/health"
+              label={t('platformOperations.incidents.retry')}
+              title={t('platformOperations.incidents.retryTitle')}
+              text={t('platformOperations.incidents.retryText')}
+              submit={t('platformOperations.incidents.retry')}
+              done={t('platformOperations.incidents.retried')}
+              action={retryEvents}
+            />
+          </div>
+        )}
       </Section>
       <Section title={t('platformBusiness.health.jobs')}>
         {worker?.queues ? (

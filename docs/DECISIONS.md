@@ -157,3 +157,233 @@ Format: date · decision · reason · how to reverse it.
 - 2026-12-24 · Unknown addresses are led to the same place as a closed `/admin`. · A header of Next.js told them apart. · `isUnknownPage()`; a new first folder of `src/app` goes into `PAGES`.
 - 2026-12-24 · Only a platform owner ends sessions of colleagues; the technical role lost `security.end_session`. · Matches `endColleagueSession()`. · `src/lib/platform/actions.ts`.
 - 2026-12-24 · The answer to a touch is the best of three fresh pages; the limit stays 200 ms. · On a computer with other programs the same work took 8 to 369 ms. The price: something that is slow only now and then is not seen here, only in the printed numbers. · `TRIES` in `tests/e2e-preview/speed.spec.ts`.
+- 2026-12-25 · New branches and admin price views use PostgreSQL time, matching the first branch and the subscription price query. · A small clock difference reversed branch order and showed active prices as future ones. · Replace databaseNow with a shared time source for all readers and writers.
+- 2026-12-25 · Test the native shortcut for the end of the draft (Command and Down on macOS, Control and End elsewhere) and verify the cursor position. Check focus, destination form and full popup opacity before the next interaction or contrast measurement. · Base UI mounts the popup before its animation starts. · Revisit these readiness checks if the controls change.
+- 2026-12-25 · Use databaseNow for the first due time of an outbox event, matching the claim and retry clocks. The extra query avoids delaying immediate work when the application clock runs ahead.
+- 2026-12-25 · Keep the percentage and its unit together in the preview question. The fallback font put the number on a different line from Vazirmatn. Layout shift must stay below 0.1.
+- 2026-12-25 · Audit tests use a non-hex marker and assert the exact redacted object as well as absence of the marker. The previous marker occurred inside UUIDv7 timestamps on a correctly redacted row.
+- 2026-12-25 · Both the support entry function and subsequent row policy use the same 30-minute idle rule as the platform session. Only the function owner gets the additional last-seen column. Keep this cutoff aligned with ADMIN_IDLE_SECONDS.
+- 2026-12-25 · Preview pictures wait for the current set of animations to finish on each frame. A replacement transition cancels its predecessor's finished promise, so waiting for the original set could abort before the screenshot.
+- 2026-12-25 · Contact and ContactIdentity use composite tenant keys. Two people may share a phone, so identity uniqueness applies within a contact. Company links stay inside the same business. Staff handover includes archived rows so restoration cannot reassign work to an inactive colleague. Audit entries use ids and versions and omit the raw addresses.
+- 2026-12-25 · Expose customer pages and their server actions only in development or the local showcase until stage 03 is complete. Use the active membership for every call. Reject a form opened in a different business before applying any changes.
+- 2026-12-25 · Link duplicate contacts instead of deleting records or rewriting activity. Preview and save require view, contact details, edit and delete rights and matching owner, branch, company and kind. The person confirms both versions. Merged notes and addresses keep their original parent. Undo removes the link without losing later work. An active merged set must be undone before merging its primary as a secondary record.
+
+### 03 · Sales and tasks
+
+Creating a pipeline changes definitions for the whole business and needs both field.edit and deal.edit. Each move compares a version and keeps a separate history entry. A loss requires a reason. A task repeats at the same wall time when completed, with the original lead time. Links remain on the source of a customer merge. The combined view checks the reader's grants on both the customer and the work.
+
+### 03 · Board, calendar and health checks
+
+Use the existing radio group to move a deal by keyboard. Clicking an option and dropping a card both submit the same versioned action. On phones the stage buttons filter a single list. A reminder inside the product is derived from the assignee's open task until completion, so refreshing creates no additional event. Sales and task links resolve the visible parent of a merged customer.
+
+The health test checks an empty queue, then two businesses with known pending, processing, done and dead events. The owner connection is also subject to row policies. A tenant-free query on that connection can never measure a nonempty platform queue.
+
+### 03 · Import processing
+
+A preview belongs to its initiating member. Store the validated data, original cells for errors and column mapping in tenant tables. Preview and error rows are closed to support. Confirming queues an outbox event containing only the batch ID. Each page of up to 500 rows rechecks the initiating user's grants under the business lock. Matches can be kept as separate records or skipped. Neither choice overwrites a customer. Undo archives the created rows in one transaction and refuses the entire operation after later edits or linked work.
+
+For XLSX, read-excel-file 9.3.32 reads detailed cells with decimal strings. Count expanded bytes and check XML coordinates before reading sheets. Reject macros and formula rows. The isolated dependency check and repository installation reported no npm advisories on 25 December.
+
+### 03 · Private attachments
+
+The local development interface resumes an interrupted upload by matching the member, business, customer and file digest. Each part goes to private S3-compatible storage. The 512 KiB part size fits the current same-origin request limit. The download handler rechecks customer access before redeeming a 60-second storage URL server-side. The browser never sees that credential. No scanner means a locked attachment. Tests inject clean and blocked results and use the actual local storage. The production scanner and separate download host remain unconfigured.
+
+## Customer forms and records
+
+A form definition can allow one entry per customer or several. The business lock serializes creation and version checks protect updates. Restricted fields are removed before rendering or filtering. Edits patch the submitted fields, preserving values the editor cannot see. Personal views store a filter and recheck access on every read. The customer CSV has a fixed column list and excludes custom data.
+
+## Stage 04 local channel delivery
+
+A webhook secret belongs to one connection. The web widget uses a separate cookie-free path, requires an exact configured origin and isolates each random browser token by connection and site. Its attachment limit is 512 KiB and PDFs and images remain quarantined. The admin SMS form accepts test credentials only for the local simulation. Login codes do not wait for the campaign worker. A provider rejection permits fallback, while an ambiguous result blocks another send. No live provider is enabled.
+
+Provider balances and counters for the simulation reset when the process or configuration changes. Production billing needs durable reservations. The shared staff Telegram linking and one-time confirmation flow belongs with stage 05. Until it is linked, notifications stay inside the application.
+
+## Stage 05 agent approvals
+
+Each approval binds to a payload, target version, initiating member, expiry and platform release revision. Rollback rotates that revision so old approvals cannot be revived. The offline evaluator uses invented Persian inputs. Incomplete evaluations leave the previous route active. A stop still takes effect. Remote transport requires independent deployment permission. The simulated score cannot unlock automatic actions.
+
+## Stage 06 setup and reporting
+
+Seed the pipeline and custom form once in the owner's transaction, retaining a versioned snapshot. Clearing practice content has no effect on customer totals. Human corrections enter review. The morning job runs through the tenant outbox with a database-clock lower bound, owner recheck and a daily idempotency key. Synthetic evaluations are a regression aid only. The proposed threshold in docs/plans/06-evidence.md requires owner approval.
+
+## Stage 07 operation and pilot
+
+- 2026-12-26 · The platform is copied by a program of its own (`src/copies`) with the tools of PostgreSQL: a whole copy each night, and the stream of changes at all times. · A dump once a day loses up to a day; the aim is 15 minutes. · A managed database with its own copies takes its place; then only the weekly test stays.
+- 2026-12-26 · What leaves the server is sealed for a public key of age. The secret part is only with the program that tests, which copies nothing. · Whoever breaks into the part that writes copies cannot read them. · `CRM_COPIES_RECIPIENT`, `CRM_COPIES_KEY_FILE`.
+- 2026-12-26 · The role crm_backup may read the stream and no table. It reports through functions of the database. · Least rights; the stream itself holds everything, so its password is as secret as the data. · `prisma/migrations/20261226120000_copies`.
+- 2026-12-26 · A test counts only when it starts a server from the copy, compares the counts at an exact transaction, opens data keys, signs in and opens files. · A copy without a successful restore is no proof. · `src/copies/drill.ts`.
+- 2026-12-26 · A restore to a time follows the life of the server that the copy is from. · After a first restore to a wrong time, PostgreSQL would follow that one and silently bring less. · `goalOf` in `src/copies/restore.ts`; the release script prints the time of the last change.
+- 2026-12-26 · After a restore everything that waited is held back and everybody signs in again. · What was waiting at that moment was probably done afterwards. · `ops/pilot/after-restore.sql`; a new table with outgoing work must be added there.
+- 2026-12-26 · Every change of the tables also works with the version before. · Then going back means only starting the older image. · Destructive changes need two releases.
+- 2026-12-26 · The inbox asks a small question every four seconds and renews the page only when there is news. · Renewing the whole page for everybody took most of the processor in the load test. · `inboxStamp()`; replace with a push channel when there are many more people.
+- 2026-12-26 · Each website may use 320 MB for objects, with 48 MB for young ones. · Short-lived objects of rendering no longer moved to the old part, which halved the slowest answers. · `NODE_OPTIONS` in `ops/pilot/compose.yaml`.
+- 2026-12-26 · CRM_PILOT opens the CRM on a server. CRM_SHOWCASE stays for developers. · One switch for both also opened pages that fail on purpose. · `src/lib/developer.ts`.
+- 2026-12-26 · The browser tests can run against the production image: `CRM_E2E_IMAGE=crm-app:<version> npm run e2e`. · What is tested must be what runs. · `tools/local.mjs`, `tools/e2e.mjs`.
+- 2026-12-26 · A business may ask for deletion; it happens 30 days later, after our approval, by a tool outside the website. · No server of the application has the right to delete everything. · `tools/erase-business.ts`.
+- 2026-12-26 · A restored server writes nothing into the copies until a person says `take-over`. · A rehearsal, or an old server that comes back, would lead a later restore to the wrong life of the database. · `checkServer` in `src/copies/index.ts`.
+- 2026-12-26 · A restore writes down its steps, and no release starts the parts before the guard has run. · A failure in the middle must not lead to a server that does old work a second time. · `restore` in `ops/pilot/release.mjs`.
+- 2026-12-26 · Where changes are missing, a restore stops and says until when they are whole. · PostgreSQL would open the database there and say nothing. · `checkRow` in `src/copies/restore.ts`.
+- 2026-12-26 · Events that a restore held back are tried again one by one or closed, never with "try all". · Most of them were done before. · `tools/dead-events.ts`.
+- 2026-12-26 · A copy or export of a business is written and read page by page, and one export holds at most 25 MB of customer files. · The worker is shared: a business with 50,000 customers took more memory than it has. · `src/lib/pilot/archive.ts`; larger files need an export of their own.
+- 2026-12-26 · Only the restore of a customer list may take two minutes in one transaction. All other work keeps its 10 seconds. · All customers come back or nobody. · `isLong` in `src/lib/db/database.ts`.
+- 2026-12-26 · A request to delete a business from before a restore stays, but the tool refuses it without `--asked-again`. · The owner may have taken it back since, or the business was already deleted and is there again. · `tools/erase-business.ts`.
+- 2026-12-26 · The part that writes the copies counts as healthy only when the changes of the database really arrive. · A rehearsal showed it healthy while nothing arrived. · `isReceiving` in `src/copies/changes.ts`.
+- 2026-12-26 · Statements that change many rows get the ids page by page and never join two large tables of one business. · Right after an import the database believes the tables are nearly empty and then compared every row with every other one: 10,000 rows ran into the time limit in CI. · `undoImport`, `recovery.ts`; `outdateStatistics()` makes that state in a test.
+- 2026-12-26 · `age` is compiled in our own image. · The package of Alpine came with an older Go that has a known weakness. · `Dockerfile`; go back to the package when it is built with a repaired one.
+
+## Stage 08 products, orders and Telegram shop
+
+- 2026-12-26 · Everything of the shop belongs to the module `shop`. Every service asks for the right, the lock and the module. · Off means gone from menu, pages, bot and assistants, while the data stays. · `src/lib/shop/common.ts`.
+- 2026-12-26 · Locks are always taken in this order: business, order or cart, number of the order, discount, stock sorted by variant. · Two buyers can then wait for each other but never block each other. · Keep the order in every new service.
+- 2026-12-26 · The last piece is given by one conditional update of the shelf. The ledger of movements only grows, and shelf and ledger are compared in the tests. · Fifty buyers at once, one piece. · `src/lib/shop/stock.ts`.
+- 2026-12-26 · One pure calculation makes every total. Only one discount counts, the best for the buyer; a discount by hand replaces it. Amounts in rials are whole tomans. · Shops could not explain stacked discounts, and nobody pays half a toman. · `src/lib/shop/pricing.ts`.
+- 2026-12-26 · The amount of a discount and a tax rate are never changed, only ended and replaced. · Old orders must stay explainable.
+- 2026-12-26 · Stock leaves at the confirmation, not at the order. Before that a timed reservation holds it. · A cancelled or late order then gives back exactly once.
+- 2026-12-26 · Before a waiting order ends, the provider is asked once more. A payment that comes too late wakes the order up if the goods are still there; otherwise the shop owes the money and a colleague is told. · The buyer may have paid without coming back.
+- 2026-12-26 · What the browser of a buyer brings back from a bank is not believed; our server asks the provider. · `src/lib/shop/payments.ts`.
+- 2026-12-26 · The pay page has no sign-in. The secret in its address is stored only as a hash; the page is not indexed and sends no referrer. The address itself also stands in the message of the inbox. · A buyer has no account.
+- 2026-12-26 · The only payment provider is the test one. It exists where the pages for developers do; elsewhere, and always with `CRM_PILOT=on`, the pieces are held for a day and a colleague arranges the payment. · The real one belongs to stage 09.
+- 2026-12-26 · A phone number that a buyer types never opens the data of an existing customer in the chat. · Anybody can type any number.
+- 2026-12-26 · A buyer in Telegram has at most three unpaid orders, 20 lines and 99 pieces of a variant. · One person could otherwise reserve the whole shop.
+- 2026-12-26 · The assistants read the shop with tools and may write only a draft, after an approval. The total they give must equal the total of the shop. · No price may come from a model.
+- 2026-12-26 · Products are archived and variants switched off, never deleted. · Orders point to them.
+- 2026-12-26 · The import finds goods by code, then barcode, then name and options, and takes the stock of the file as the counted number. · The same file twice then changes nothing the second time.
+- 2026-12-26 · Labels are drawn as Code 128 or EAN-13 by our own code. · Two hundred lines instead of a package; scanned from a printed page with the recognition of macOS.
+- 2026-12-26 · Support reads the goods and orders of a business only during a visit that its owner permitted, and never payments, refunds or carts. · The same rule as for customers and deals.
+- 2026-12-26 · `/app/orders/try` plays a buyer without Telegram. Its chats have numbers above those of Telegram, so it can never speak for a real person. · Only where the pages for developers are.
+- 2026-12-26 · The bot does not confirm a pressed button to Telegram (`answerCallbackQuery`). · The phone then shows a small clock for some seconds; to be added when the real bot is connected.
+- 2026-12-26 · Money that has come in is always written down, also when the goods are missing or it came twice. The order then waits for a person, who is told, and the list "refund" shows what the shop owes. · Refusing the payment would lose the trace of real money. · `confirmPaid` in `src/lib/shop/payments.ts`.
+- 2026-12-26 · Somebody who counts the shelf may write fewer pieces than are promised to buyers. · The shelf is the truth; an order that cannot be served must be seen, not hidden.
+- 2026-12-26 · Only the newest link of an order can be paid, and only for the amount that is still open. Every begun payment is asked about before a new one starts and when the time of the order ends. · Nobody should pay twice.
+- 2026-12-26 · An order from a chat whose buyer only typed the number of a customer is marked, gives no address to later orders, and shows the customer's name only to those who may see that customer. · `isGuess` in `src/lib/shop/orders.ts`.
+- 2026-12-26 · Whoever may write orders may also change the cost of sending, without the limit for discounts. · Picking up in the shop is everyday work; the change is in the history. · The owner may want a limit.
+
+## Stage 09 quotes, invoices, payments, cheques and contracts
+
+- 2026-12-26 · Everything belongs to the module `invoices`. Locks are always taken in this order: business, order, invoice. · The same rule as in the shop. · `src/lib/invoices/common.ts`.
+- 2026-12-26 · An invoice gets its number only when it is issued, in the transaction that locks the counter of its kind and fiscal year. Drafts have none. Quotes and contracts may have gaps. · A number that was given away must exist. · `InvoiceSeries`, with triggers that refuse steps other than one.
+- 2026-12-26 · The database itself refuses to change or delete an issued invoice, its lines and a quote or contract that was sent. · A mistake is corrected by a credit note with its own number. · Migration `20261226200000_invoices`.
+- 2026-12-26 · The money of an order stays on the order and is mirrored to its one invoice by the database. · Two places that count would disagree one day.
+- 2026-12-26 · Every business pays into its own merchant id of Zarinpal, sealed with its key; only the last four signs are shown. Without one that works nobody can pay online, and there is no way back to an id of ours. A change needs a fresh proof of the person and warns every owner. · Order of the owner. · `src/lib/invoices/account.ts`.
+- 2026-12-26 · A payment has many visits to the bank and only one of them may bring money: it is claimed before `verify`. Money of a visit that is never verified goes back to the buyer by itself, by the rules of Zarinpal. · A buyer with two windows cannot pay twice.
+- 2026-12-26 · A visit without a clear answer is asked about again after 5, 15, 30, 60, 180, 720 and 1440 minutes. After that a person is told, and the page "deposits" shows it. · The buyer may have closed the browser.
+- 2026-12-26 · Only the newest link of an invoice can be paid. A visit that failed leaves the link usable. · The buyer presses once more.
+- 2026-12-26 · Refunds are written down by hand. · The public documentation of Zarinpal has no page for refunds, and we do not guess. · Build it when the owner has the official one.
+- 2026-12-26 · Outside Iran: Stripe is proposed, not built. Hosted payment page, so no card data reaches us; signed webhooks; idempotency keys; the same three steps as our interface; a test mode without a contract. Not available to a company in Iran. · Needs the owner's yes and a company abroad.
+- 2026-12-26 · A PDF is made on request from what the invoice kept when it was issued, never from the customer of today, and it shows no payments. · The same paper every time; the balance changes. · `src/lib/pdf`, `pdfkit` and `bidi-js`, Vazirmatn embedded.
+- 2026-12-26 · Texts of contracts to begin with are not legal advice, and every page says so. An empty place stays visible as `{{name}}`. The signature is on paper until stage 14.
+- 2026-12-26 · The tax system of Iran has an interface, a check of fields, a queue and a double. There is no real adapter, and the switch knows only `off` and `fake`. · The owner has to ask a tax adviser first, and the format is not guessed. · `src/lib/invoices/tax.ts`.
+- 2026-12-26 · The finance assistant finds late invoices and deposits that fit; a person says yes; the program writes the words and the amounts. Nobody is reminded twice in a week. · No model has a part in it. · `src/lib/invoices/assistant.ts`.
+- 2026-12-26 · The accountant sees and writes invoices, payments and links and decides about the finance assistant, and does not see quotes, contracts and the list of customers. · Least right; a role of the business can add more.
+- 2026-12-26 · An order made from a quote is placed at the prices of the quote, even when the goods cost something else today. Changing its goods by hand makes it an ordinary order at the prices of today, and the page says so first. · The customer has accepted those prices. · `Order.pricesAgreed`.
+- 2026-12-26 · While an answer of the bank to `verify` is lost, nobody can begin another online payment of the same invoice or order. If nobody can clear it up, a person with the right to write down payments looks at the panel of the gateway and closes the visit. · The second money would only wait for its way back.
+- 2026-12-26 · Money of a cheque or a deposit is written down also for a cancelled order, and a person is told. Cash and cards typed by hand are not. · That money is in the bank already.
+- 2026-12-26 · Debts and reminders leave out goods that came back and cancelled orders, also before the credit note is made. The invoice itself changes only through the credit note, and its page asks for one. · Nobody is asked for money that is not owed.
+- 2026-12-26 · A merchant id counts only in the mode, sandbox or live, in which it was tried. When Zarinpal refuses the id, online payment closes; when it refuses only the address, it stays open. The owners hear of both.
+- 2026-12-26 · Quotes, invoices, cheques and contracts go to the colleague who gets the work of somebody who leaves. An alert for a person who is gone goes to the owners.
+- 2026-12-26 · The filled text of a contract has at most 100,000 signs. · A place that is repeated thousands of times could keep the server busy for everybody.
+
+## Stage 10 automation, reports, sales agents and our own subscription
+
+- 2026-12-26 · A plan, a price, a paid invoice and new credits come only from functions of the database; the application writes open invoices and wishes. · No fault in a page can give a plan away. · Migration `20261226230000_automation_and_subscription`.
+- 2026-12-26 · Existing customers keep the price they agreed to. A new price is a new row. · `PlanPrice.validFrom`.
+- 2026-12-26 · A refund within the promised days, once a year, returns everything that was paid: the invoice, what an earlier plan had left and was counted, and what was paid ahead. Open orders are void then, because they may count on that money. · Money is never used twice. · `billing_refund()`.
+- 2026-12-26 · Money for an invoice that is void, or whose credit is gone, is written down as money to give back. Nobody of us has to decide. · `billing_settle()`.
+- 2026-12-26 · Cancelling works also while a payment is on its way; that money goes back. A reported transfer can be taken back by the owner. When a trial or the days of grace end while we look for a transfer, the invoice stays open and the plan begins when we have found the money.
+- 2026-12-26 · A wished plan that is not sold any more by then is dropped: the present plan goes on and the owners are told.
+- 2026-12-26 · The parts of the daily work of a business fail alone. The event is tried again. · One fault must not stop the copy of the data.
+- 2026-12-26 · Large refunds of ours, from 500,000,000 rials, need a second person. The number of the bank trace is always needed.
+- 2026-12-26 · The cost of the assistants is counted in rials, so a margin is shown only for income in rials.
+- 2026-12-26 · Above a smaller plan people can look and customers can be read and exported. The places are given out again when somebody leaves; customers are counted at the moment of the work.
+- 2026-12-26 · An export of a suspended business is for an active owner with a fresh proof, and nobody else.
+- 2026-12-26 · A plan without a cap takes nothing from bought credits. When it gets a cap in the middle of a month, the month begins anew.
+- 2026-12-26 · Consent, "stop" and the number of messages a week count for the customer over all chats and merged records, not for one chat. · Whoever says stop means the business.
+- 2026-12-26 · A follow-up that waits for the morning keeps no answer back, and is not sent when the customer has written meanwhile. In the web chat of the shop it appears at once, also at night. · Nothing rings there: the visitor sees it when they open the page.
+- 2026-12-26 · Questions about reports are read by words that we know, become a checked description and never SQL. They do not stand in the address. No model has a part in it yet.
+- 2026-12-26 · Reports of orders do not take off returns, and say so; targets do.
+- 2026-12-26 · A webhook tells only the kind and the id. An address that is down for about three days is switched off; what it misses in the 30 days after that is kept and goes out with one press. One event that fails alone switches nothing off.
+- 2026-12-26 · An idempotency key of the public API counts for 24 hours, and the guide says so.
+- 2026-12-26 · `/` is the public page and `/pricing` reads the present prices in a read-only transaction without a business. The tests of the shell moved to `/showcase`. The settings and the guide of the API exist only where the pilot is on.
+- 2026-12-26 · Open, for the owner: whoever lets a plan run out and buys it again later has had the days of grace for nothing. Kept, because these days are there for honest delays; the other way is to begin the new period at the end of the old one.
+
+## Stage 10b resellers, super admin, keeping customers
+
+- 2026-12-27 · The role `crm_partner` has no right on a table of a business. The database finds the reseller from the session, not the program. · A fault in a page cannot open the customers of somebody else. · Migration `20261227100000_resellers_and_care`.
+- 2026-12-27 · Our messages to many businesses are service messages only and go to our own customers. A reseller writes to its own customers, at once and in batches, without a schedule. · Marketing needs a consent that nobody has asked for yet.
+- 2026-12-27 · The margin of a customer of a reseller counts what the reseller owes; the income of the month counts its confirmed payments.
+- 2026-12-27 · An announcement is hidden from customers of resellers unless it says so, and then it does not name us.
+- 2026-12-27 · When the contract of a reseller has ended, its customers may come to us without asking. An owner may also invite a person of the reseller as a member. · The customer decides.
+- 2026-12-27 · Passkeys belong to our address and are not offered on the domain of a reseller. A new domain reaches the proxy within a minute. The question about certificates is open only inside the proxy.
+- 2026-12-27 · The product sends no email. Care messages appear only inside the product, and wait for quiet hours.
+- 2026-12-27 · Saved time is counted as 4 minutes for each finished conversation, and the page says so.
+- 2026-12-27 · Credit as a gift is only for the journey "bad experience", within its limit, after a yes with a fresh proof. The retention agent works by fixed rules, without a model.
+- 2026-12-27 · Reasons for leaving come from our list. "The reason is put right" is proposed by the daily work and needs a yes.
+- 2026-12-27 · Rate of renewal: of those who paid at the beginning of the month, how many pay at its end.
+- 2026-12-27 · The adviser compares the cost of 30 days with the monthly price in rials. It has no tool that writes.
+- 2026-12-27 · A coupon lowers only the first invoice of a plan, 1 to 90 %, and is never changed, only retired. Every refusal of a coupon or a recommendation gives the same answer. · Nobody can guess codes from the answers.
+- 2026-12-27 · Every active member sees the names of colleagues on `/app/team`, without numbers and without a ranking. At most ten thanks a day.
+- 2026-12-27 · We stop assistants by name, business, provider or all, in a setting apart from their versions. A stop takes no approval back; a lower highest level does. The platform can only lower a level. · `src/lib/agents/rules.ts`.
+- 2026-12-27 · Maintenance closes `/app`, `/partner` and the API at once and ends only when a person ends it. `/admin`, the status page and incoming messages stay open. · A forgotten switch is seen; work that opens by itself is not. · `src/lib/maintenance.ts`.
+- 2026-12-27 · Maintenance is checked in one place for everything a person does after signing in. The page of a payment, the chat of a website, Telegram and the work in the background go on, so that no money and no message is lost. Whoever must stop these too stops the program (`docs/RUNBOOK.md`).
+- 2026-12-27 · A customer may also come to us when its reseller did not renew its plan, for whatever reason, or when what the reseller sold has ended. A trial that is over stays with the reseller. · Nobody is held by the credit limit or the debt of somebody else.
+- 2026-12-27 · Only customers whose first sale can no longer be given back count for the volume discount of the next sale. · Otherwise sales that are given back would leave a high discount behind.
+- 2026-12-27 · After a move to us the time that the reseller had paid stays. It has no price with us, so nothing is given back for it, and another plan begins at its end. · For a customer in a hurry a person of ours can help.
+- 2026-12-27 · Whoever applied to be a reseller adds no staff before the yes. A no frees its people for another application.
+- 2026-12-27 · Each owner hears a care message outside of the own quiet hours. It counts once for the limit of the week.
+- 2026-12-27 · Thirty codes of coupons or recommendations an hour for each person.
+- 2026-12-27 · The playground with a real model waits for a real model. Until then a version is tried only by the stored evaluation with invented questions.
+
+### 2026-12-29 · Stage 11, order inquiries
+
+- Use the responder in the shared inbox for web chat, Telegram, SMS and email. A whole order-status question takes precedence over the knowledge base. The shop tool accepts no model arguments. Its context comes from the authenticated conversation and the latest unanswered inbound message by position. The original purchase conversation can ask about a single placed order or name one of its own by number. An ambiguous request goes to a person.
+- The private web receipt can issue a random single-use code for a question on another channel. The closed store cart keeps a digest for 15 minutes. Under the business lock the first valid submission replaces the digest with the conversation and message binding until the original expiry. A replacement revokes either state. Keep the browser cookie private. A phone, name, order number, shipping label or matched contact proves nothing by itself.
+- Show a colleague the current fulfillment state and, while in transit, the shipment code. Check the module, responder controls, permissions, branch, proof and exact answer again before sending to that same thread. Use the existing human reply path with the inbound message as its retry key. Keep personal answers out of reusable knowledge and out of model output. No automatic agent execution or external transport.
+- No schema changes. To retire this path, remove code issuance and the order tool together, let outstanding codes expire and keep the inbox history.
+
+### 2026-12-29 · Stage 11, disconnected cash sales
+
+- Prepare one device per open shift while online. A server-side Cart keeps the branch prices and tax settings, the device hash and the next expected position. The active page holds a copy of the catalogue in memory. No customer details, card data or sign-in tokens enter IndexedDB. Discounts, bank transfers, cards, returns and live stock require the online till.
+- Key the durable browser queue by business, membership and shift. Allocate each sale position and save its lines and total together. Accept only the next position. Replaying an identical earlier sale returns the original receipt. Remove the local head only after a matching acknowledgement. Completing a session seals the local queue and checks the server position before releasing the shift. The server cannot recover a device whose only unsent copy was erased.
+- Preserve the database's nonnegative stock constraints. Sell the free pieces through the same hold and ledger as other channels. Keep the full cash amount and record any remaining units in TillConflict. Never take another order's reservation. The branch manager reviews shortages and can record a decision after a count. This action makes no second stock movement.
+- To retire the feature, stop starting new sessions, drain existing queues and retain recorded orders and the conflict history.
+
+### 2026-12-29 · Stage 11, online till
+
+- Store a held basket in the existing tenant Cart under a shift and sale UUID. Each edit checks the revision. Holding leaves stock available to other channels. Payment re-quotes branch prices and uses the normal stock hold, payment, confirmation and collection services in one transaction. The same sale key returns its receipt on retry.
+- Require the cashier's own open shift and branch. Selling requires pos.sell. Counting, cash movements and closing require pos.close_shift. A return and its refund require order.cancel and payment.refund in addition to selling. A manager can use a later shift at the same branch. This preserves the existing cashier role.
+- Record manual tender amounts without contacting a bank. Allocate ledger positions under the business lock. Only cash entries affect the expected drawer balance. Counted minus expected is the signed difference. A held sale must be finished or emptied before closing.
+- To withdraw the feature, remove the menu entry and route together. Preserve orders, tenders and append-only shift records.
+
+### 2026-12-28 · Stage 11, abandoned carts
+
+- Limit reminders to one per browser cart. Require a separate unchecked opt-in with a mobile number. Simulate delivery inside the private cart. Clear the number and consent on cancellation, emptying, checkout or delivery.
+- Start a two-hour delay on consent and restart it on quantity changes. Respect 21:00–09:00 in the business time zone plus the configured follow-up quiet hours. Recheck at execution so changes in policy or clock cannot bypass quiet hours.
+- Use the cart revision for the outbox key under the existing business lock. Only the cart ID and revision enter the queue. This invalidates stale work without depending on timestamp order. Allow the buyer to cancel from an older tab.
+
+### 2026-12-28 · Stage 11, storefront
+
+- Serve a single selected branch per business. Reuse business.edit for publication and pricing from the branch. The store uses plain text, three fixed themes and no buyer scripts. Quarantined files stay private.
+- Keep the storefront on a separate HTTPS host during development. An enabled shop uses a slug below CRM_STORE_URL or a proved domain. A pending challenge reserves nothing. Serialize proof across stores and resellers by domain. Use the existing TXT format and a server-side simulator. Real DNS and certificates remain outside this slice.
+- Issue host-only secure cookies. Only the cart token hash is stored. The latest receipt stays available in the same browser for 30 days. The customer can return to the test bank from that receipt. No cross-device recovery or reminders here.
+- The selected branch determines stock, prices and collection. Store orders are assigned to an active owner. Recheck the displayed total and revision before holding stock. A retry returns the existing order without issuing another payment.
+
+### 2026-12-28 · Stage 11, shipping
+
+- Each branch has its own list of zones. A city or neighbourhood belongs to at most one active zone at that branch. Staff choose the zone explicitly when entering an order. Free-form addresses are insufficient for automatic matching. Keep the shop rate and the existing manual charge for other destinations.
+- The existing price.change right controls rates. The server checks the order branch, the currency and the current rate. As with the shop setting, the free threshold includes equality and uses the goods subtotal before discounts and tax. A change to a draft's price needs a fresh decision. A placed order keeps its fee even after a zone is archived.
+- Collect a confirmed pickup at its branch with no fee or parcel. For shipping, one parcel per order is enough here. The manual service accepts a supplied code or issues a local one. The simulator uses a TEST prefix. Neither contacts a carrier. Print the barcode from its stored code and fetch the address only with fresh order and contact permissions.
+- The order lock serializes each change. A document key deduplicates preparation. A transition key and a monotonically increasing position on each parcel order its immutable events independently of clocks and ids. Staff can search by code within their order access. Buyer-facing tracking belongs to later slices.
+
+### 2026-12-27 · Stage 11, tables
+
+- A shop will use a separate CRM_STORE_URL or a proved buyer-facing domain. A pending challenge reserves nothing. Until slice 4 adds the shared reseller claim and proof path, PostgreSQL refuses every shop proof. Business copies omit challenge and proof. No proxy lookup or public route is live.
+- Keep the existing Cart, Order and inventory. Sales have a per-business key independent of receipt number. Keep the current nonnegative stock checks until the conflict service can account for shortages. Transfer approval and movements belong together in slice 2.
+- A till is the physical drawer. Each shift fixes its currency. Cash in is positive, cash out negative and a closing marker moves zero. Store the count separately. Allocate positions under the parent lock in the writing service. An entry key identifies one payment component. Parcel events also have explicit positions.
+- Restrict new tables to the tenant role with column-specific changes. Keep support out until there is an explicit support use case. No service permissions are added in this slice.
+
+### 2026-12-28 · Stage 11, branches
+
+- A branch uses one sales warehouse. Derive it from the branch on the authorized customer, order or conversation. Never take an independent warehouse id from a browser. Keep the existing default for imports. An empty branch has zero free pieces. Create its shelf on the first write under the business lock.
+- A branch price overrides a variant's base price before discounts, tax and shipping. Zero is a valid price. Only the existing price.change permission can set it. Reset by soft deletion and keep the version so a stale tab cannot overwrite a new price. The global price editor still edits base prices.
+- The requester needs stock.edit at both ends. Another owner, manager or branch manager with stock.edit at the source approves or refuses. Dispatch is atomic with approval. At the destination a person with stock.edit counts the delivery once. A missing unit stays on the transfer as a shortage. Each received unit takes the cost recorded at dispatch.
+- Order transitions by state and version under the business lock. Request keys identify the requester, route and quantities. Ledger keys identify a line and direction. Neither clock nor id determines whether a step can run. A branch with pieces, reservations or open transfers stays open.

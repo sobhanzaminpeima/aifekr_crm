@@ -20,7 +20,11 @@ export type PlatformAlerts = {
   staff_changed: { person: string };
   approval_waiting: { person: string };
   approval_decided: { person: string };
+  /** To the owner and finance: a reseller is late, blocked, or its businesses may leave. */
+  reseller_unpaid: { reseller: string };
   support_opened: { business: string };
+  /** `incident`: a name of src/lib/platform/operations/watch.ts, which has its own text. */
+  incident: { incident: string };
 };
 export type PlatformAlertKind = keyof PlatformAlerts;
 

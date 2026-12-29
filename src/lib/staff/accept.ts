@@ -76,6 +76,7 @@ export async function declineInvitation(
 }
 
 export type MyInvitation = {
+  businessId: string;
   id: string;
   business: string;
   /** Who invited, when that person is still there and has a name. */
@@ -117,6 +118,7 @@ export async function myInvitations(
           : null;
       return {
         id: invitationId,
+        businessId,
         business: name,
         from: from?.user.name ?? null,
         role: row.role,

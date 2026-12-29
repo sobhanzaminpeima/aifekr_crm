@@ -42,6 +42,8 @@ export const ACTIONS = {
   'api_key.edit': WHOLE,
   'agent.view': OPEN,
   'agent.edit': WHOLE,
+  /** The finance assistant: see and decide its suggestions, without the other assistants. */
+  'agent.finance': PERSON,
   'data.import': WHOLE,
   'data.export': WHOLE,
 
@@ -77,6 +79,10 @@ export const ACTIONS = {
   'payment.view': PERSON,
   'payment.record': PERSON,
   'payment.refund': PERSON,
+  /** Makes an address where a customer can pay. The amount is always what is still open. */
+  'payment.link': PERSON,
+  'contract.view': PERSON,
+  'contract.edit': PERSON,
   'report.sales': PERSON,
   'report.service': PERSON,
   'report.finance': BRANCH,

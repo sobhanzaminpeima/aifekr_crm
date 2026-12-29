@@ -125,10 +125,12 @@ export function LimitsPart({ t, staff, here, found }: PartProps) {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p>
                   {label}:{' '}
-                  {t('platformBusiness.limits.used', {
-                    used: formatNumber(used, t.locale),
-                    limit: words(limit),
-                  })}
+                  {used === null
+                    ? words(limit)
+                    : t('platformBusiness.limits.used', {
+                        used: formatNumber(used, t.locale),
+                        limit: words(limit),
+                      })}
                   {own && (
                     <span className="block text-secondary">
                       {t('platformBusiness.limits.own', { limit: words(ofPlan) })}
@@ -169,7 +171,7 @@ export function LimitsPart({ t, staff, here, found }: PartProps) {
                   </ProvedDialog>
                 )}
               </div>
-              {limit !== null && (
+              {limit !== null && used !== null && (
                 <Meter
                   percent={limit === 0 ? 100 : (used * 100) / limit}
                   tone={used > limit ? 'danger' : used === limit ? 'warning' : 'neutral'}

@@ -1,0 +1,220 @@
+{
+  "fields": {
+    "name": {
+      "whole": [
+        "نام کالا",
+        "نام محصول",
+        "کالا",
+        "محصول",
+        "عنوان",
+        "عنوان کالا",
+        "عنوان محصول",
+        "نام",
+        "شرح کالا",
+        "شرح",
+        "نام جنس",
+        "product",
+        "product name",
+        "name",
+        "title",
+        "item",
+        "item name",
+        "description of goods"
+      ],
+      "part": ["نام کالا", "نام محصول", "عنوان کالا", "عنوان محصول", "product name", "item name"]
+    },
+    "sku": {
+      "whole": [
+        "کد کالا",
+        "کد محصول",
+        "کد",
+        "شناسه کالا",
+        "شناسه محصول",
+        "شناسه",
+        "کد انبار",
+        "کد جنس",
+        "sku",
+        "product code",
+        "item code",
+        "code",
+        "variant sku",
+        "reference",
+        "article"
+      ],
+      "part": ["کد کالا", "کد محصول", "شناسه کالا", "sku", "product code", "item code"]
+    },
+    "barcode": {
+      "whole": [
+        "بارکد",
+        "بار کد",
+        "کد میله ای",
+        "ایران کد",
+        "barcode",
+        "ean",
+        "ean13",
+        "gtin",
+        "upc",
+        "variant barcode"
+      ],
+      "part": ["بارکد", "barcode", "gtin"]
+    },
+    "price": {
+      "whole": [
+        "قیمت",
+        "قیمت فروش",
+        "فی",
+        "فی فروش",
+        "قیمت مصرف کننده",
+        "قیمت واحد",
+        "قیمت نهایی",
+        "نرخ",
+        "نرخ فروش",
+        "price",
+        "sale price",
+        "selling price",
+        "unit price",
+        "variant price",
+        "retail price"
+      ],
+      "part": ["قیمت فروش", "قیمت مصرف کننده", "sale price", "selling price"]
+    },
+    "compareAt": {
+      "whole": [
+        "قیمت قبل",
+        "قیمت پیش از تخفیف",
+        "قیمت قبل از تخفیف",
+        "قیمت خط خورده",
+        "قیمت اصلی",
+        "قیمت عادی",
+        "compare at price",
+        "compare price",
+        "variant compare at price",
+        "regular price",
+        "list price",
+        "original price"
+      ],
+      "part": ["قبل از تخفیف", "پیش از تخفیف", "compare at", "regular price"]
+    },
+    "cost": {
+      "whole": [
+        "قیمت خرید",
+        "بهای خرید",
+        "فی خرید",
+        "قیمت تمام شده",
+        "بهای تمام شده",
+        "نرخ خرید",
+        "cost",
+        "cost price",
+        "purchase price",
+        "cost per item",
+        "buy price"
+      ],
+      "part": ["قیمت خرید", "بهای خرید", "تمام شده", "cost per", "purchase price"]
+    },
+    "stock": {
+      "whole": [
+        "موجودی",
+        "تعداد",
+        "تعداد موجود",
+        "موجودی انبار",
+        "موجودی کالا",
+        "مانده",
+        "مقدار",
+        "stock",
+        "quantity",
+        "qty",
+        "inventory",
+        "on hand",
+        "in stock",
+        "stock quantity",
+        "variant inventory qty"
+      ],
+      "part": ["موجودی", "inventory", "stock quantity"]
+    },
+    "category": {
+      "whole": [
+        "دسته",
+        "دسته بندی",
+        "گروه",
+        "گروه کالا",
+        "گروه بندی",
+        "دسته کالا",
+        "دسته محصول",
+        "category",
+        "categories",
+        "product category",
+        "product type",
+        "type",
+        "collection"
+      ],
+      "part": ["دسته بندی", "گروه کالا", "category"]
+    },
+    "option": {
+      "whole": [
+        "رنگ",
+        "سایز",
+        "اندازه",
+        "طرح",
+        "جنس پارچه",
+        "مدل",
+        "حجم",
+        "وزن",
+        "طعم",
+        "رایحه",
+        "color",
+        "colour",
+        "size",
+        "material",
+        "style",
+        "flavour",
+        "flavor",
+        "volume"
+      ],
+      "part": ["رنگ", "سایز", "اندازه", "colour", "color", "size"]
+    },
+    "description": {
+      "whole": [
+        "توضیحات",
+        "توضیح",
+        "توضیحات کالا",
+        "معرفی",
+        "ویژگی ها",
+        "description",
+        "details",
+        "body",
+        "body html",
+        "notes"
+      ],
+      "part": ["توضیحات", "description"]
+    },
+    "image": {
+      "whole": [
+        "تصویر",
+        "عکس",
+        "نام تصویر",
+        "نام عکس",
+        "فایل تصویر",
+        "image",
+        "images",
+        "image name",
+        "photo",
+        "picture",
+        "image src"
+      ],
+      "part": ["تصویر", "عکس", "image"]
+    }
+  },
+  "soldOut": [
+    "ناموجود",
+    "ندارد",
+    "تمام",
+    "تمام شد",
+    "تمام شده",
+    "موجود نیست",
+    "اتمام موجودی",
+    "out of stock",
+    "sold out",
+    "none",
+    "no"
+  ]
+}

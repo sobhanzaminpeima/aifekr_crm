@@ -1,3 +1,4 @@
+import { siteBrand } from '@/lib/resellers/site';
 import { redirect } from 'next/navigation';
 import { Step } from '@/components/shell/step';
 import { TextLink } from '@/components/ui/button';
@@ -16,11 +17,12 @@ export default async function SecondProofPage({ searchParams }: Props) {
   const next = insidePath((await searchParams).next);
   const ways = await security().signIn.second(await cookieOf('second'));
   if (!ways) redirect(withNext('/signin', next));
+  const hasPasskey = ways.passkey && !(await siteBrand());
   const t = await getT();
   const { start, cancelled, unsupported } = (await getMessages()).security.passkeyStep;
   return (
     <Step title={t('security.second.title')} text={t('security.second.text')} moved>
-      {ways.passkey && (
+      {hasPasskey && (
         <UsePasskey
           ask={askSecondPasskey}
           enter={enterSecondPasskey.bind(null, next)}
@@ -35,7 +37,7 @@ export default async function SecondProofPage({ searchParams }: Props) {
           hint={ways.authenticator && t('security.second.hint')}
           required
         />
-        <SubmitButton variant={ways.passkey ? 'secondary' : 'primary'}>
+        <SubmitButton variant={hasPasskey ? 'secondary' : 'primary'}>
           {t('security.second.enter')}
         </SubmitButton>
       </Form>

@@ -13,6 +13,7 @@ import {
   split,
   subtract,
   sum,
+  toExactNumber,
   toJson,
   type CurrencyCode,
 } from '@/lib/money';
@@ -183,4 +184,9 @@ describe('JSON', () => {
 
 it('no column of the database is a float', () => {
   expect(readFileSync('prisma/schema.prisma', 'utf8')).not.toMatch(/\b(Float|Decimal)\b/);
+});
+
+it('becomes a number for a bank only when nothing is lost', () => {
+  expect(toExactNumber({ amount: 1_000_000_000n })).toBe(1_000_000_000);
+  expect(() => toExactNumber({ amount: 2n ** 53n + 1n })).toThrow(RangeError);
 });

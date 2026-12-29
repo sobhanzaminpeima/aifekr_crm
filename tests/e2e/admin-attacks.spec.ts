@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Client } from 'pg';
 import { hashToken, newToken } from '../../src/lib/accounts/token';
 import { createBusiness } from '../../src/lib/business/create';
+import { LIMITS } from '../../src/lib/plans/limits';
 import { messagesOf } from '../../src/messages';
 import { connect, newUser, testDatabase, urls } from '../support/database';
 import { inBusiness, newMember } from '../support/members';
@@ -34,7 +35,10 @@ let business = '';
 let boss = '';
 let bossCookie = '';
 let managerCookie = '';
-const ids = {} as Record<'plan' | 'announcement' | 'mass' | 'access', string>;
+const ids = {} as Record<
+  'plan' | 'announcement' | 'mass' | 'access' | 'reseller' | 'thread',
+  string
+>;
 
 const adminCookie = (token: string) => `__Secure-crm-admin=${token}`;
 
@@ -108,6 +112,19 @@ test.beforeAll(async () => {
     `update "MassAction" set "status" = 'done', "endedAt" = now() where "id" = $1`,
     [ids.mass],
   );
+  ids.reseller = (
+    await platform.query(
+      `insert into "Reseller" ("name", "region", "status") values ('<b>x</b>', 'iran', 'active')
+       returning "id"::text`,
+    )
+  ).rows[0].id;
+  ids.thread = (
+    await platform.query(
+      `insert into "PartnerThread" ("resellerId", "subject", "lastSide", "updatedAt")
+       values ($1, '<img src=x onerror=window.hacked=1>', 'us', now()) returning "id"::text`,
+      [ids.reseller],
+    )
+  ).rows[0].id;
   ids.access = (
     await platform.query(`select request_support($1, 'read', 2, 'کمک')::text as id`, [business])
   ).rows[0].id;
@@ -187,6 +204,8 @@ function pageOf(id: string): string {
     announcements: ids.announcement,
     mass: ids.mass,
     support: ids.access,
+    messages: ids.thread,
+    resellers: ids.reseller,
   };
   return page
     .replace(/^app|\/page$/g, '')
@@ -248,7 +267,10 @@ const form = (fields: Record<string, string>) => {
 const why = { reason: 'حمله‌ی آزمایشی' };
 const empty = { startDay: '', startTime: '', endDay: '', endTime: '' };
 const words = { titleFa: 'خبر', titleEn: 'News', textFa: 'متن', textEn: 'Text' };
-const plan = { nameFa: 'ن', nameEn: 'n', position: '9', users: '1', modules: '' };
+const plan = {
+  ...{ nameFa: 'ن', nameEn: 'n', position: '9', modules: '' },
+  ...Object.fromEntries(LIMITS.map((name) => [name, '1'])),
+};
 /** Every action of /admin that belongs to a role: the file, the name, what it needs, what is sent. */
 const CASES: readonly [file: string, name: string, needs: string, args: () => unknown[]][] = [
   ['accounts', 'lookUp', 'account.view', () => [form({ phone: '+12025550199' })]],
@@ -269,6 +291,91 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
   ['announcements', 'withdraw', 'announcement.publish', () => [SOMEBODY]],
   ['approvals', 'answerApproval', 'approval.decide', () => [SOMEBODY, true]],
   ['approvals', 'takeBackApproval', 'approval.view', () => [SOMEBODY]],
+  [
+    'messages',
+    'start',
+    'message.send',
+    () => ['businesses', form({ id: SOMEBODY, toId: SOMEBODY, subject: 'Hello', text: 'x' })],
+  ],
+  [
+    'coupons',
+    'addCoupon',
+    'coupon.edit',
+    () => [form({ code: 'ATTACK01', percent: '10', maxUses: '1', endDay: '', planIds: '' })],
+  ],
+  ['agents', 'setStopped', 'agent.stop', () => ['agent', 'all', false]],
+  [
+    'agents',
+    'setCeiling',
+    'agent.stop',
+    () => ['industries', 'insurance', form({ level: 'suggest' })],
+  ],
+  ['settings', 'setMaintenance', 'maintenance.switch', () => [true, form({ minutes: '1' })]],
+  ['coupons', 'retire', 'coupon.edit', () => [SOMEBODY]],
+  ['messages', 'reply', 'message.send', () => [SOMEBODY, form({ text: 'x' })]],
+  ['messages', 'close', 'message.send', () => [SOMEBODY]],
+  // Whoever may send may stop, and without a new proof: the same people as here.
+  ['messages', 'stopMany', 'message.send', () => [SOMEBODY]],
+  [
+    'messages',
+    'sendMany',
+    'mailing.send',
+    () => [
+      form({
+        ...{ id: SOMEBODY, target: 'resellers', region: '', plan: '', subscription: '' },
+        ...{ level: 'gold', subject: 'Hello', text: 'x', day: '', time: '', typed: '0' },
+      }),
+    ],
+  ],
+  [
+    'resellers',
+    'create',
+    'reseller.edit',
+    () => [form({ id: SOMEBODY, name: 'x', region: 'iran', person: 'x', phone: 'x', note: '' })],
+  ],
+  ['resellers', 'setStatus', 'reseller.edit', () => [SOMEBODY, 'stopped', form(why)]],
+  [
+    'resellers',
+    'offer',
+    'reseller.edit',
+    () => [
+      SOMEBODY,
+      form({
+        ...{ level: 'start', percent: '30', maxPercent: '40', lowPercent: '20' },
+        ...{ minBusinesses: '5', dueDays: '10', blockDays: '10', graceDays: '30', trialDays: '14' },
+        ...{ steps: '', minFrom: '', creditLimit: '1000', currency: 'IRR', note: '' },
+      }),
+    ],
+  ],
+  ['resellers', 'decidePayment', 'money.confirm', () => [ids.reseller, SOMEBODY, false, form(why)]],
+  [
+    'resellers',
+    'correct',
+    'reseller.correct',
+    () => [SOMEBODY, SOMEBODY, form({ direction: 'less', amount: '10', currency: 'IRR', ...why })],
+  ],
+  ['resellers', 'move', 'business.move', () => [SOMEBODY, form({ toId: 'us', ...why })]],
+  ['resellers', 'takeBack', 'business.move', () => [SOMEBODY]],
+  ['retention', 'approve', 'care.decide', () => [SOMEBODY, form({ text: '', units: '' })]],
+  ['retention', 'put', 'care.decide', () => [SOMEBODY, 'dismiss']],
+  ['retention', 'fixed', 'care.decide', () => ['price']],
+  [
+    'retention',
+    'edit',
+    'care.edit',
+    () => ['weekly', form({ isOn: 'on', holdout: '0', textFa: '', textEn: '' })],
+  ],
+  [
+    'retention',
+    'editRules',
+    'care.edit',
+    () => [
+      form({ referralUnits: '200', referralMonth: '5', giftUnits: '100', bigFrom: '5000000' }),
+    ],
+  ],
+  ['erasures', 'askForErasure', 'business.erase', () => [SOMEBODY, form(why)]],
+  ['erasures', 'acceptErasure', 'business.erase', () => [SOMEBODY]],
+  ['health', 'retryEvents', 'jobs.retry', () => []],
   [
     'businesses',
     'create',
@@ -336,6 +443,53 @@ const CASES: readonly [file: string, name: string, needs: string, args: () => un
     'savePrice',
     'plan.edit',
     () => [SOMEBODY, form({ period: 'month', currency: 'IRR', amount: '1000', fromDay: '' })],
+  ],
+  ['money', 'confirm', 'money.confirm', () => [SOMEBODY, form({ receipt: '12345' })]],
+  ['money', 'refuse', 'money.confirm', () => [SOMEBODY, form(why)]],
+  ['money', 'askRefund', 'money.refund_large', () => [SOMEBODY, form(why)]],
+  ['money', 'returned', 'money.refund', () => [SOMEBODY, form({ trace: '12345' })]],
+  ['money', 'decide', 'dispute.decide', () => [SOMEBODY, true, form(why)]],
+  [
+    'money',
+    'rules',
+    'money.rules',
+    // Wrong on purpose: the owner may do it, and nothing changes.
+    () => [form({ graceDays: '0', trialDays: '0', refundDays: '0', noticeDays: '0' })],
+  ],
+  [
+    'money',
+    'add',
+    'money.rules',
+    () => [
+      form({ kind: 'credit', nameFa: '', nameEn: '', units: '0', currency: 'IRR', amount: '0' }),
+    ],
+  ],
+  ['money', 'retire', 'money.rules', () => [SOMEBODY]],
+  [
+    'settings',
+    'saveSms',
+    'setting.edit',
+    () => [
+      form({
+        provider: 'bad',
+        line: '',
+        template: '',
+        priority: '',
+        price: '',
+        credit: '',
+        limit: '',
+        type: '',
+        mode: '',
+        key: '',
+        revision: '',
+      }),
+    ],
+  ],
+  [
+    'settings',
+    'saveRelease',
+    'setting.edit',
+    () => [form({ target: 'invalid', revision: '', op: 'rollback' })],
   ],
   ['settings', 'save', 'setting.edit', () => [form({ phone: 'x', email: '' })]],
   [
@@ -560,22 +714,40 @@ const PAGES: readonly [path: () => string, needs?: string][] = [
   [() => '/me/sessions'],
   [() => '/no-access'],
   [() => '/accounts', 'account.view'],
+  [() => '/adviser', 'adviser.view'],
+  [() => '/agents', 'agent.view'],
   [() => '/announcements', 'announcement.view'],
   [() => '/announcements/new', 'announcement.edit'],
+  [() => '/coupons', 'money.view'],
   [() => `/announcements/${ids.announcement}`, 'announcement.view'],
   [() => '/approvals', 'approval.view'],
   [() => '/audit', 'audit.view'],
   [() => '/businesses', 'business.view'],
   [() => '/businesses/new', 'business.create'],
   [() => `/businesses/${business}`, 'business.view'],
+  [() => '/copies', 'backup.view'],
+  [() => '/erasures', 'erasure.view'],
   [() => '/flags', 'flag.view'],
   [() => '/health', 'health.view'],
   [() => '/mass', 'mass.stop'],
   [() => '/mass/new', 'mass.run'],
   [() => `/mass/${ids.mass}`, 'mass.stop'],
+  [() => '/money', 'money.view'],
+  [() => '/money/sale', 'money.view'],
+  [() => '/disputes', 'dispute.view'],
   [() => '/plans', 'plan.view'],
   [() => '/plans/new', 'plan.edit'],
   [() => `/plans/${ids.plan}`, 'plan.view'],
+  [() => '/messages', 'message.view'],
+  [() => '/messages/new', 'message.send'],
+  [() => '/messages/many', 'mailing.send'],
+  [() => `/messages/${ids.thread}`, 'message.view'],
+  [() => '/resellers', 'reseller.view'],
+  [() => '/resellers/new', 'reseller.edit'],
+  [() => `/resellers/${ids.reseller}`, 'reseller.view'],
+  [() => '/retention', 'retention.view'],
+  [() => '/retention/journeys', 'retention.view'],
+  [() => '/retention/renewals', 'retention.view'],
   [() => '/security', 'security.view'],
   [() => '/settings', 'setting.view'],
   [() => '/staff', 'staff.view'],
@@ -628,6 +800,12 @@ test('strange addresses and texts break no page', async () => {
     '/admin/businesses': ['q', 'status', 'plan', 'way'],
     [`/admin/businesses/${business}`]: ['history'],
     '/admin/audit': ['action', 'from', 'until', 'older', 'newer', 'staff', 'who', 'business'],
+    '/admin/messages': ['box', 'way'],
+    '/admin/messages/new': ['box', 'to'],
+    '/admin/messages/many': ['target', 'region', 'level', 'plan', 'subscription'],
+    [`/admin/resellers/${ids.reseller}`]: ['before'],
+    '/admin/adviser': ['day'],
+    '/admin/retention/renewals': ['month', 'by'],
     '/admin/mass/new': ['kind', 'status', 'region', 'plan', 'subscription'],
     [`/admin/mass/${ids.mass}`]: ['only', 'after'],
     '/admin/support/new': ['q', 'business'],
@@ -948,3 +1126,77 @@ test('the output of the server holds no token, no password and no whole number',
     expect(output.includes(secret)).toBe(false);
   }
 });
+
+import { choose, expectNoSideScroll, expectAccessible } from './support';
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`SMS settings keep the gateway key private at ${width} in ${theme}`, async ({
+      page,
+      context,
+    }) => {
+      await enter(page);
+      await choose(context, APP, { theme });
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+      await page.goto(APP + '/admin/settings');
+      const panel = page
+        .locator('details')
+        .filter({ has: page.locator('summary').filter({ hasText: 'smsir' }) })
+        .last();
+      await panel.locator('summary').click();
+      const secret = newToken();
+      for (const [name, value] of Object.entries({
+        line: '10001',
+        template: 'login',
+        price: '100',
+        credit: '50000',
+        limit: '20',
+        priority: '1',
+        key: secret,
+      }))
+        await panel.locator('input[name=' + name + ']').fill(value);
+      await panel.locator('select[name=mode]').selectOption('disabled');
+      await panel.locator('button[type=submit]').click();
+      await expect(panel.locator('summary')).toBeVisible();
+      await expect(panel.locator('input[name=key]')).toHaveValue('');
+      if (!(await panel.locator('input[name=key]').isVisible()))
+        await panel.locator('summary').click();
+      await expect(panel.getByText(/کلید ذخیره شده است/)).toBeVisible();
+      expect((await page.content()).includes(secret)).toBe(false);
+      await expectNoSideScroll(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: 'test-results/look/sms-' + width + '-' + theme + '.png',
+        fullPage: true,
+      });
+    });
+  }
+
+for (const theme of ['light', 'dark'])
+  for (const width of [360, 1440]) {
+    test(`model evaluation and rollback at ${width} in ${theme}`, async ({ page, context }) => {
+      await enter(page);
+      await choose(context, APP, { theme });
+      await page.setViewportSize({ width, height: width === 360 ? 740 : 900 });
+      await page.goto(APP + '/admin/settings');
+      const panel = page
+        .locator('details')
+        .filter({ has: page.locator('input[name=target][value=recorder]') })
+        .last();
+      await panel.locator('summary').click();
+      const name = 'trial-' + theme + width;
+      await panel.locator('input[name=version]').fill(name);
+      await panel.locator('button[type=submit]').first().click();
+      await expect(panel.locator('summary')).toContainText(name);
+      if (!(await panel.locator('input[name=version]').isVisible()))
+        await panel.locator('summary').click();
+      await expect(panel.getByText(/آزمون شبیه‌ساز/)).toBeVisible();
+      await expectNoSideScroll(page);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: 'test-results/look/release-' + width + '-' + theme + '.png',
+        fullPage: true,
+      });
+      await panel.getByRole('button', { name: /بازگردانی به نسخه/ }).click();
+      await expect(panel.locator('summary')).not.toContainText(name);
+    });
+  }

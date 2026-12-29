@@ -1,5 +1,6 @@
 import type { PlatformScope, Region } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { perMonth } from '@/lib/billing/rules';
 import { isLimitName, MAX_LIMIT } from '@/lib/plans/limits';
 import { authorizePlatform } from '@/lib/platform/authorize';
 import type { PlatformProof } from '@/lib/platform/proof';
@@ -32,6 +33,13 @@ async function priceNow(
     order by "validFrom" desc, "id" desc limit 1`;
   if (!row) throw new AppError('plan.no_price');
   return row.id;
+}
+
+/** What a subscription brings in a month. A trial and an ended one bring nothing. */
+async function worth({ tx }: PlatformScope, priceId: string | null, status: SubscriptionState) {
+  const price = priceId ? await tx.planPrice.findUnique({ where: { id: priceId } }) : null;
+  const pays = status === 'active' || status === 'past_due';
+  return { currency: price?.currency ?? null, monthly: price && pays ? perMonth(price) : 0n };
 }
 
 /** The work itself, also for a mass action. Whoever calls it has asked for the right. */
@@ -85,10 +93,40 @@ export async function changePlanOne(
       planPriceId,
       status,
       endsAt,
-      ...(isNew && { startedAt: new Date() }),
+      ...(isNew && {
+        startedAt: new Date(),
+        nextPriceId: null,
+        cancelledAt: null,
+        pauseMonths: null,
+      }),
+      ...(status !== 'past_due' && { graceUntil: null }),
+      ...(status !== 'ended' && { pausedUntil: null }),
     },
     select: { id: true },
   });
+  // The bills of the old plan ask for the wrong money. What somebody has reported or is paying now
+  // stays: the database gives money that comes too late back.
+  if (isNew)
+    await own.platformInvoice.updateMany({
+      where: { businessId: id, kind: 'plan', status: 'open' },
+      data: { status: 'void', version: { increment: 1 } },
+    });
+  const [before, monthly] = [
+    await worth(scope, now.planPriceId, now.status),
+    await worth(scope, planPriceId, status),
+  ];
+  await own.subscriptionEvent.create({
+    data: {
+      businessId: id,
+      kind: 'staff',
+      planId: plan.id,
+      before: before.monthly,
+      monthly: monthly.monthly,
+      currency: monthly.currency ?? before.currency,
+      reason,
+    },
+  });
+  await scope.fitPlan();
   if (isOther) await scope.alertOwners(id, 'plan_changed', { plan: plan.nameFa });
   await writeBoth(scope, business, {
     action: 'business.plan',
@@ -146,6 +184,7 @@ export async function setLimitOne(
       update: { value },
     });
   }
+  await scope.fitPlan();
   // In a log, null alone could mean two things.
   const words = (own: boolean, limit?: number | null) => ({
     limit: name,

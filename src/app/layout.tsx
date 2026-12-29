@@ -1,3 +1,4 @@
+import { siteName } from '@/lib/resellers/site';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
@@ -10,7 +11,7 @@ import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
-  return { title: t('app.name'), description: t('app.description') };
+  return { title: await siteName(t), description: t('app.description') };
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

@@ -15,6 +15,7 @@ const countsSchema = z.array(
     active: z.number(),
     delayed: z.number(),
     failed: z.number(),
+    failedToday: z.number().optional(),
   }),
 );
 
@@ -86,3 +87,31 @@ export async function readHealth(scope: PlatformScope) {
   };
 }
 export type HealthPage = Awaited<ReturnType<typeof readHealth>>;
+
+export type Connection = { name: (typeof CONNECTIONS)[number]; state: 'live' | 'test' | 'off' };
+const CONNECTIONS = ['payment', 'tax', 'sms', 'model', 'alert'] as const;
+
+/** What this server is joined to, from its settings. Nothing is asked over the network here. */
+export async function readConnections(scope: PlatformScope): Promise<Connection[]> {
+  await authorizePlatform(scope, 'health.view');
+  const env = parseEnv(process.env);
+  const rows = await scope.tx.platformSetting.findMany({
+    where: { OR: [{ name: { startsWith: 'sms.' } }, { name: { startsWith: 'agents.' } }] },
+  });
+  const joined = z.object({ mode: z.enum(['approved', 'outage']) });
+  const model = z.object({
+    current: z.object({ route: z.object({ provider: z.enum(['compatible', 'anthropic']) }) }),
+  });
+  const states: Record<Connection['name'], Connection['state']> = {
+    payment: env.CRM_ZARINPAL === 'live' ? 'live' : env.CRM_ZARINPAL === 'sandbox' ? 'test' : 'off',
+    tax: env.CRM_TAX_SYSTEM === 'fake' ? 'test' : 'off',
+    sms: rows.some(({ value }) => joined.safeParse(value).success)
+      ? 'live'
+      : env.CRM_SMS === 'log'
+        ? 'test'
+        : 'off',
+    model: rows.some(({ value }) => model.safeParse(value).success) ? 'live' : 'off',
+    alert: env.CRM_ALERT_URL ? 'live' : 'off',
+  };
+  return CONNECTIONS.map((name) => ({ name, state: states[name] }));
+}

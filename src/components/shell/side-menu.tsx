@@ -33,7 +33,7 @@ export function SideMenu({ place, groups, preferences, languages }: SideMenuProp
     <nav
       aria-label={t('ui.nav.main')}
       className={cx(
-        'sticky top-(--frame-top) hidden h-[calc(100dvh-var(--frame-top))] shrink-0 flex-col justify-between gap-6 overflow-y-auto lg:flex',
+        'sticky top-(--frame-top) hidden h-[calc(100dvh-var(--frame-top))] shrink-0 flex-col justify-between gap-6 overflow-y-auto lg:flex print:hidden',
         open ? 'w-64 px-5 py-8' : 'w-24 px-2 py-6',
       )}
     >

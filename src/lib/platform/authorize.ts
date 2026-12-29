@@ -1,5 +1,6 @@
 import type { PlatformRole, PlatformScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
+import { logRefusal } from '@/lib/log/refused';
 import { infoOfPlatform, isPlatformAction, mayPlatform } from './actions';
 import type { PlatformProof } from './proof';
 
@@ -40,7 +41,10 @@ export async function authorizePlatform(
     where: { id: actor.id, status: 'active' },
     select: { id: true, name: true, role: true, isEmergency: true },
   });
-  if (!person || !mayPlatform(person.role, action)) throw new AppError('access.denied');
+  if (!person || !mayPlatform(person.role, action)) {
+    logRefusal({ action, actor });
+    throw new AppError('access.denied');
+  }
   if (infoOfPlatform(action).proof && proof?.staffId !== person.id) {
     throw new AppError('proof.needed');
   }

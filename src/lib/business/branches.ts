@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { checkProof, type Proof } from '@/lib/accounts/proof';
 import { accessOf, allows, authorize } from '@/lib/access';
 import { writeAudit } from '@/lib/audit';
-import type { TenantScope } from '@/lib/db';
+import { databaseNow, type TenantScope } from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { searchText } from '@/lib/text/normalize';
 import { authorizeAlone } from './lock';
@@ -107,8 +107,16 @@ export async function addBranch(scope: TenantScope, input: { name: string }): Pr
   if (branches.length >= MAX_BRANCHES) throw new AppError('branch.too_many');
   requireFreeName(branches, { name });
   const { businessId, actor, tx } = scope;
+  const createdAt = await databaseNow(tx);
   const { id } = await tx.branch.create({
-    data: { businessId, name, createdByType: actor.type, createdById: actor.id },
+    data: {
+      businessId,
+      name,
+      createdAt,
+      updatedAt: createdAt,
+      createdByType: actor.type,
+      createdById: actor.id,
+    },
     select: { id: true },
   });
   await writeAudit(scope, {
@@ -162,7 +170,21 @@ export async function closeBranch(
   if ((await onlyPlaces(scope)).some(({ branchId }) => branchId === id)) {
     throw new AppError('branch.only_place');
   }
-  const deletedAt = new Date();
+  const pending = { state: { in: ['asked', 'sent'] } };
+  const inUse = await scope.tx.warehouse.findFirst({
+    where: {
+      branchId: id,
+      deletedAt: null,
+      OR: [
+        { items: { some: { OR: [{ onHand: { gt: 0 } }, { held: { gt: 0 } }] } } },
+        { rowsStockTransfer_source: { some: pending } },
+        { rowsStockTransfer_destination: { some: pending } },
+      ],
+    },
+    select: { id: true },
+  });
+  if (inUse) throw new AppError('branch.stock');
+  const deletedAt = await databaseNow(scope.tx);
   await scope.tx.branch.update({ where: { id }, data: { deletedAt }, select: { id: true } });
   await writeAudit(scope, {
     action: 'branch.close',

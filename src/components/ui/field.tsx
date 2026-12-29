@@ -56,7 +56,13 @@ export function LabelText({ label, required }: { label: string; required?: boole
   return (
     <>
       {label}
-      {!required && <span className="font-normal text-muted"> ({t('ui.optional')})</span>}
+      {!required && (
+        // Whoever searches knows that nothing has to be filled in.
+        <span className="font-normal text-muted in-[form[role=search]]:hidden">
+          {' '}
+          ({t('ui.optional')})
+        </span>
+      )}
     </>
   );
 }

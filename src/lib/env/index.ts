@@ -1,6 +1,7 @@
 import { aifekrProblem } from './aifekr-guard';
 import { developmentSmsProblem } from './development-sms';
 import type { z } from 'zod';
+import { copiesEnvSchema } from './copies';
 import { envSchema, type Env } from './schema';
 import { setupEnvSchema } from './setup';
 
@@ -15,6 +16,9 @@ export const parseEnv = (source: Source): Env => parse(envSchema, source);
 
 /** The settings of the database tools. Never for the application. */
 export const parseSetupEnv = (source: Source) => parse(setupEnvSchema, source);
+
+/** The settings of the program that copies the whole platform. */
+export const parseCopiesEnv = (source: Source) => parse(copiesEnvSchema, source);
 
 function parse<Shape extends z.ZodRawShape>(schema: z.ZodObject<Shape>, source: Source) {
   const names = Object.keys(schema.shape);

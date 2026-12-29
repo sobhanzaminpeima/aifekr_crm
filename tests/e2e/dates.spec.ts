@@ -63,7 +63,9 @@ test('keyboard: the arrows follow the reading direction, and the focus returns',
   await expect(field(page, texts.due)).toHaveValue('');
 
   await page.keyboard.press('Enter');
+  await expect(now).toHaveAccessibleName('چهارشنبه ۲ دی ۱۴۰۵');
   await page.keyboard.press('ArrowLeft');
+  await expect(now).toHaveAccessibleName('پنجشنبه ۳ دی ۱۴۰۵');
   await page.keyboard.press('Enter');
   await expect(popup(page, texts.due)).toBeHidden();
   await expect(button(page, texts.due)).toBeFocused();

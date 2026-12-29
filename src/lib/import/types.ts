@@ -3,6 +3,7 @@ import type { Day } from '@/lib/time';
 /** Every reason why a value, a row or a file is refused. The texts for people live in the messages. */
 export const REASONS = [
   // The whole file: reading stops here.
+  'excel_formula',
   'file_empty',
   'file_binary',
   'file_too_large',

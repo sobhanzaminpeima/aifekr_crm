@@ -1,4 +1,14 @@
-import { Blocks, MapPin, ReceiptText, Store } from 'lucide-react';
+import {
+  Banknote,
+  Blocks,
+  Handshake,
+  MapPin,
+  MessagesSquare,
+  Plug,
+  ReceiptText,
+  ShoppingBag,
+  Store,
+} from 'lucide-react';
 import type { MenuEntry } from '../menu';
 
 /** The entries of business, branches, modules and plan. */
@@ -19,6 +29,30 @@ export const SETTINGS_MENU: readonly MenuEntry[] = [
     module: 'branches',
   },
   {
+    href: '/app/settings/shop',
+    label: (t) => t('shop.setting.title'),
+    icon: <ShoppingBag aria-hidden />,
+    group: 'settings',
+    action: 'price.change',
+    module: 'shop',
+  },
+  {
+    href: '/app/settings/money',
+    label: (t) => t('invoice.setting.title'),
+    icon: <Banknote aria-hidden />,
+    group: 'settings',
+    action: 'business.edit',
+    module: 'invoices',
+  },
+  {
+    href: '/app/settings/api',
+    label: (t) => t('connect.title'),
+    icon: <Plug aria-hidden />,
+    group: 'settings',
+    action: 'api_key.edit',
+    isPilot: true,
+  },
+  {
     href: '/app/settings/modules',
     label: (t) => t('business.menu.modules'),
     icon: <Blocks aria-hidden />,
@@ -29,6 +63,20 @@ export const SETTINGS_MENU: readonly MenuEntry[] = [
     href: '/app/settings/plan',
     label: (t) => t('business.menu.plan'),
     icon: <ReceiptText aria-hidden />,
+    group: 'settings',
+    action: 'subscription.view',
+  },
+  {
+    href: '/app/settings/provider',
+    label: (t) => t('provider.title'),
+    icon: <Handshake aria-hidden />,
+    group: 'settings',
+    action: 'subscription.view',
+  },
+  {
+    href: '/app/settings/messages',
+    label: (t) => t('provider.messages.title'),
+    icon: <MessagesSquare aria-hidden />,
     group: 'settings',
     action: 'subscription.view',
   },

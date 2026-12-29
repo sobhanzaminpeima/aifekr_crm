@@ -134,10 +134,6 @@ export const business = {
     userCount: { one: '{count} user', other: '{count} users' },
     noUserLimit: 'Number of users by agreement',
     core: 'The main parts',
-    changeTitle: 'Change the plan',
-    changeText:
-      'Online payment does not work yet, and the plan cannot be changed on this page. For now the team of AI فکر CRM changes it for you. A change of the plan deletes no data.',
-    notBuilt: 'Some parts are not ready yet. The page “Parts of the app” shows which.',
   },
   problems: {
     name: 'Write a name that is not longer than 100 letters.',
@@ -149,6 +145,8 @@ export const business = {
     branch_name_taken: 'Another branch has this name. Write a different one.',
     branch_too_many: 'The highest number of branches is reached.',
     branch_last: 'It is the only open branch and cannot be closed.',
+    branch_stock:
+      'Resolve remaining stock, reservations and open transfers before closing this branch.',
     branch_only_place:
       'A colleague or an invitation has only this branch. First give them another one, then close this branch.',
     not_found: 'This is no longer in the list. Open the page again.',

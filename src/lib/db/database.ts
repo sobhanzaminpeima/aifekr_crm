@@ -42,6 +42,21 @@ const PLATFORM_TABLES = [
   'platformSession',
   'platformStaff',
   'platformStep',
+  'operationReport',
+  'operationIncident',
+  'operationError',
+  'coupon',
+  'mailing',
+  'mailingItem',
+  'partnerSession',
+  'platformBrief',
+  'reseller',
+  'resellerBrand',
+  'resellerEntry',
+  'resellerInvoice',
+  'resellerMember',
+  'resellerPayment',
+  'resellerTerms',
 ] as const;
 const HIDDEN: readonly string[] = [...SIGN_IN_TABLES, ...PERSON_TABLES, ...PLATFORM_TABLES];
 
@@ -93,6 +108,8 @@ export type AccountsClient = Pick<
   Prisma.TransactionClient,
   (typeof SIGN_IN_TABLES)[number] | 'platformAuditLog' | '$queryRaw'
 >;
+export type PublicClient = Pick<Prisma.TransactionClient, 'plan' | 'saleItem' | '$queryRaw'>;
+
 export type AccountsScope = Readonly<{
   tx: AccountsClient;
   /** Finds the person with this number, or adds one. Only after the code was right. */
@@ -147,7 +164,12 @@ const TRANSACTION_MS = 10_000;
 const SERVER_TRANSACTION_MS = 15_000;
 const WAIT_FOR_CONNECTION_MS = 5_000;
 
+/** For one piece of work that an owner waits for, such as putting back a list of 50,000 customers. */
+const LONG_MS = 120_000;
+
 export type Limits = { statementMs?: number };
+/** `isLong` only where a person asked for something large that must happen at once or not at all. */
+export type Need = { isLong?: boolean };
 
 export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
   const statementMs = limits.statementMs ?? STATEMENT_MS;
@@ -161,6 +183,7 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
   async function inContext<T>(
     context: { tenantId: string; userId: string },
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    { isLong = false }: Need = {},
   ): Promise<T> {
     // A second transaction inside the first could wait for ever for a free connection, and could
     // mix two businesses.
@@ -168,6 +191,7 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
       throw new Error('A database context is already open. Pass its scope on instead.');
     }
     const state = { open: true };
+    const serverMs = SERVER_TRANSACTION_MS + (isLong ? LONG_MS : 0);
     try {
       return await running.run(state, () =>
         prisma.$transaction(
@@ -175,11 +199,11 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
             await tx.$queryRaw`select
               set_config('app.tenant_id', ${context.tenantId}, true),
               set_config('app.user_id', ${context.userId}, true),
-              set_config('statement_timeout', ${String(statementMs)}, true),
-              set_config('transaction_timeout', ${String(SERVER_TRANSACTION_MS)}, true)`;
+              set_config('statement_timeout', ${String(isLong ? LONG_MS : statementMs)}, true),
+              set_config('transaction_timeout', ${String(serverMs)}, true)`;
             return fn(tx);
           },
-          { timeout: TRANSACTION_MS, maxWait: WAIT_FOR_CONNECTION_MS },
+          { timeout: isLong ? LONG_MS : TRANSACTION_MS, maxWait: WAIT_FOR_CONNECTION_MS },
         ),
       );
     } finally {
@@ -189,10 +213,17 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
 
   return {
     /** The only way to business data: one transaction that sees one business. */
-    async withTenant<T>(ctx: TenantContext, fn: (scope: TenantScope) => Promise<T>): Promise<T> {
+    async withTenant<T>(
+      ctx: TenantContext,
+      fn: (scope: TenantScope) => Promise<T>,
+      need?: Need,
+    ): Promise<T> {
       const { businessId, actor } = contextSchema.parse(ctx);
-      return inContext({ tenantId: businessId, userId: '' }, (tx) =>
-        fn(Object.freeze({ businessId, actor: Object.freeze(actor), tx: tenantClient(tx) })),
+      return inContext(
+        { tenantId: businessId, userId: '' },
+        (tx) =>
+          fn(Object.freeze({ businessId, actor: Object.freeze(actor), tx: tenantClient(tx) })),
+        need,
       );
     },
 
@@ -201,6 +232,15 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
       return inContext({ tenantId: '', userId: uuid.parse(userId) }, async (tx) => {
         await tx.$executeRaw`set transaction read only`;
         return fn({ membership: tx.membership });
+      });
+    },
+
+    /** For the public pages: what we sell and what we promise. No business and no person. */
+    async withPublic<T>(fn: (client: PublicClient) => Promise<T>): Promise<T> {
+      return inContext({ tenantId: '', userId: '' }, async (tx) => {
+        await tx.$executeRaw`set transaction read only`;
+        const { plan, saleItem } = tx;
+        return fn({ plan, saleItem, $queryRaw: tx.$queryRaw.bind(tx) });
       });
     },
 
@@ -248,6 +288,14 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
           },
         });
       });
+    },
+
+    /** For the public API: whose key this is, before any business is known. Null for a dead one. */
+    async keyOf(hash: string) {
+      const [row] = await prisma.$queryRaw<
+        { keyId: string; businessId: string; userId: string }[]
+      >`select "keyId"::text, "businessId"::text, "userId"::text from api_key_of(${hash})`;
+      return row ?? null;
     },
 
     /** The invitations that wait for this person, newest first. Read them inside withTenant(). */
@@ -324,6 +372,18 @@ export function createDatabase(prisma: PrismaClient, limits: Limits = {}) {
         select "businessId"::text as id
         from businesses_to_rewrap(${masterKeyId}, ${after ?? null}::uuid, 100)`;
       return rows.map((row) => row.id);
+    },
+
+    /** For the daily work of the worker: ids of the active businesses, in order, after one of them. */
+    async activeBusinesses(after: string | undefined, limit: number): Promise<string[]> {
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        select "businessId"::text as id from active_businesses(${after ?? null}::uuid, ${limit}::int)`;
+      return rows.map((row) => row.id);
+    },
+
+    /** Counts an unexpected error. Both are names of our own code, never a text of the error. */
+    async recordError(source: string, code: string): Promise<void> {
+      await prisma.$queryRaw`select record_error(${source}, ${code})::text as done`;
     },
 
     /** Fails when the database does not answer. */

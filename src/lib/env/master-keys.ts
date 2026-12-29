@@ -33,7 +33,10 @@ export const masterKeyList = z.string().refine((value) => parts(value).every(isK
   error: `must be a list with commas, each ${FORMAT}`,
 });
 
-type MasterKeyEnv = { CRM_MASTER_KEY: string; CRM_MASTER_KEYS_READONLY?: string | undefined };
+export type MasterKeyEnv = {
+  CRM_MASTER_KEY: string;
+  CRM_MASTER_KEYS_READONLY?: string | undefined;
+};
 
 /** The first one is the current key. The others only open what they once closed. */
 export const masterKeysOf = (env: MasterKeyEnv): MasterKeyEntry[] =>

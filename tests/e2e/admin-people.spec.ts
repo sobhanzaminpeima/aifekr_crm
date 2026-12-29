@@ -238,6 +238,8 @@ test('the own account and the emergency account', async ({ page }) => {
   await expect(page).toHaveURL('/admin/signin');
 
   await page.getByRole('link', { name: 'ورود با حساب اضطراری' }).click();
+  await expect(page).toHaveURL('/admin/signin/emergency');
+  await expect(field(page, 'یکی از کدهای این حساب')).toBeVisible();
   await good(page);
   await field(page, 'نام ورود').fill('red-button');
   await field(page, 'یکی از کدهای این حساب').fill(codes[0]!);

@@ -6,11 +6,14 @@ import { Ltr, NumberText } from '@/components/ui/values';
 import { isIndustry } from '@/lib/business/industries';
 import { getT } from '@/lib/i18n/server';
 import { formatPhone } from '@/lib/phone';
+import { mayPlatform } from '@/lib/platform/actions';
 import { readBusiness } from '@/lib/platform/business/look';
+import { moveState } from '@/lib/platform/resellers';
 import { requirePlatform } from '@/lib/platform/server';
 import { one, type Query } from '../pages';
 import { Facts, HistoryList, Missing, StatusBadge, When } from '../parts/shared';
 import { FlagsPart, ModulesPart } from './flags-part';
+import { MovePart } from './move-part';
 import { NotesPart } from './notes-part';
 import { LimitsPart, PlanPart } from './plan-part';
 import { StatusPart } from './status-part';
@@ -22,7 +25,10 @@ export default async function BusinessPage({ params, searchParams }: Props) {
   const staff = await requirePlatform('business.view');
   const { id } = await params;
   const older = one((await searchParams).history);
-  const { found } = await read(staff, (scope) => readBusiness(scope, id, older));
+  const { found } = await read(staff, async (scope) => ({
+    ...(await readBusiness(scope, id, older)),
+    move: await moveState(scope, id),
+  }));
   if (!found) return <Missing />;
   const t = await getT();
   const { row, owners, rights, history, flags } = found;
@@ -92,6 +98,12 @@ export default async function BusinessPage({ params, searchParams }: Props) {
       <ModulesPart {...part} />
       {rights.seeFlags && flags.length > 0 && <FlagsPart {...part} />}
       {rights.note && <NotesPart {...part} />}
+      {mayPlatform(staff.role, 'agent.view') && (
+        <p>
+          <TextLink href={`/admin/agents?business=${row.id}`}>{t('platformAgents.link')}</TextLink>
+        </p>
+      )}
+      <MovePart t={t} staff={staff} here={here} id={row.id} name={row.name} move={found.move} />
       {(rights.suspend || rights.close) && <StatusPart {...part} />}
       <Section title={t('platformBusiness.did.title')}>
         <HistoryList lines={history.lines} t={t} />

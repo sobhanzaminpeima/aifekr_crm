@@ -2,6 +2,7 @@ import type { Translate } from '@/lib/i18n/translate';
 import type { Locale } from '@/lib/i18n/locale';
 import { maskPhone } from '@/lib/phone';
 import { isolateLtr } from '@/lib/text/direction';
+import { formatMoney, isCurrency } from '@/lib/money';
 import { localDigits } from '@/lib/text/digits';
 import { dayIn, formatDay, formatTime, type Day } from '@/lib/time';
 import type { messagesOf } from '@/messages';
@@ -11,10 +12,26 @@ export type Log = 'business' | 'platform';
 
 /** The kinds of the filter of the owner, with the first words of the actions that belong to each. */
 export const AREAS = {
-  staff: ['member', 'invitation', 'role', 'ownership'],
-  business: ['business', 'branch', 'module', 'flag', 'closed_day'],
+  customers: ['contact', 'inbox'],
+  sales: ['deal', 'task', 'target', 'report'],
+  shop: ['shop', 'product', 'stock', 'discount', 'order'],
+  money: ['invoice', 'quote', 'cheque', 'contract', 'template', 'payment', 'deposit', 'money'],
+  staff: ['member', 'invitation', 'role', 'ownership', 'thanks'],
+  business: [
+    'business',
+    'branch',
+    'module',
+    'flag',
+    'closed_day',
+    'billing',
+    'dispute',
+    'partner',
+    'provider',
+    'care',
+    'referral',
+  ],
   support: ['support_access'],
-  system: ['data_key', 'outbox_event'],
+  system: ['agent', 'automation', 'api_key', 'webhook', 'data_key', 'outbox_event'],
 } as const satisfies Record<string, readonly string[]>;
 export type AreaGroup = keyof typeof AREAS;
 export const AREA_GROUPS = Object.keys(AREAS) as AreaGroup[];
@@ -43,7 +60,9 @@ export function platformAlertText({ platform }: AllMessages, kind: string, data:
   const values = partsOf(data);
   let isWhole = true;
   const filled = text?.replace(/\{(\w+)\}/g, (_, name: string) => {
-    const value = Object.hasOwn(values, name) ? values[name] : undefined;
+    const given = Object.hasOwn(values, name) ? values[name] : undefined;
+    // A problem of the system comes as its name, which has a text of its own.
+    const value = name === 'incident' ? textAt(platform.incidents, String(given)) : given;
     if (typeof value === 'string') return value;
     isWhole = false;
     return '';
@@ -92,12 +111,17 @@ const CODES = new Set([
   'period',
   'subscription',
   'means',
+  'channel',
+  'method',
+  'what',
 ]);
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 const INSTANT = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 const DAY = /^\d{4}-\d\d-\d\d$/;
 const PHONE = /^\+\d{7,15}$/;
 const MASKED = /^\+?\d*•+\d+$/;
+/** As audited() of the shop writes an amount. */
+const AMOUNT = /^([A-Z]{3}) (-?\d{1,19})$/;
 
 export type Words = {
   /** In the two logs the same word can mean two roles. */
@@ -144,6 +168,8 @@ export function valueText(words: Words, field: string, value: unknown): string {
     const time = new Date(text);
     return `${formatDay(dayIn(time, zone), t.locale)} ${formatTime(time, t.locale, zone)}`;
   }
+  const [, currency = '', units = ''] = AMOUNT.exec(text) ?? [];
+  if (isCurrency(currency)) return formatMoney({ amount: BigInt(units), currency }, t);
   if (DAY.test(text)) return formatDay(text as Day, t.locale);
   if (field === 'actions') return textAt(messages.staff.actions, text) ?? isolateLtr(text);
   if (field === 'module' || field === 'modules') {

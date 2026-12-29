@@ -1,0 +1,53 @@
+:host {
+  position: fixed;
+  inset-inline-start: 16px;
+  inset-block-end: 16px;
+  z-index: 9999;
+  direction: rtl;
+  color: var(--text-primary);
+  font: 1rem/1.7 system-ui;
+}
+button,
+input {
+  font: inherit;
+  border: 1px solid var(--field-border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+button {
+  background: var(--action-bg);
+  color: var(--action-text);
+  cursor: pointer;
+}
+section {
+  width: min(320px, calc(100vw - 32px));
+  box-sizing: border-box;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px;
+  margin-bottom: 8px;
+  box-shadow: var(--shadow-float);
+}
+article {
+  max-height: 42vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+p {
+  padding: 8px;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+form {
+  display: flex;
+  gap: 6px;
+}
+input {
+  min-width: 0;
+  width: 100%;
+  background: var(--surface-1);
+  color: inherit;
+}

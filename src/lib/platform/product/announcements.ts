@@ -1,12 +1,19 @@
 import { z } from 'zod';
 import { writePlatformAudit } from '@/lib/audit';
-import { Prisma, type AnnouncementKind, type PlatformScope, type Region } from '@/lib/db';
+import {
+  databaseNow,
+  Prisma,
+  type AnnouncementKind,
+  type PlatformScope,
+  type Region,
+} from '@/lib/db';
 import { AppError } from '@/lib/errors';
 import { mayPlatform } from '@/lib/platform/actions';
 import { authorizePlatform } from '@/lib/platform/authorize';
 import { planNames } from '@/lib/platform/business/look';
 import { isId } from '@/lib/platform/business/open';
 import type { PlatformProof } from '@/lib/platform/proof';
+import { soundsLikeUs } from '@/lib/resellers/brand';
 import { cleanLine, cleanText } from '@/lib/text/normalize';
 
 export const ANNOUNCEMENT_KINDS = ['news', 'maintenance', 'important'] as const;
@@ -24,6 +31,8 @@ export type AnnouncementInput = {
   regions: readonly Region[];
   planIds: readonly string[];
   ownersOnly: boolean;
+  /** Also the customers of resellers. The text must then not name us. */
+  toResellers: boolean;
   startsAt: Date;
   endsAt: Date | null;
 };
@@ -56,7 +65,7 @@ export async function listAnnouncements(scope: PlatformScope) {
       _count: { select: { reads: true } },
     },
   });
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   return {
     canEdit: mayPlatform(me.role, 'announcement.edit'),
     rows: rows.map(({ _count, ...row }) => ({
@@ -71,12 +80,16 @@ export type AnnouncementRow = Awaited<ReturnType<typeof listAnnouncements>>['row
 /** How many businesses the audience is now. The database asks the same for each of them. */
 async function audienceOf(
   { tx }: PlatformScope,
-  { regions, planIds }: { regions: readonly string[]; planIds: readonly string[] },
+  {
+    regions,
+    planIds,
+    toResellers,
+  }: { regions: readonly string[]; planIds: readonly string[]; toResellers: boolean },
 ): Promise<number> {
   const [row] = await tx.$queryRaw<{ total: number }[]>`
     select count(*)::int as total
     from "Business" b join "Subscription" s on s."businessId" = b."id"
-    where b."status" = 'active'
+    where b."status" = 'active' and (${toResellers} or b."resellerId" is null)
       ${regions.length ? Prisma.sql`and b."region"::text = any(${regions}::text[])` : Prisma.empty}
       ${planIds.length ? Prisma.sql`and s."planId" = any(${planIds}::uuid[])` : Prisma.empty}`;
   return row!.total;
@@ -94,7 +107,7 @@ export async function readAnnouncement(scope: PlatformScope, id: string) {
   const { _count, ...rest } = row;
   return {
     ...rest,
-    state: stateOf(row, new Date()),
+    state: stateOf(row, await databaseNow(scope.tx)),
     reads: _count.reads,
     audience: await audienceOf(scope, row),
     plans: await planNames(scope),
@@ -129,20 +142,26 @@ async function check({ tx }: PlatformScope, input: AnnouncementInput) {
     if (!text || text.length > MAX_TEXT) throw new AppError(`announcement.${name}`);
     return text;
   };
-  const { startsAt, endsAt, ownersOnly } = input;
+  const { startsAt, endsAt, ownersOnly, toResellers } = input;
   if (endsAt && endsAt <= startsAt) throw new AppError('announcement.end');
   const planIds = [...new Set(read.data.planIds)];
   const known = await tx.plan.count({ where: { id: { in: planIds } } });
   if (known !== planIds.length) throw new AppError('not_found');
-  return {
-    kind: read.data.kind,
+  const said = {
     titleFa: line('titleFa'),
     titleEn: line('titleEn'),
     textFa: words('textFa'),
     textEn: words('textEn'),
+  };
+  if (toResellers && Object.values(said).some(soundsLikeUs))
+    throw new AppError('announcement.ours');
+  return {
+    kind: read.data.kind,
+    ...said,
     regions: [...new Set(read.data.regions)],
     planIds,
     ownersOnly,
+    toResellers,
     startsAt,
     endsAt,
   };
@@ -187,7 +206,7 @@ export async function publishAnnouncement(
 ): Promise<void> {
   await authorizePlatform(scope, 'announcement.publish', proof);
   if (!isId(id)) throw new AppError('not_found');
-  const now = new Date();
+  const now = await databaseNow(scope.tx);
   const { announcement } = scope.tx;
   const row = await announcement.findUnique({ where: { id }, select: { endsAt: true } });
   if (!row) throw new AppError('not_found');
@@ -214,7 +233,7 @@ export async function withdrawAnnouncement(
   if (!isId(id)) throw new AppError('not_found');
   const { count } = await scope.tx.announcement.updateMany({
     where: { id, publishedAt: { not: null }, withdrawnAt: null },
-    data: { withdrawnAt: new Date() },
+    data: { withdrawnAt: await databaseNow(scope.tx) },
   });
   if (count === 0) throw new AppError('announcement.over');
   await writePlatformAudit(scope, {

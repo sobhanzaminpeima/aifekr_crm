@@ -48,17 +48,27 @@ export const noCookie = (name: string) => hostCookie(name, '', { maxAgeSeconds: 
  * another site opens /admin without it.
  */
 const ADMIN = '__Secure-crm-admin';
+/** The same for the panel of the resellers. */
+const PARTNER = '__Secure-crm-partner';
 
-export const adminCookie = (token: string, maxAgeSeconds: number) => ({
-  name: ADMIN,
-  value: token,
-  path: '/admin',
+const areaCookie = (name: string, path: string, value: string, maxAgeSeconds: number) => ({
+  name,
+  value,
+  path,
   secure: true,
   httpOnly: true,
   sameSite: 'strict' as const,
   maxAge: maxAgeSeconds,
 });
-export const noAdminCookie = () => adminCookie('', 0);
 
+export const adminCookie = (token: string, maxAgeSeconds: number) =>
+  areaCookie(ADMIN, '/admin', token, maxAgeSeconds);
+export const noAdminCookie = () => adminCookie('', 0);
 export const sentAdminCookie = (header: string | null): string | undefined =>
   valueOf(header, ADMIN);
+
+export const partnerCookie = (token: string, maxAgeSeconds: number) =>
+  areaCookie(PARTNER, '/partner', token, maxAgeSeconds);
+export const noPartnerCookie = () => partnerCookie('', 0);
+export const sentPartnerCookie = (header: string | null): string | undefined =>
+  valueOf(header, PARTNER);

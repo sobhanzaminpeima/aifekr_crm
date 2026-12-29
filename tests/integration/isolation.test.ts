@@ -42,8 +42,48 @@ beforeAll(async () => {
   for (const { businessId, userId } of [a, b]) {
     await owner.query('begin');
     await setTenant(owner, businessId);
+    await owner.query(
+      `with u as (insert into "User" default values returning "id")
+       insert into "Membership" ("id", "businessId", "userId", "role") select $2, $1, "id", 'support' from u`,
+      [businessId, userId],
+    );
     // Other tables point to the member and come before it in the alphabet.
-    const isLate = ({ name }: TenantTable) => Number(name !== 'Membership');
+    const first = [
+      'Membership',
+      'Branch',
+      'Contact',
+      'Pipeline',
+      'PipelineStage',
+      'Deal',
+      'ContactImport',
+      'RecordKind',
+      'ChannelConnection',
+      'Conversation',
+      'Product',
+      'ProductVariant',
+      'Warehouse',
+      'Order',
+      'Store',
+      'Till',
+      'TillShift',
+      'StockTransfer',
+      'Parcel',
+      'OrderLine',
+      'OrderReturn',
+      'Cart',
+      'Payment',
+      'Quote',
+      'Invoice',
+      'Contract',
+      'ProductImport',
+      'Automation',
+      'ApiKey',
+      'WebhookEndpoint',
+      'AgentCredit',
+      'PlatformInvoice',
+    ];
+    const isLate = ({ name }: TenantTable) =>
+      first.includes(name) ? first.indexOf(name) : first.length;
     for (const { name } of tables.toSorted((x, y) => isLate(x) - isLate(y))) {
       if (name !== 'Business') await FIXTURES[name]?.(owner, businessId, userId);
     }

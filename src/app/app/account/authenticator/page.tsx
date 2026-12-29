@@ -1,3 +1,4 @@
+import { siteName } from '@/lib/resellers/site';
 import { Card } from '@/components/ui/card';
 import { QrPicture } from '@/components/ui/qr-picture';
 import { requireProof } from '@/lib/accounts/proof';
@@ -21,7 +22,7 @@ export default async function AuthenticatorPage() {
   ]);
   const pending =
     person.provedNow && !authenticator
-      ? await account.pendingAuthenticator(person, requireProof(person), t('app.name'))
+      ? await account.pendingAuthenticator(person, requireProof(person), await siteName(t))
       : null;
   const { code, confirm } = messages.security.authenticator;
   return (

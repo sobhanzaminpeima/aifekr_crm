@@ -201,6 +201,9 @@ export const platformPeople = {
       open: 'The closed account of “{target}”, an owner of the platform, is opened again.',
       link: 'All ways of “{target}”, an owner of the platform, to sign in are removed, and the person who asks gets a new sign-in link for that account.',
       close: 'The business “{target}” is closed.',
+      erase:
+        'The request to delete a whole business is accepted. It is deleted after the 30 days, with a separate tool.',
+      refund: 'A large sum goes back to a business. The details are in “Platform money”.',
       unknown: 'The work {action} is done on “{target}”.',
     },
     unknown: 'unknown',

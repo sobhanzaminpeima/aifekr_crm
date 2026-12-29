@@ -1,6 +1,6 @@
 import { Redis } from 'ioredis';
 import type { Client } from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announcementsFor, markRead } from '@/lib/announcements';
 import { supportContact } from '@/lib/announcements/contact';
 import { createBusiness } from '@/lib/business/create';
@@ -30,10 +30,10 @@ import {
 import { readSettings, saveContact } from '@/lib/platform/product/settings';
 import { platformProofOf } from '@/lib/platform/proof';
 import { heartbeatKey, queueCountsKey } from '@/worker/heartbeat';
-import { connect, newUser, testDatabase, urls } from '../support/database';
-import { newMember } from '../support/members';
+import { connect, newBusinesses, newUser, testDatabase, urls } from '../support/database';
+import { inBusiness, newMember } from '../support/members';
 import { emptyPlatform, newStaff, removeTestPlans } from '../support/platform';
-import { newPrefix, redisUrl, removeKeys } from '../support/worker';
+import { emptyOutbox, newPrefix, redisUrl, removeKeys } from '../support/worker';
 
 const FREE = '01900000-0000-7000-8000-000000000101';
 const platform = openPlatform(urls.platform, 4);
@@ -43,6 +43,8 @@ let staff: Record<PlatformRole, string>;
 
 beforeAll(async () => {
   owner = await connect('owner');
+  // Other test files use independent master keys in the shared test database.
+  await owner.query('truncate "PlatformDataKey"');
 });
 beforeEach(async () => {
   await emptyPlatform(owner);
@@ -62,6 +64,7 @@ afterAll(async () => {
   await owner.query('delete from "PlatformSetting"');
   await owner.query('truncate "Announcement" cascade');
   for (const one of [platform, db]) await one.close();
+  await owner.query('truncate "PlatformDataKey"');
   await owner.end();
 });
 
@@ -113,7 +116,14 @@ describe('plans', () => {
     await save({ limits: { users: null }, modules: ['shop', 'loyalty'] });
     const plan = await as('support', (scope) => readPlan(scope, id));
     expect(plan.canEdit).toBe(false);
-    expect(plan.limits).toEqual([{ name: 'users', value: null }]);
+    expect(plan.limits).toEqual([
+      { name: 'users', value: null },
+      // Nobody has said how many: none.
+      ...['customers', 'credits', 'automations', 'advice', 'api_calls'].map((name) => ({
+        name,
+        value: 0,
+      })),
+    ]);
     expect(plan.modules.toSorted()).toEqual(['loyalty', 'shop']);
     const { rows } = await owner.query(
       `select "before", "after" from "PlatformAuditLog" where "targetId" = $1 and "action" = 'plan.save'`,
@@ -179,6 +189,22 @@ describe('prices', () => {
         proof ? proofOf(role) : undefined,
       ),
     );
+
+  it('uses the database clock on both admin pages when the app clock is behind', async () => {
+    const planId = await newPlan();
+    await add(planId, { price: rials(125n) });
+    vi.setSystemTime(Date.now() - 60_000);
+    try {
+      const page = await as('support', (scope) => readPlan(scope, planId));
+      expect(page.prices).toMatchObject([{ state: 'now', price: rials(125n) }]);
+      const list = await as('support', listPlans);
+      expect(list.plans.find((plan) => plan.id === planId)?.prices).toMatchObject([
+        { price: rials(125n) },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('are exact whole rials, and an existing customer keeps the agreed one', async () => {
     const planId = await newPlan();
@@ -262,6 +288,7 @@ describe('announcements', () => {
     regions: [],
     planIds: [],
     ownersOnly: false,
+    toResellers: false,
     startsAt: new Date(Date.now() - 60_000),
     endsAt: null,
     ...change,
@@ -272,6 +299,21 @@ describe('announcements', () => {
     as('support', (scope) => publishAnnouncement(scope, id, proofOf('support')));
   const seenBy = async (id: string, userId: string) =>
     (await inPlace(id, userId, announcementsFor)).map((row) => row.id);
+
+  it('reports the database publication state even when the application clock lags', async () => {
+    const id = await draft();
+    await publish(id);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() - 300_000);
+      const page = await as('finance', (scope) => readAnnouncement(scope, id));
+      expect(page.state).toBe('shown');
+      const { rows } = await as('technical', listAnnouncements);
+      expect(rows.find((row) => row.id === id)?.state).toBe('shown');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('reach the audience only after publishing, until read or withdrawn', async () => {
     const [here, abroad] = [await newPlace('iran'), await newPlace('international')];
@@ -372,6 +414,10 @@ describe('settings and health', () => {
   });
 
   it('health shows states and numbers, but no address and no name of a computer', async () => {
+    // The owner connection has forced tenant isolation too. A bare SELECT sees
+    // no events, even if earlier test files left pending work. Check both an
+    // empty queue and an exact cross-business aggregate with known fixtures.
+    await emptyOutbox(owner);
     const page = await as('technical', readHealth);
     expect(page.services).toEqual({ database: 'ok', redis: 'ok', storage: 'ok' });
     // The same numbers as the table itself has.
@@ -383,6 +429,38 @@ describe('settings and health', () => {
     expect(page.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(JSON.stringify(page)).not.toMatch(/127\.0\.0\.1|localhost|:\/\//);
     await expect(as('finance', readHealth)).rejects.toThrow('access.denied');
+    const businesses = await newBusinesses(owner, 2);
+    const expected: Date[] = [];
+    try {
+      for (const [index, id] of businesses.entries()) {
+        await inBusiness(owner, id, async () => {
+          const { rows } = await owner.query<{ nextAttemptAt: Date; status: string }>(
+            `
+          insert into "OutboxEvent" ("businessId",topic,payload,"idempotencyKey",status,"nextAttemptAt")
+          values ($1,'test','{}','waiting',$2,now() - $3::interval),
+                 ($1,'test','{}','finished','done',now()-interval '1 day'),
+                 ($1,'test','{}','failed','dead',now()-interval '1 day')
+          returning status,"nextAttemptAt"`,
+            [id, index === 0 ? 'pending' : 'processing', index === 0 ? '1 minute' : '2 minutes'],
+          );
+          expected.push(
+            ...rows
+              .filter((r) => r.status === 'pending' || r.status === 'processing')
+              .map((r) => r.nextAttemptAt),
+          );
+        });
+      }
+      expect(expected).toHaveLength(2);
+      const loaded = await as('technical', readHealth);
+      expect(loaded.waitingEvents).toEqual({
+        total: 2,
+        oldest: new Date(Math.min(...expected.map((d) => d.getTime()))),
+      });
+      expect(JSON.stringify(loaded)).not.toContain(businesses[0]);
+      expect(JSON.stringify(loaded)).not.toContain(businesses[1]);
+    } finally {
+      await emptyOutbox(owner);
+    }
   });
 
   it('reads the sign of life and the queues of the workers', async () => {
@@ -414,4 +492,109 @@ it('a customer of a new business has no subscription problem on the page', async
   const { id } = await newPlace('international');
   const page = await as('owner', (scope) => readBusiness(scope, id));
   expect(page.subscription?.planId).toBe(FREE);
+});
+
+import { readSms, configureSms, localSms } from '@/lib/sms/settings';
+import { newToken } from '@/lib/accounts/token';
+it('protects gateway settings with fresh proof, encrypts credentials and routes around a local outage', async () => {
+  const key = newToken();
+  const input = {
+    provider: 'smsir',
+    line: '10001',
+    template: 'otp',
+    priority: '1',
+    price: '500',
+    credit: '50000',
+    limit: '10',
+    type: 'login',
+    mode: 'outage',
+    key,
+    revision: '',
+  };
+  await expect(as('support', readSms)).rejects.toThrow('access.denied');
+  await expect(as('owner', (s) => configureSms(s, input))).rejects.toThrow();
+  await as('owner', (s) => configureSms(s, input, proofOf('owner')));
+  await expect(as('owner', (s) => configureSms(s, input, proofOf('owner')))).rejects.toThrow(
+    'sms.stale',
+  );
+  await as('technical', (s) =>
+    configureSms(
+      s,
+      { ...input, provider: 'onesms', mode: 'approved', priority: '2' },
+      proofOf('technical'),
+    ),
+  );
+  const settings = await as('owner', readSms);
+  expect(settings).toHaveLength(2);
+  expect(settings[0]).not.toHaveProperty('box');
+  const rows = await owner.query(`select value from "PlatformSetting" where name like 'sms.%'`);
+  const audit = await owner.query(`select * from "PlatformAuditLog" where "targetId" like 'sms.%'`);
+  expect(JSON.stringify([settings, rows.rows, audit.rows])).not.toContain(key);
+  const log: string[] = [];
+  const send = vi.fn(async () => {});
+  const router = localSms(db, { send }, (r) => log.push(r.provider + ':' + r.state));
+  await router.send({ kind: 'sign_in_code', to: '+989121234567', code: '123456', locale: 'fa' });
+  expect(log).toEqual(['smsir:rejected', 'onesms:accepted']);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+import { publish, releases } from '@/lib/agents/publish';
+import { controls, propose, decide, execute } from '@/lib/agents/actions';
+import { createContact } from '@/lib/crm/contacts';
+it('rolls back a model without reviving old approvals or disclosing provider keys', async () => {
+  const { id, boss } = await newPlace();
+  const input = {
+    target: 'recorder',
+    op: 'save',
+    revision: '',
+    version: 'v2',
+    provider: 'compatible',
+    region: 'international',
+    model: 'example',
+    source: 'synthetic',
+    price: '1',
+    budget: '500',
+    percent: '100',
+    key: newToken(),
+    state: 'on',
+    ceiling: 'approve',
+  };
+  const save = (v: unknown) => as('owner', (s) => publish(s, v, proofOf('owner')));
+  await expect(as('owner', (s) => publish(s, input))).rejects.toThrow();
+  await expect(save({ ...input, region: 'iran' })).rejects.toThrow();
+  const request = await inPlace(id, boss, async (s) => {
+    const branch = await s.tx.branch.findFirstOrThrow();
+    const c = await createContact(s, { name: 'A', branchId: branch.id });
+    const row = await propose(s, {
+      agent: 'recorder',
+      eventKey: newToken(),
+      reason: 'R',
+      source: 'S',
+      payload: {
+        tool: 'task',
+        contactId: c.id,
+        title: 'T',
+        dueAt: new Date(Date.now() + 86400000).toISOString(),
+      },
+    });
+    return decide(s, row.id, row.digest, true);
+  });
+  await save(input);
+  await expect(save(input)).rejects.toThrow();
+  const read = () => inPlace(id, boss, (s) => controls(s, 'recorder'));
+  expect(await read()).toMatchObject({ route: { model: 'rules-v1' } });
+  const rows = await as('owner', releases);
+  expect(JSON.stringify(rows)).not.toContain(input.key);
+  const release = rows.find((v) => v.target === 'recorder')!;
+  expect(release.hasKey).toBe(true);
+  expect(release.report?.blocked).toBe(10);
+  await save({ ...input, provider: 'local', price: '0', key: '', revision: release.revision });
+  expect(await read()).toMatchObject({ route: { model: 'example' }, budget: 500 });
+  const active = (await as('owner', releases)).find((v) => v.target === 'recorder')!;
+  expect(active.report?.passed).toBe(10);
+  await save({ op: 'rollback', target: input.target, revision: active.revision });
+  expect(await read()).toMatchObject({ route: { model: 'rules-v1' } });
+  expect((await inPlace(id, boss, (s) => execute(s, request.id, request.digest))).state).toBe(
+    'superseded',
+  );
 });
