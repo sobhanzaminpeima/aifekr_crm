@@ -52,7 +52,7 @@ export async function issueInquiry(
   });
   if (!count) throw new AppError('crm.conflict');
   await writeAudit(s, {
-    action: 'store.inquiry',
+    action: 'shop.inquiryIssue',
     targetType: 'Cart',
     targetId: cart.id,
     after: { version: version + 1 },
@@ -112,7 +112,7 @@ export async function bindInquiry(
   });
   if (count)
     await writeAudit(s, {
-      action: 'store.inquiry.bind',
+      action: 'shop.inquiryBind',
       targetType: 'Cart',
       targetId: cart.id,
       after: { version: cart.version + 1 },
