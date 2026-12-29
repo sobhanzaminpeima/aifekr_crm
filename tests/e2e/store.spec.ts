@@ -126,6 +126,27 @@ for (const theme of ['light', 'dark'] as const)
       const local = await playwright.request.newContext();
       try {
         const inspect = async (name: string) => {
+          await expect(tab.locator('html')).toHaveAttribute('dir', 'rtl');
+          const metrics = await tab.evaluate(() => {
+            const navigation = performance.getEntriesByType(
+              'navigation',
+            )[0] as PerformanceNavigationTiming;
+            return {
+              htmlBytes: navigation.decodedBodySize,
+              resources: performance.getEntriesByType('resource').length,
+              links: Array.from(document.links, (a) =>
+                Math.min(a.getBoundingClientRect().height, a.getBoundingClientRect().width),
+              ),
+            };
+          });
+          expect(metrics.htmlBytes).toBeGreaterThan(0);
+          expect(metrics.htmlBytes).toBeLessThan(32 * 1024);
+          expect(metrics.resources).toBe(0);
+          expect(metrics.links.every((size) => size >= 44)).toBe(true);
+          test.info().annotations.push({
+            type: 'store-html-bytes',
+            description: name + ' ' + metrics.htmlBytes,
+          });
           await expectNoSideScroll(tab);
           await expectAccessible(tab);
           await tab.screenshot({
@@ -144,6 +165,8 @@ for (const theme of ['light', 'dark'] as const)
         await tab.getByLabel('جست‌وجو در کالاها').fill('مانتو');
         await tab.getByLabel('فقط موجودها').check();
         await tab.getByText('اعمال فیلتر').click();
+        await expect(tab).toHaveURL(/q=/);
+        await inspect('filtered');
         await tab.getByRole('link', { name: 'مانتو آوا' }).click();
         await inspect('product');
         await tab.getByText('افزودن به سبد').click();
@@ -163,6 +186,7 @@ for (const theme of ['light', 'dark'] as const)
         await tab.getByLabel('شمارهٔ موبایل').fill('09121234567');
         await tab.getByRole('button', { name: /ثبت سفارش و پرداخت/ }).click();
         await expect(tab.getByText('منتظر پرداخت')).toBeVisible();
+        await inspect('waiting');
         await tab.getByRole('link', { name: /ثبت سفارش و پرداخت/ }).click();
         await tab.getByRole('button', { name: 'پرداخت', exact: true }).click();
         await tab.getByRole('button', { name: 'پرداخت موفق' }).click();
@@ -176,6 +200,11 @@ for (const theme of ['light', 'dark'] as const)
         expect(tab.url()).toBe(root + '/track');
         await expectNoSideScroll(tab);
         await expectAccessible(tab);
+        await tab.screenshot({
+          path: `test-results/look/store-code-${width}-${theme}.png`,
+          fullPage: true,
+          mask: [tab.locator('article code')],
+        });
         const token = newToken();
         const chat = async (visitor: string, body?: string) => {
           const response = await local.post(server + '/api/widget/chat', {
